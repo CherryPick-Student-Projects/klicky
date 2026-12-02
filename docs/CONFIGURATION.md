@@ -22,6 +22,8 @@ Pause is a session control and is not persisted in configuration. Startup is man
 
 ## Audio-output preference
 
+This table is available in source builds after v0.7.0; see [which build you have](CLI.md#which-build-do-you-have). Release v0.7.0 ignores an `[audio_output]` table and leaves it out the next time it saves settings.
+
 An optional `[audio_output]` table stores the routing policy. Omitting it means system default and keeps existing configuration files compatible:
 
 ```toml
