@@ -14,7 +14,7 @@ The examples describe the latest stable release, v0.7.0, except where a section 
 
 - Linux package: `/usr/bin/klicky`.
 - Linux/macOS source installer: `~/.local/bin/klicky`; add `~/.local/bin` to your shell PATH if desired.
-- Windows installer: `%LOCALAPPDATA%\Programs\Klicky\klicky.exe`. Installers built after v0.7.0 add that folder to your user PATH, so `klicky` works in a new terminal; the v0.7.0 installer does not, so use the full path with it. The installer never changes the machine PATH.
+- Windows installer: `%LOCALAPPDATA%\Programs\Klicky\klicky.exe`. Installers built after v0.7.0 add that folder to your user PATH. Use the full path with the published v0.7.0 installer. If a new PowerShell window still uses the old PATH, see [Windows terminal setup](WINDOWS.md#everyday-controls).
 - Windows portable: `klicky.exe` inside the extracted bundle, alongside `klicky-desktop.exe` and `sounds`.
 - Microsoft Store or Scoop: `klicky` in a new terminal. For a missing Store alias, check **Settings → Apps → Advanced app settings → App execution aliases**.
 

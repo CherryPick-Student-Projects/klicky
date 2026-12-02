@@ -805,7 +805,7 @@ var
 begin
   if (CurPageID = wpFinished) and PathAddedNow then begin
     WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10#13#10 +
-      'The klicky command was added to your user PATH. Open a new terminal to use it; terminals that are already open keep the old PATH.';
+      'The klicky command was added to your user PATH. If a new terminal cannot find it, sign out of Windows and back in.';
     { The label is already sized; grow it and move the launch checkbox down. }
     Delta := WizardForm.AdjustLabelHeight(WizardForm.FinishedLabel);
     WizardForm.RunList.Top := WizardForm.RunList.Top + Delta;

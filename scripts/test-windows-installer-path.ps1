@@ -182,4 +182,3 @@ try {
     $resolved = (Resolve-Path -LiteralPath $temp).ProviderPath
     if ($resolved -eq $temp) { Remove-Item -LiteralPath $temp -Recurse -Force }
 }
-
