@@ -29,7 +29,7 @@ Extract the complete portable ZIP into a stable folder and open `klicky-desktop.
 
 The tray offers packs, volume in 10% steps, Audio output, Pause/Resume, Retry audio, Refresh sound packs, Check for updates and Quit. Update checks run only when selected and show the installed/latest version; a separate action opens the supported update route. **Start with Windows** manages the Store startup task or the standalone bundle's login shortcut. Windows may independently disable or defer startup; [startup help](https://github.com/Muneer320/klicky/blob/master/docs/TROUBLESHOOTING.md).
 
-The Store, Scoop and the standalone installer expose `klicky` in a new terminal; a terminal that was already open keeps its old PATH, so reopen it. The standalone installer adds `%LOCALAPPDATA%\Programs\Klicky` to your user PATH only (never the machine PATH), skips it if the entry is already there, and removes only the entry it added when you uninstall. The CLI is `%LOCALAPPDATA%\Programs\Klicky\klicky.exe`. Run these from a portable folder, or replace `.\klicky.exe` with `klicky` everywhere else:
+The Store and Scoop expose `klicky` in a new terminal. Standalone installers built after v0.7.0 do too; the published v0.7.0 installer does not, so run its CLI by the full path below. A terminal that was already open keeps its old PATH, so reopen it. The newer standalone installer adds `%LOCALAPPDATA%\Programs\Klicky` to your user PATH only (never the machine PATH), skips it if the entry is already there, and removes only the entry it added when you uninstall. The CLI is `%LOCALAPPDATA%\Programs\Klicky\klicky.exe`. Run these from a portable folder, or replace `.\klicky.exe` with `klicky` everywhere else:
 
 ```powershell
 .\klicky.exe status

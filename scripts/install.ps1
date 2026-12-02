@@ -72,7 +72,9 @@ param([switch]$Update)
             FilePath = $setup; ArgumentList = @('/NORESTART', ('/LOG="' + $log + '"'))
         }
         $process.WaitForExit()
-        if ($process.ExitCode -ne 0) { throw "Installation did not complete (installer exit code $($process.ExitCode)). Details: $log`n$securityHelp" }
+        # Exit code 10 means setup finished but a post-install step (PATH or login startup) warned.
+        if ($process.ExitCode -ne 0 -and $process.ExitCode -ne 10) { throw "Installation did not complete (installer exit code $($process.ExitCode)). Details: $log`n$securityHelp" }
+        if ($process.ExitCode -eq 10) { Write-Warning "Setup finished with a warning from a post-install step. Details: $log" }
         $cli = Join-Path $env:LOCALAPPDATA 'Programs/Klicky/klicky.exe'
         if (-not (Test-Path -LiteralPath $cli -PathType Leaf)) {
             throw "Setup finished, but Klicky could not start because its control executable is missing: $cli. Details: $log`n$securityHelp`nIf there is no security detection, repair the installation with the official installer."

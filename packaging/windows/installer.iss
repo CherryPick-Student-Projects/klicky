@@ -578,19 +578,21 @@ begin
     Result := RegQueryStringValue(HKCU, EnvironmentKey, PathValueName, Value);
 end;
 
-function PathEntryIndex(const Path, Entry: String; Last: Boolean): Integer;
+function PathEntryIndex(const Path, Entry: String; Last, Exact: Boolean): Integer;
 var
   Rest, Part, Wanted: String;
   Index, Cut: Integer;
 begin
   Result := -1;
   Wanted := NormalizePathEntry(Entry);
+  if Exact then Wanted := Trim(Entry);
   Rest := Path;
   Index := 0;
   repeat
     Cut := Pos(';', Rest);
     if Cut = 0 then Part := Rest else Part := Copy(Rest, 1, Cut - 1);
-    if (Part <> '') and (CompareText(NormalizePathEntry(Part), Wanted) = 0) then begin
+    if (Part <> '') and (Exact and (CompareText(Trim(Part), Wanted) = 0) or
+       not Exact and (CompareText(NormalizePathEntry(Part), Wanted) = 0)) then begin
       Result := Index;
       if not Last then Exit;
     end;
@@ -615,7 +617,7 @@ var
 begin
   Directory := RemoveBackslashUnlessRoot(ExpandConstant('{app}'));
   if not ReadUserPath(Path) then RaiseException('The user PATH could not be read; it was left unchanged.');
-  if PathEntryIndex(Path, Directory, False) >= 0 then begin
+  if PathEntryIndex(Path, Directory, False, False) >= 0 then begin
     Log('The Klicky folder is already on the user PATH; leaving it as it is.');
     Exit;
   end;
@@ -643,7 +645,7 @@ begin
   if not RegQueryStringValue(HKCU, PathStateKey, PathStateValue, Added) then Exit;
   if not RegQueryStringValue(HKCU, PathStateKey, PathSeparatorValue, Separator) then Separator := '0';
   if not ReadUserPath(Path) then RaiseException('The user PATH could not be read; it was left unchanged.');
-  Index := PathEntryIndex(Path, Added, True);
+  Index := PathEntryIndex(Path, Added, True, True);
   if Index >= 0 then begin
     Before := '';
     After := Path;
