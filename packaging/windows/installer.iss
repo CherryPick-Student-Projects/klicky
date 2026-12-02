@@ -648,7 +648,21 @@ function UserPathIs(const Value: String; Kind: LongWord): Boolean;
 var
   Current: String;
 begin
-  Result := (UserPathKind = Kind) and ReadUserPath(Current) and (Current = Value);
+  if UserPathKind <> Kind then begin
+    Result := False;
+    Exit;
+  end;
+  if Kind = 0 then Result := not RegValueExists(HKCU, EnvironmentKey, PathValueName)
+  else Result := RegQueryStringValue(HKCU, EnvironmentKey, PathValueName, Current) and
+    (Current = Value) and (UserPathKind = Kind);
+end;
+
+procedure CheckUserPathSnapshot(const Value: String; Kind: LongWord);
+begin
+  { Inno and the registry have no compare-and-set for a value. Check again as
+    late as possible to narrow the window for overwriting a concurrent edit. }
+  if not UserPathIs(Value, Kind) then
+    RaiseException('The user PATH changed while Setup was preparing an update; this update was skipped.');
 end;
 
 procedure ClearPathReceipt;
@@ -690,6 +704,13 @@ begin
           RegWriteStringValue(HKCU, PathStateKey, PathOriginalValue, OriginalState)) then begin
     ClearPathReceipt;
     RaiseException('The PATH entry could not be recorded; the user PATH was left unchanged.');
+  end;
+  try
+    CheckUserPathSnapshot(Path, Kind);
+  except
+    { This attempt did not write PATH, so its provisional receipt owns nothing. }
+    ClearPathReceipt;
+    RaiseException(GetExceptionMessage);
   end;
   WriteUserPath(Updated, WriteKind);
   if UserPathIs(Updated, WriteKind) then begin
@@ -735,6 +756,8 @@ begin
     { The delimiter before the entry is ours only if the installer inserted it. }
     if (Separator = '1') and (Before <> '') then Delete(Before, Length(Before), 1);
     Updated := Before + After;
+    { Keep the receipt if cleanup cannot safely proceed. }
+    CheckUserPathSnapshot(Path, Kind);
     if (Updated = '') and (OriginalState = 'absent') then
       RegDeleteValue(HKCU, EnvironmentKey, PathValueName)
     else

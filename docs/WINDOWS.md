@@ -60,6 +60,8 @@ Enable registers the Store startup task or sibling desktop shortcut and starts t
 
 </details>
 
+The installer rechecks the user PATH before writing or deleting it. If the text, registry type, or existence changed while it prepared the update, it leaves PATH alone and reports a warning. Windows does not provide an atomic compare-and-write for this registry value. An edit made between the final check and the write can still be overwritten. The readback only verifies what was stored immediately after the write.
+
 ## Choose where Klicky plays
 
 The output picker is available in source builds after v0.7.0.
