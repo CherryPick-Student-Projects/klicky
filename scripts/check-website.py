@@ -17,7 +17,9 @@ spec = importlib.util.spec_from_file_location("apt", ROOT / "scripts/build-apt-r
 apt = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(apt)
 PAGE = apt.render_index(
-    "https://muneer320.github.io/klicky", ["0.3.0-1", "0.4.0-1"],
+    # Local preview data, checked against the public archive on 2026-12-03.
+    "https://muneer320.github.io/klicky",
+    ["0.3.0-1", "0.4.0-1", "0.5.0-1", "0.6.0-1", "0.6.1-1", "0.7.0-1"],
     "DBB67AE478D2FFCEC6637B559899E554D3580D8F",
 ).encode("utf-8")
 
@@ -136,6 +138,75 @@ def main():
                         assert not violations, [(v["id"], [n["target"] for n in v["nodes"]]) for v in violations]
                     page.screenshot(path=str(output / f"guide-{theme}-{width}.png"), full_page=True)
                     print(f"PASS {theme} {width}px: landing/guide, overflow, anchors, focus, disclosures, images, audio, reduced motion")
+            visible = """() => [...document.querySelectorAll('[role=tabpanel]')]
+                .filter((panel) => !panel.hidden).map((panel) => panel.id).sort()"""
+            tab_state = """() => [...document.querySelectorAll('[data-tabs]')].map((group) => {
+                const tabs = [...group.querySelector(':scope > [role=tablist]').children];
+                const panels = (list) => list.map((tab) => tab.getAttribute('aria-controls'));
+                return {
+                    shown: [...group.children].filter((child) =>
+                        child.getAttribute('role') === 'tabpanel' && !child.hidden).map((child) => child.id),
+                    selected: panels(tabs.filter((tab) => tab.getAttribute('aria-selected') === 'true')),
+                    tabbable: panels(tabs.filter((tab) => tab.tabIndex === 0)),
+                };
+            })"""
+
+            def set_hash(page, fragment):
+                # site.js registered its listener first, so it has run when this resolves.
+                page.evaluate(
+                    """(fragment) => new Promise((resolve) => {
+                        addEventListener('hashchange', resolve, {once: true});
+                        location.hash = fragment;
+                    })""",
+                    fragment,
+                )
+
+            def check_tabs(page, expected):
+                page.wait_for_function(
+                    """(expected) => {
+                        const shown = [...document.querySelectorAll('[role=tabpanel]')]
+                            .filter((panel) => !panel.hidden).map((panel) => panel.id);
+                        return expected.every((id) => shown.includes(id));
+                    }""",
+                    arg=expected,
+                    timeout=5000,
+                )
+                shown = []
+                for group in page.evaluate(tab_state):
+                    assert len(group["shown"]) == 1, group
+                    assert group["shown"] == group["selected"] == group["tabbable"], group
+                    shown += group["shown"]
+                assert set(expected) <= set(shown), (expected, shown)
+
+            targets = {
+                "macos-homebrew": ["macos-homebrew", "os-macos"],
+                "windows-scoop": ["os-windows", "windows-scoop"],
+                "linux-source": ["linux-source", "os-linux"],
+                "os-macos": ["macos-command", "os-macos"],
+            }
+            for width in [360, 1440]:
+                page.set_viewport_size({"width": width, "height": 1000})
+                for fragment, expected in targets.items():
+                    assert page.goto(url + "guide.html").status == 200
+                    assert page.goto(f"{url}#{fragment}").status == 200
+                    check_tabs(page, expected)
+                    assert page.evaluate("document.activeElement.getAttribute('role') !== 'tab'")
+                set_hash(page, "windows-scoop")
+                check_tabs(page, ["os-windows", "windows-scoop"])
+                set_hash(page, "linux-source")
+                check_tabs(page, ["os-linux", "linux-source"])
+                page.go_back()
+                check_tabs(page, ["os-windows", "windows-scoop"])
+                page.go_forward()
+                check_tabs(page, ["os-linux", "linux-source"])
+                before = page.evaluate(visible)
+                for other in ["demo", "sounds", "no-such-id", "%E0%A4%A"]:
+                    set_hash(page, other)
+                    assert page.evaluate(visible) == before, other
+                page.locator("#os-linux-tab").focus()
+                page.keyboard.press("ArrowRight")
+                assert page.locator("#os-macos-tab").get_attribute("aria-selected") == "true"
+                print(f"PASS {width}px: install links select nested tabs, Back/Forward, other anchors")
             page.emulate_media(reduced_motion="no-preference")
             page.set_viewport_size({"width": 1440, "height": 1000})
             page.goto(url)
