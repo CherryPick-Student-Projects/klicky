@@ -19,45 +19,59 @@ Install a pack by copying its directory into your user sound directory, then sel
 Klicky uses `$XDG_CONFIG_HOME/klicky/sounds`, normally `~/.config/klicky/sounds`:
 
 ```bash
-mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/klicky/sounds"
-cp -R my-pack "${XDG_CONFIG_HOME:-$HOME/.config}/klicky/sounds/"
-klicky switch my-pack
+sounds="${XDG_CONFIG_HOME:-$HOME/.config}/klicky/sounds"
+if [ -e "$sounds/my-pack" ] || [ -L "$sounds/my-pack" ]; then
+    printf '%s\n' 'my-pack already exists; follow "Update a custom pack" below.'
+else
+    mkdir -p "$sounds" && cp -R my-pack "$sounds/" && klicky switch my-pack
+fi
 ```
 
 ### macOS
 
 ```bash
-mkdir -p "$HOME/Library/Application Support/klicky/sounds"
-cp -R my-pack "$HOME/Library/Application Support/klicky/sounds/"
-klicky switch my-pack
+sounds="$HOME/Library/Application Support/klicky/sounds"
+if [ -e "$sounds/my-pack" ] || [ -L "$sounds/my-pack" ]; then
+    printf '%s\n' 'my-pack already exists; follow "Update a custom pack" below.'
+else
+    mkdir -p "$sounds" && cp -R my-pack "$sounds/" && klicky switch my-pack
+fi
 ```
 
 ### Windows (PowerShell)
 
-Standalone installer, portable and Scoop copies use `%LOCALAPPDATA%\Klicky\sounds`. First set `$klicky` to the CLI for your install method:
+Choose the setup block for your installation before running the shared copy commands.
+
+**Standalone installer, portable or Scoop:** these use `%LOCALAPPDATA%\Klicky\sounds`. Set `$klicky` to the CLI for your install method:
 
 ```powershell
 $klicky = Join-Path $env:LOCALAPPDATA 'Programs\Klicky\klicky.exe'  # standalone installer (works without PATH)
-# $klicky = 'klicky'                                              # Scoop or Microsoft Store
+# $klicky = 'klicky'                                              # Scoop
 # $klicky = '.\klicky.exe'                                        # portable copy, run from its folder
-```
-
-Then copy the pack and select it:
-
-```powershell
 $sounds = Join-Path $env:LOCALAPPDATA 'Klicky\sounds'
-New-Item -ItemType Directory -Force -Path $sounds | Out-Null
-Copy-Item -Recurse -LiteralPath '.\my-pack' -Destination $sounds
-& $klicky switch my-pack
 ```
 
-A new Microsoft Store installation keeps custom packs in its [package-private sounds folder](WINDOWS.md#files-and-custom-sounds) instead. Use `$klicky = 'klicky'` and this folder:
+**Microsoft Store:** for a new Store installation, use this setup block instead:
 
 ```powershell
+$klicky = 'klicky'
 $sounds = Join-Path $env:LOCALAPPDATA 'Packages\MuneerAlam.Klicky_zj8ab2whxa2g0\LocalCache\Local\Klicky\sounds'
 ```
 
-Store Reset and uninstall delete this folder, so back up your custom packs first.
+Store Reset and uninstall delete this [package-private folder](WINDOWS.md#files-and-custom-sounds), so back up your custom packs first. Existing standalone data can remain in the shared folder when switching installation methods; see that guide before choosing the path.
+
+With `$klicky` and `$sounds` set by the matching block above, copy the pack and select it. This block keeps your chosen sounds path:
+
+```powershell
+$destination = Join-Path $sounds 'my-pack'
+if (Test-Path -LiteralPath $destination -ErrorAction Stop) {
+    Write-Warning 'my-pack already exists; follow "Update a custom pack" below.'
+} else {
+    New-Item -ItemType Directory -Force -Path $sounds -ErrorAction Stop | Out-Null
+    Copy-Item -Recurse -LiteralPath '.\my-pack' -Destination $sounds -ErrorAction Stop
+    & $klicky switch my-pack
+}
+```
 
 ### Remove a custom pack
 
@@ -88,7 +102,7 @@ if ($? -and $LASTEXITCODE -eq 0) {
 
 ### Update a custom pack
 
-Remove the old copy as above, then copy the new version and switch back to it. Copying again without removing it first behaves differently by platform: on Linux and macOS, `cp -R` merges into the existing folder, overwriting files with the same name and leaving stale ones behind; on Windows, `Copy-Item` reports that the folder already exists.
+Back up the old custom pack, remove it using the steps above, then copy the new version and switch back to it. The installation examples refuse an existing `my-pack` destination so that copying cannot merge into it, overwrite its files or leave stale files behind.
 
 Linux distribution packages can install shared packs under `/usr/share/klicky/sounds`. User packs take precedence over system packs with the same directory name. This allows local customization without modifying package-managed files.
 
