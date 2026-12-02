@@ -197,7 +197,7 @@ def toggle(klicky, timeout=TIMEOUT):
 def change_volume(klicky, direction, timeout=TIMEOUT):
     def decide(status):
         level = round(min(1.0, max(0.0, status.volume + direction * STEP)), 2)
-        if level == round(status.volume, 2):
+        if level == status.volume:
             return None
         return (
             ["volume", f"{level:.2f}"],

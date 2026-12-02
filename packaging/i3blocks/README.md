@@ -15,7 +15,7 @@ An i3blocks block that shows Klicky's state and controls it. It is one standard-
 | Left click | Pause a running engine, or resume a paused one |
 | Wheel up / down | Raise or lower the volume by 5 points, clamped to 0 to 100% |
 
-The block never starts or stops the engine. Click and wheel do nothing, and report why on stderr, unless a fresh `klicky status --json` shows a responsive running engine. Wheel changes keep playback paused. After each change the script reads the status again and reports an error if the change did not take effect. Overlapping clicks and wheel steps run one at a time.
+The block never starts or stops the engine. Click and wheel do nothing, and report why on stderr, unless a fresh `klicky status --json` shows a responsive running engine. Wheel changes keep playback paused. After each change the script reads the status again and reports an error if the change did not take effect. If the engine exits between the status read and a volume change, the Klicky CLI saves the new volume for the next start instead of failing, so a volume change is not guaranteed to leave your settings untouched when the engine stops at that moment. Overlapping clicks and wheel steps run one at a time.
 
 The block prints only fixed text, never the sound pack name or other CLI output, so there is nothing to escape whether or not you set `markup=pango`.
 

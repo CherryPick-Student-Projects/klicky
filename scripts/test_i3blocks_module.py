@@ -37,6 +37,11 @@ if cmd == ["status", "--json"]:
     sys.exit(0)
 if mode == "action_fails":
     sys.exit(4)
+if mode == "engine_exits" and cmd[0] == "volume":
+    # The engine went away between the status read and the command: the CLI saves offline.
+    state["status"].update(running=False, process_exists=False, volume=float(cmd[1]))
+    json.dump(state, open(path, "w"))
+    sys.exit(0)
 if mode != "action_noop":
     time.sleep(state.get("delay", 0))
     state = json.load(open(path))
@@ -280,6 +285,21 @@ class Wheel(FakeKlicky):
         self.set(status(volume=0.02))
         self.run_main(button="5")
         self.assertEqual(self.current()["volume"], 0.0)
+
+    def test_wheel_reaches_the_ends_from_a_tiny_step_away(self):
+        for volume, button, want in [(0.0004, "5", 0.0), (0.999, "4", 1.0)]:
+            with self.subTest(volume):
+                self.set(status(volume=volume))
+                self.run_main(button=button)
+                self.assertEqual(self.calls(), ["status --json", f"volume {want:.2f}", "status --json", "status --json"])
+                self.assertEqual(self.current()["volume"], want)
+
+    def test_engine_exiting_during_a_volume_change_is_an_error(self):
+        self.set(mode="engine_exits")
+        _, out, err = self.run_main(button="4")
+        self.assertIn("not confirmed", err)
+        self.assertEqual(self.calls(), ["status --json", "volume 0.85", "status --json", "status --json"])
+        self.assertEqual(out[0], "Klicky off")
 
     def test_wheel_never_resumes_a_paused_engine(self):
         self.set(PAUSED)
