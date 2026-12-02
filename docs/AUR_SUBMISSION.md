@@ -33,7 +33,8 @@ These four files belong at the AUR repository root. The current recipe uses a li
 The recipe currently pins `v0.7.0`, with package version `0.7.0-1`. Check [published releases](https://github.com/Muneer320/klicky/releases), the reviewed [recipe](../packaging/arch/PKGBUILD) and generated [.SRCINFO](../packaging/arch/.SRCINFO) again before publication. A default-branch feature is not automatically part of the released source tag.
 
 ```sh
-bash -n PKGBUILD check-stopped.sh
+bash -n PKGBUILD
+sh -n check-stopped.sh
 makepkg --printsrcinfo > .SRCINFO.generated
 diff -u .SRCINFO .SRCINFO.generated
 makepkg --verifysource
