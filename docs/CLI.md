@@ -4,6 +4,12 @@
 
 Use `klicky --help` or `klicky help COMMAND` to inspect the build you installed. Pick the command you need; you do not need to run every example.
 
+## Which build do you have?
+
+The examples describe the latest stable release, v0.7.0, except where a section says it needs a source build newer than v0.7.0. Those are the [audio-output controls](#audio-output-controls) and the changed `retry-audio` behavior. (Checked on 2026-12-03 against release v0.7.0 and master `55236ed`.)
+
+`klicky --version` prints `klicky 0.7.0` for both the release and current source builds, so it cannot tell them apart. Run `klicky audio --help` instead. v0.7.0 rejects `audio` as an unrecognized subcommand; a build with the audio controls lists `status`, `outputs`, `select`, `follow-default` and `retry`.
+
 ## Find the executable
 
 - Linux package: `/usr/bin/klicky`.
@@ -64,7 +70,7 @@ Service commands manage systemd user units on Linux, LaunchAgents on macOS and a
 
 ## Audio-output controls
 
-The audio command group and Windows output picker are available in source builds after v0.7.0.
+The audio command group and Windows output picker are not in the stable release v0.7.0. They are available in source builds after v0.7.0; see [which build you have](#which-build-do-you-have). Linux and macOS output selection is not part of either.
 
 `klicky audio status` prints the running engine's confirmed audio state as JSON. It reports the requested policy, active endpoint when identifiable, output availability, manual pause and supported operations. It never substitutes saved settings for a live response. Existing `status`, `status --json` and Windows diagnostics retain their formats.
 
@@ -98,7 +104,7 @@ Pause is independent of volume and login startup, and resets on a daemon restart
 
 | Command | What it does |
 |---|---|
-| `retry-audio` | Reopen the requested output, preserving its selection and manual pause. |
+| `retry-audio` | v0.7.0 reopens the default multimedia output. Source builds after v0.7.0 reopen the requested output, preserving its selection and manual pause. |
 | `diagnostics` | Read aggregate input/playback counters. No typed text or microphone recording. |
 | `service start --paused` | Launch a new background desktop instance paused. Does not pause an existing one. |
 
