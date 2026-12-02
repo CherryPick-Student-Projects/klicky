@@ -182,6 +182,16 @@
             and <a href="#scoop">Scoop</a> packages are available.
             Chocolatey and Cargo installation are not published.
           </p>
+          <p>
+            These release downloads are <strong>v0.7.0</strong>. Newer source
+            changes are not automatically included in installed packages.
+            Separate Linux/macOS audio-output selection and the shared Linux
+            tray helper are still under review and hardware qualification;
+            the existing basic macOS menu and Omarchy controls remain available.
+            Follow the <a href="https://github.com/Muneer320/klicky/issues/104">audio-control work</a>
+            and <a href="https://github.com/Muneer320/klicky/issues/202">Linux tray work</a>
+            for their current status.
+          </p>
         </section>
         <section id="installation">
           <p class="eyebrow">Choose a doorway</p>
@@ -660,11 +670,24 @@ volume = 0.8</code></pre>
   },
   "name": "My Pack"
 }</code></pre>
-          <p>Copy it into your sounds folder, then select it:</p>
-          <pre><code># Linux example; use the corresponding macOS/Windows path above.
-mkdir -p ~/.config/klicky/sounds
-cp -R my-pack ~/.config/klicky/sounds/
-klicky switch my-pack</code></pre>
+          <p>
+            Use your own keyboard recordings or something else entirely, such
+            as a cat meow. For a new Linux pack, copy it without overwriting an
+            existing pack, then select it only if the copy succeeds:
+          </p>
+          <pre><code>sounds="${XDG_CONFIG_HOME:-$HOME/.config}/klicky/sounds"
+if [ -e "$sounds/my-pack" ] || [ -L "$sounds/my-pack" ]; then
+  printf '%s\n' 'my-pack already exists; back it up before replacing it.'
+else
+  mkdir -p "$sounds" &amp;&amp;
+    cp -R ./my-pack "$sounds/" &amp;&amp;
+    klicky switch my-pack
+fi</code></pre>
+          <p>
+            The <a href="https://github.com/Muneer320/klicky/blob/master/docs/SOUND_PACKS.md#directory-layout">platform-specific guide</a>
+            covers macOS, standalone Windows and Store data paths, backups,
+            updates and safe removal. The folder name is the CLI pack name.
+          </p>
           <p>
             A malformed or undecodable pack leaves the current one active.
             Include common keys, avoid clipping and redistribute only recordings

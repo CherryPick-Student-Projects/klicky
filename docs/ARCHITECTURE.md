@@ -105,7 +105,7 @@ No decoding, filesystem access, or device initialization occurs on a keypress.
 
 ## Audio output
 
-On Linux/macOS, Rodio 0.22 owns one `MixerDeviceSink`. Klicky attempts fixed output buffers in this order:
+On Linux/macOS, Rodio 0.23 owns one `MixerDeviceSink`. Windows retains Rodio's mixer with its native CPAL renderer. Klicky attempts fixed output buffers in this order:
 
 ```text
 256 frames -> 512 frames -> 1024 frames -> device fallback
@@ -183,7 +183,7 @@ Windows EXE/ZIP installations store configuration/custom packs under `%LOCALAPPD
 ## Known constraints
 
 - Linux input devices are discovered at daemon startup. A newly added keyboard requires a daemon restart, while a lost reader causes a systemd-managed process to restart and rediscover devices.
-- Linux/macOS physical audio-device replacement and suspend/resume need additional runtime testing after the Rodio 0.22 migration. Windows implements recovery, with its hardware matrix still under qualification.
+- Linux/macOS physical audio-device replacement and suspend/resume need additional runtime testing with the current Rodio 0.23 stack. Windows implements recovery, with its hardware matrix still under qualification.
 - Benchmark mode measures input callback to mixer dispatch, not microphone-observed audible latency.
 - Windows support targets Windows 11 x64 interactive desktops. Windows 10, ARM64, remote sessions and secure desktops are outside the supported desktop scope. See the [measurement guide](BENCHMARKS.md) for the distinction between internal timing and audible latency.
 
