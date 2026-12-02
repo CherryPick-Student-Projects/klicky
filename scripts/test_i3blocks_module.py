@@ -1,0 +1,315 @@
+#!/usr/bin/env python3
+"""Checks the i3blocks adapter against a scripted fake `klicky`; no i3blocks or engine needed."""
+from __future__ import annotations
+
+import contextlib
+import importlib.util
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+MODULE = ROOT / "packaging/i3blocks/klicky_i3blocks.py"
+spec = importlib.util.spec_from_file_location("klicky_i3blocks", MODULE)
+block = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(block)
+
+FAKE = r'''
+import json, os, sys, time
+path = os.environ["FAKE_STATE"]
+state = json.load(open(path))
+with open(path + ".log", "a") as log:
+    log.write(" ".join(sys.argv[1:]) + "\n")
+cmd = sys.argv[1:]
+mode = state.get("mode", "ok")
+if mode == "sleep":
+    time.sleep(30)
+if cmd == ["status", "--json"]:
+    if mode == "fail":
+        sys.exit(3)
+    sys.stdout.write(state["raw"] if "raw" in state else json.dumps(state["status"]))
+    sys.exit(0)
+if mode == "action_fails":
+    sys.exit(4)
+if mode != "action_noop":
+    time.sleep(state.get("delay", 0))
+    state = json.load(open(path))
+    if cmd == ["pause"]:
+        state["status"]["paused"] = True
+    elif cmd == ["resume"]:
+        state["status"]["paused"] = False
+    elif cmd[0] == "volume":
+        state["status"]["volume"] = float(cmd[1])
+    json.dump(state, open(path, "w"))
+'''
+
+
+def status(**changes):
+    value = {
+        "schema_version": 1,
+        "running": True,
+        "process_exists": True,
+        "paused": False,
+        "sound_pack": "eg-oreo",
+        "volume": 0.8,
+        "packs": ["eg-oreo"],
+        "autostart": False,
+    }
+    value.update(changes)
+    return value
+
+
+STOPPED = status(running=False, process_exists=False)
+STARTING = status(running=False, process_exists=True)
+PAUSED = status(paused=True)
+
+
+class FakeKlicky(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        root = Path(self.dir.name)
+        (root / "fake.py").write_text(FAKE, encoding="utf-8")
+        self.klicky = [sys.executable, str(root / "fake.py")]
+        self.state_path = root / "state.json"
+        for name, value in (("FAKE_STATE", str(self.state_path)), ("XDG_RUNTIME_DIR", self.dir.name)):
+            os.environ[name] = value
+            self.addCleanup(os.environ.pop, name, None)
+        for name in ("button", "BLOCK_BUTTON"):
+            os.environ.pop(name, None)
+
+    def set(self, current=None, **extra):
+        self.state_path.write_text(json.dumps({"status": current or status(), **extra}))
+        log = Path(str(self.state_path) + ".log")
+        if log.exists():
+            log.unlink()
+
+    def calls(self):
+        log = Path(str(self.state_path) + ".log")
+        return log.read_text().splitlines() if log.exists() else []
+
+    def current(self):
+        return json.loads(self.state_path.read_text())["status"]
+
+    def run_main(self, *argv, **env):
+        for name, value in env.items():
+            os.environ[name] = value
+            self.addCleanup(os.environ.pop, name, None)
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = block.main(list(argv), klicky=self.klicky)
+        return code, out.getvalue().splitlines(), err.getvalue()
+
+
+class Rendering(FakeKlicky):
+    def test_states_are_distinct(self):
+        expected = {
+            "running": (status(), ["Klicky 80%", "K 80%"]),
+            "paused": (PAUSED, ["Klicky paused", "K paused", "#E5C07B"]),
+            "stopped": (STOPPED, ["Klicky off", "K off", "#888888"]),
+            "starting": (STARTING, ["Klicky ...", "K ...", "#888888"]),
+        }
+        for name, (current, lines) in expected.items():
+            with self.subTest(name):
+                self.set(current)
+                code, out, _ = self.run_main()
+                self.assertEqual(code, 0)
+                self.assertEqual(out, lines)
+        self.assertEqual(len({tuple(lines) for _, lines in expected.values()}), 4)
+
+    def test_unavailable_cases_are_errors_not_stopped(self):
+        cases = {
+            "missing cli": None,
+            "exit status": {"mode": "fail"},
+            "bad json": {"raw": "{not json"},
+            "not an object": {"raw": "[1]"},
+            "schema 2": {"current": status(schema_version=2)},
+            "schema true": {"current": status(schema_version=True)},
+            "running not bool": {"current": status(running="yes")},
+            "volume high": {"current": status(volume=1.5)},
+            "volume negative": {"current": status(volume=-0.1)},
+            "volume bool": {"current": status(volume=True)},
+            "volume NaN": {"raw": '{"schema_version":1,"running":true,"process_exists":true,"paused":false,"sound_pack":"a","volume":NaN}'},
+            "pack missing": {"current": {k: v for k, v in status().items() if k != "sound_pack"}},
+        }
+        for name, case in cases.items():
+            with self.subTest(name):
+                klicky = self.klicky
+                if case is None:
+                    self.set()
+                    klicky = [str(Path(self.dir.name) / "no-such-klicky")]
+                else:
+                    self.set(case.get("current"), **{k: v for k, v in case.items() if k != "current"})
+                self.assertEqual(block.render(klicky), ("Klicky ?", "K ?", "#E06C75"))
+
+    def test_timeout_is_an_error(self):
+        self.set(mode="sleep")
+        self.assertEqual(block.render(self.klicky, timeout=0.5)[0], "Klicky ?")
+
+    def test_output_never_contains_cli_text(self):
+        self.set(status(sound_pack="<b>&x\n\x1b[31m"))
+        _, out, _ = self.run_main()
+        self.assertEqual(out, ["Klicky 80%", "K 80%"])
+
+    def test_script_runs_standalone_without_a_cli(self):
+        env = dict(os.environ, KLICKY_BIN=str(Path(self.dir.name) / "missing"))
+        done = subprocess.run(
+            [sys.executable, str(MODULE)], capture_output=True, text=True, env=env, timeout=30
+        )
+        self.assertEqual(done.returncode, 0)
+        self.assertEqual(done.stdout.splitlines()[0], "Klicky ?")
+
+    def test_unknown_argument_is_a_usage_error(self):
+        code, out, err = self.run_main("explode")
+        self.assertEqual((code, out), (2, []))
+        self.assertIn("usage", err)
+
+
+class RefreshIsReadOnly(FakeKlicky):
+    def test_refresh_only_reads_status(self):
+        for current in (status(), PAUSED, STOPPED, STARTING):
+            self.set(current)
+            self.run_main()
+            self.assertEqual(self.calls(), ["status --json"])
+        self.set(mode="fail")
+        self.run_main()
+        self.assertEqual(self.calls(), ["status --json"])
+
+    def test_buttons_that_are_not_bound_do_nothing(self):
+        for button in ("2", "3", "6", "x"):
+            self.set()
+            self.run_main(button=button)
+            self.assertEqual(self.calls(), ["status --json"], button)
+
+
+class Click(FakeKlicky):
+    def test_left_click_pauses_and_the_block_shows_it(self):
+        self.set()
+        code, out, _ = self.run_main(button="1")
+        self.assertEqual(code, 0)
+        self.assertEqual(self.calls(), ["status --json", "pause", "status --json", "status --json"])
+        self.assertTrue(self.current()["paused"])
+        self.assertEqual(out[0], "Klicky paused")
+
+    def test_older_i3blocks_variable_is_understood(self):
+        self.set(PAUSED)
+        self.run_main(BLOCK_BUTTON="1")
+        self.assertFalse(self.current()["paused"])
+
+    def test_left_click_resumes_a_paused_engine(self):
+        self.set(PAUSED)
+        _, out, _ = self.run_main(button="1")
+        self.assertIn("resume", self.calls())
+        self.assertEqual(out[0], "Klicky 80%")
+
+    def test_click_acts_only_on_a_responsive_running_engine(self):
+        for name, current in [("stopped", STOPPED), ("starting", STARTING)]:
+            with self.subTest(name):
+                self.set(current)
+                code, out, err = self.run_main(button="1")
+                self.assertEqual(code, 0)
+                self.assertIn(name, err)
+                self.assertEqual(self.calls(), ["status --json", "status --json"])
+                self.assertEqual(out[0], "Klicky off" if name == "stopped" else "Klicky ...")
+
+    def test_click_does_nothing_when_the_state_cannot_be_read(self):
+        for extra in ({"mode": "fail"}, {"raw": "garbage"}):
+            with self.subTest(extra):
+                self.set(**extra)
+                _, out, _ = self.run_main(button="1")
+                self.assertEqual(self.calls(), ["status --json", "status --json"])
+                self.assertEqual(out[0], "Klicky ?")
+
+    def test_failed_action_is_reported_and_the_block_still_renders(self):
+        self.set(mode="action_fails")
+        code, _, err = self.run_main(button="1")
+        self.assertEqual(code, 0)
+        self.assertIn("klicky-i3blocks", err)
+        self.assertEqual(self.calls()[:2], ["status --json", "pause"])
+
+    def test_unconfirmed_change_is_reported(self):
+        self.set(mode="action_noop")
+        _, _, err = self.run_main(button="1")
+        self.assertIn("not confirmed", err)
+
+    def test_click_never_starts_the_engine(self):
+        for current in (STOPPED, STARTING):
+            self.set(current)
+            self.run_main(button="1")
+            self.assertFalse([c for c in self.calls() if c.split()[0] in ("start", "service")])
+
+    def test_overlapping_clicks_do_not_both_pause(self):
+        self.set(delay=0.4)
+        codes = []
+        threads = [threading.Thread(target=lambda: codes.append(block.toggle(self.klicky))) for _ in range(2)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        self.assertEqual(codes, [0, 0])
+        self.assertFalse(self.current()["paused"])
+
+
+class Wheel(FakeKlicky):
+    def test_wheel_moves_volume_by_five_points(self):
+        self.set()
+        self.run_main(button="4")
+        self.assertAlmostEqual(self.current()["volume"], 0.85)
+        self.set()
+        _, out, _ = self.run_main(button="5")
+        self.assertAlmostEqual(self.current()["volume"], 0.75)
+        self.assertEqual(out[0], "Klicky 75%")
+
+    def test_wheel_clamps_without_running_a_command_at_the_limits(self):
+        for volume, button in [(1.0, "4"), (0.0, "5")]:
+            with self.subTest(button):
+                self.set(status(volume=volume))
+                self.run_main(button=button)
+                self.assertEqual(self.calls(), ["status --json", "status --json"])
+
+    def test_wheel_stays_within_zero_and_one_near_the_limits(self):
+        self.set(status(volume=0.98))
+        self.run_main(button="4")
+        self.assertEqual(self.current()["volume"], 1.0)
+        self.set(status(volume=0.02))
+        self.run_main(button="5")
+        self.assertEqual(self.current()["volume"], 0.0)
+
+    def test_wheel_never_resumes_a_paused_engine(self):
+        self.set(PAUSED)
+        self.run_main(button="4")
+        self.assertTrue(self.current()["paused"])
+        self.assertNotIn("resume", self.calls())
+
+    def test_wheel_needs_a_confirmed_running_engine(self):
+        for current in (STOPPED, STARTING):
+            self.set(current)
+            self.run_main(button="4")
+            self.assertEqual(self.calls(), ["status --json", "status --json"])
+        self.set(mode="fail")
+        self.run_main(button="4")
+        self.assertEqual(self.calls(), ["status --json", "status --json"])
+
+    def test_overlapping_wheel_steps_do_not_lose_one(self):
+        self.set(delay=0.4)
+        codes = []
+        threads = [
+            threading.Thread(target=lambda: codes.append(block.change_volume(self.klicky, 1)))
+            for _ in range(2)
+        ]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        self.assertEqual(codes, [0, 0])
+        self.assertAlmostEqual(self.current()["volume"], 0.9)
+
+
+if __name__ == "__main__":
+    unittest.main()
