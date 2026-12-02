@@ -14,11 +14,13 @@ from __future__ import annotations
 import contextlib
 import html
 import json
-import math
 import os
+import queue
+import stat
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 try:
@@ -51,24 +53,46 @@ class Status:
         return "starting" if self.starting else "stopped"
 
 
-def run(klicky, args, timeout=TIMEOUT):
+def _read_output(pipe, output):
     try:
-        done = subprocess.run(
+        with pipe:
+            captured = pipe.read(MAX_OUTPUT + 1)
+        output.put(captured)
+    except OSError as error:
+        output.put(error)
+
+
+def run(klicky, args, timeout=TIMEOUT):
+    deadline = time.monotonic() + timeout
+    try:
+        child = subprocess.Popen(
             [*klicky, *args],
             stdin=subprocess.DEVNULL,
-            capture_output=True,
-            timeout=timeout,
-            check=False,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
         )
-    except subprocess.TimeoutExpired:
-        raise Unavailable("klicky did not answer in time") from None
     except OSError:
         raise Unavailable("klicky could not be run") from None
-    if done.returncode != 0:
-        raise Unavailable(f"klicky exited with status {done.returncode}")
-    if len(done.stdout) > MAX_OUTPUT:
-        raise Unavailable("klicky printed too much")
-    return done.stdout
+    output = queue.Queue(maxsize=1)
+    # A reader thread supports the same bounded pipe read on Linux and Windows.
+    reader = threading.Thread(target=_read_output, args=(child.stdout, output), daemon=True)
+    try:
+        reader.start()
+        captured = output.get(timeout=max(0, deadline - time.monotonic()))
+        if isinstance(captured, OSError):
+            raise Unavailable("klicky output could not be read")
+        if len(captured) > MAX_OUTPUT:
+            raise Unavailable("klicky printed too much")
+        code = child.wait(timeout=max(0, deadline - time.monotonic()))
+        if code != 0:
+            raise Unavailable(f"klicky exited with status {code}")
+        return captured
+    except (queue.Empty, subprocess.TimeoutExpired):
+        raise Unavailable("klicky did not answer in time") from None
+    finally:
+        if child.poll() is None:
+            child.kill()
+            child.wait()
 
 
 def _reject_constant(name):
@@ -90,11 +114,7 @@ def read_status(klicky, timeout=TIMEOUT):
         if type(data.get(key)) is not bool:
             raise Unavailable("unsupported status schema; update Klicky")
     volume = data.get("volume")
-    if (
-        type(volume) not in (int, float)
-        or not math.isfinite(volume)
-        or not 0.0 <= volume <= 1.0
-    ):
+    if type(volume) not in (int, float) or not 0 <= volume <= 1:
         raise Unavailable("klicky reported an invalid volume")
     pack = data.get("sound_pack")
     if not isinstance(pack, str):
@@ -140,14 +160,48 @@ def render(klicky, timeout=TIMEOUT):
     }
 
 
+def _open_control_lock():
+    if not fcntl:
+        # Windows is only used to run the adapter tests.
+        directory = os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()
+        return open(os.path.join(directory, "klicky-waybar.lock"), "a+b")
+
+    uid = os.geteuid()
+    directory = os.environ.get("XDG_RUNTIME_DIR")
+    if not directory:
+        # Use the account's home, never a name another user can claim in /tmp.
+        directory = os.path.join(os.path.expanduser("~"), ".klicky-controls")
+        if not os.path.isabs(directory):
+            raise OSError("no home directory for the control lock")
+        try:
+            os.mkdir(directory, 0o700)
+        except FileExistsError:
+            pass
+
+    directory_fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        info = os.fstat(directory_fd)
+        if info.st_uid != uid or info.st_mode & 0o077:
+            raise OSError("control lock directory is not private")
+        flags = os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK
+        lock_fd = os.open("klicky-waybar.lock", flags, 0o600, dir_fd=directory_fd)
+    finally:
+        os.close(directory_fd)
+    try:
+        info = os.fstat(lock_fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != uid or info.st_mode & 0o077:
+            raise OSError("control lock file is not private")
+        return os.fdopen(lock_fd, "r+b")
+    except Exception:
+        os.close(lock_fd)
+        raise
+
+
 @contextlib.contextmanager
 def _exclusive(wait):
     """One control action at a time per user, so overlapping scrolls and clicks queue."""
-    directory = os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()
-    uid = os.getuid() if hasattr(os, "getuid") else 0
-    path = os.path.join(directory, f"klicky-waybar-{uid}.lock")
     try:
-        handle = open(path, "a+b")
+        handle = _open_control_lock()
     except OSError:
         raise Unavailable("could not open the control lock") from None
     try:
