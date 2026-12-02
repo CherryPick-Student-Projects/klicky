@@ -23,7 +23,7 @@ The block prints only fixed text, never the sound pack name or other CLI output,
 
 - i3blocks. Clicks are handled for i3blocks 1.5 (which sets `button`) and for older versions (which set `BLOCK_BUTTON`).
 - Python 3.
-- Klicky 0.6.0 or later, with `klicky status --json` (schema 1), `pause`, `resume` and `volume` on your `PATH`. Set `KLICKY_BIN` in the block to the full path if `klicky` is not on the `PATH` i3blocks starts with.
+- Klicky 0.6.0 or later, with `klicky status --json` (schema 1), `pause`, `resume` and `volume` on your `PATH`. Set `KLICKY_BIN` in the block command if `klicky` is not on the `PATH` i3blocks starts with.
 
 ## Install
 
@@ -39,7 +39,13 @@ command=$HOME/.config/i3blocks/klicky_i3blocks.py
 interval=10
 ```
 
-Reload i3blocks. A click re-runs the block, so the text updates at once instead of waiting for the interval. To pass a path, add `KLICKY_BIN=/path/to/klicky` as a property in the same block; i3blocks exports block properties to the command's environment.
+Reload i3blocks. A click re-runs the block, so the text updates at once instead of waiting for the interval.
+
+If i3blocks cannot find Klicky on its PATH, replace the command line with the following, using the absolute path to your Klicky executable. This also works on i3blocks 1.4.
+
+```ini
+command=KLICKY_BIN="/path/to/klicky" "$HOME/.config/i3blocks/klicky_i3blocks.py"
+```
 
 If your i3bar sends wheel events as buttons 4 and 5 (the default), no extra configuration is needed.
 

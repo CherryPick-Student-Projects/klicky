@@ -13,6 +13,7 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 MODULE = ROOT / "packaging/i3blocks/klicky_i3blocks.py"
@@ -139,6 +140,7 @@ class Rendering(FakeKlicky):
             "running not bool": {"current": status(running="yes")},
             "volume high": {"current": status(volume=1.5)},
             "volume negative": {"current": status(volume=-0.1)},
+            "volume huge": {"current": status(volume=10**400)},
             "volume bool": {"current": status(volume=True)},
             "volume NaN": {"raw": '{"schema_version":1,"running":true,"process_exists":true,"paused":false,"sound_pack":"a","volume":NaN}'},
             "pack missing": {"current": {k: v for k, v in status().items() if k != "sound_pack"}},
@@ -152,6 +154,47 @@ class Rendering(FakeKlicky):
                 else:
                     self.set(case.get("current"), **{k: v for k, v in case.items() if k != "current"})
                 self.assertEqual(block.render(klicky), ("Klicky ?", "K ?", "#E06C75"))
+
+    def test_large_stdout_is_rejected_before_the_child_exits(self):
+        code = "import sys,time; sys.stdout.buffer.write(b'x' * (128 * 1024)); sys.stdout.flush(); time.sleep(30)"
+        with self.assertRaisesRegex(block.Unavailable, "printed too much"):
+            block.run([sys.executable, "-c", code], [], timeout=3)
+
+    def test_large_stderr_is_discarded(self):
+        code = "import sys; sys.stderr.buffer.write(b'x' * (128 * 1024)); print('ok')"
+        self.assertEqual(block.run([sys.executable, "-c", code], []).strip(), b"ok")
+
+    @unittest.skipUnless(block.fcntl, "Linux lock")
+    def test_private_fallback_serializes_across_processes(self):
+        root = Path(self.dir.name)
+        shared = root / "shared"
+        shared.mkdir()
+        old_lock = shared / f"klicky-i3blocks-{os.getuid()}.lock"
+        old_lock.mkdir()
+        env = dict(os.environ, HOME=str(root), TMPDIR=str(shared))
+        env.pop("XDG_RUNTIME_DIR", None)
+        probe = """
+import runpy, sys
+module = runpy.run_path(sys.argv[1])
+with module["_exclusive"](0):
+    pass
+"""
+        command = [sys.executable, "-c", probe, str(MODULE)]
+        with mock.patch.dict(os.environ, env, clear=True):
+            with block._exclusive(0):
+                blocked = subprocess.run(command, capture_output=True, env=env, timeout=5)
+                self.assertNotEqual(blocked.returncode, 0)
+                self.assertIn(b"another Klicky action is still running", blocked.stderr)
+        free = subprocess.run(command, capture_output=True, env=env, timeout=5)
+        self.assertEqual(free.returncode, 0, free.stderr)
+        private = root / ".klicky-controls"
+        self.assertEqual(private.stat().st_mode & 0o777, 0o700)
+        (private / "klicky-i3blocks.lock").unlink()
+        (private / "klicky-i3blocks.lock").symlink_to(old_lock)
+        with mock.patch.dict(os.environ, env, clear=True):
+            with self.assertRaisesRegex(block.Unavailable, "could not open"):
+                with block._exclusive(0):
+                    self.fail("opened a symlink")
 
     def test_timeout_is_an_error(self):
         self.set(mode="sleep")
