@@ -110,7 +110,7 @@ No decoding, filesystem access, or device initialization occurs on a keypress.
 
 ## Audio output
 
-On macOS and the Linux ALSA-only fallback, Rodio 0.22 owns one `MixerDeviceSink`. Klicky attempts fixed output buffers in this order:
+On macOS and the Linux ALSA-only fallback, Rodio 0.23 owns one `MixerDeviceSink`. Klicky attempts fixed output buffers in this order:
 
 ```text
 256 frames -> 512 frames -> 1024 frames -> device fallback
