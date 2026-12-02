@@ -346,7 +346,7 @@ fn run(shared: &Shared, jobs: Receiver<Job>, mut state: State) {
         if shared.stop.load(Ordering::Acquire) {
             break;
         }
-        let unhealthy = stream.as_mut().is_some_and(|current| {
+        let recovery_delay = stream.as_mut().and_then(|current| {
             let tick = current.heartbeat.load(Ordering::Relaxed);
             if tick != current.last_tick {
                 current.last_tick = tick;
@@ -364,12 +364,11 @@ fn run(shared: &Shared, jobs: Receiver<Job>, mut state: State) {
                     ) != current.format
                 })
                 .unwrap_or(true);
-            if current.failed.load(Ordering::Acquire)
-                || current.pulse_at.elapsed() >= RETRY
-                || route_changed
-                || format_changed
-            {
-                return true;
+            if route_changed || format_changed {
+                return Some(Duration::ZERO);
+            }
+            if current.failed.load(Ordering::Acquire) || current.pulse_at.elapsed() >= RETRY {
+                return Some(RETRY);
             }
             if !current.announced && tick != 0 {
                 state.active = Some(current.output.clone());
@@ -378,12 +377,12 @@ fn run(shared: &Shared, jobs: Receiver<Job>, mut state: State) {
                 shared.publish(&state);
                 current.announced = true;
             }
-            false
+            None
         });
-        if unhealthy {
+        if let Some(delay) = recovery_delay {
             invalidate(shared, &mut state);
             stream.take();
-            retry_at = Instant::now();
+            retry_at = Instant::now() + delay;
         }
         if stream.is_none() && Instant::now() >= retry_at {
             match open(&state.preference) {

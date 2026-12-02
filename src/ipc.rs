@@ -4,7 +4,7 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
-use std::sync::mpsc::Sender;
+use std::sync::mpsc::{self, Sender, SyncSender};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -30,6 +30,25 @@ pub enum Command {
 pub struct Request {
     pub command: Command,
     stream: UnixStream,
+    replies: SyncSender<PendingReply>,
+}
+
+struct PendingReply {
+    stream: UnixStream,
+    bytes: Vec<u8>,
+    deadline: Instant,
+}
+
+fn response_worker() -> SyncSender<PendingReply> {
+    let (sender, receiver) = mpsc::sync_channel::<PendingReply>(8);
+    thread::spawn(move || {
+        while let Ok(mut reply) = receiver.recv() {
+            if let Err(error) = write_message(&mut reply.stream, &reply.bytes, reply.deadline) {
+                eprintln!("[klicky] IPC response failed: {error:#}");
+            }
+        }
+    });
+    sender
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -56,18 +75,13 @@ impl Request {
     #[cfg(target_os = "macos")]
     pub fn outputs(&mut self, list: crate::audio::OutputList) -> Result<()> {
         list.validate()?;
-        writeln!(
-            self.stream,
-            "{}",
-            serde_json::to_string(&Response {
-                pid: std::process::id() as i32,
-                error: None,
-                playback: None,
-                audio: None,
-                outputs: Some(list),
-            })?
-        )?;
-        Ok(())
+        self.queue_response(Response {
+            pid: std::process::id() as i32,
+            error: None,
+            playback: None,
+            audio: None,
+            outputs: Some(list),
+        })
     }
     pub fn acknowledge(&mut self) -> Result<()> {
         self.respond(None)
@@ -87,18 +101,13 @@ impl Request {
 
     pub fn audio(&mut self, state: crate::audio::AudioStatus) -> Result<()> {
         state.validate()?;
-        writeln!(
-            self.stream,
-            "{}",
-            serde_json::to_string(&Response {
-                pid: std::process::id() as i32,
-                error: None,
-                playback: None,
-                audio: Some(state),
-                outputs: None,
-            })?
-        )?;
-        Ok(())
+        self.queue_response(Response {
+            pid: std::process::id() as i32,
+            error: None,
+            playback: None,
+            audio: Some(state),
+            outputs: None,
+        })
     }
 
     fn respond_with_state(
@@ -106,14 +115,37 @@ impl Request {
         error: Option<String>,
         playback: Option<PlaybackState>,
     ) -> Result<()> {
-        let response = serde_json::to_string(&Response {
+        self.queue_response(Response {
             pid: std::process::id() as i32,
             error,
             playback,
             audio: None,
             outputs: None,
-        })?;
-        writeln!(self.stream, "{response}")?;
+        })
+    }
+
+    fn queue_response(&mut self, response: Response) -> Result<()> {
+        let mut bytes = serde_json::to_vec(&response)?;
+        if bytes.len() > 16 * 1024 {
+            bail!("IPC response too large");
+        }
+        bytes.push(b'\n');
+        // Stop returns from the engine immediately. Finish its small reply
+        // before shutdown rather than leave it on a worker that may exit.
+        if matches!(self.command, Command::Stop) {
+            return write_message(
+                &mut self.stream,
+                &bytes,
+                Instant::now() + Duration::from_secs(1),
+            );
+        }
+        self.replies
+            .try_send(PendingReply {
+                stream: self.stream.try_clone()?,
+                bytes,
+                deadline: Instant::now() + Duration::from_secs(1),
+            })
+            .map_err(|_| anyhow::anyhow!("IPC response queue unavailable"))?;
         Ok(())
     }
 }
@@ -122,6 +154,7 @@ pub fn start_server(sender: Sender<Request>) -> Result<()> {
     let sock_path = config::socket_path();
     // The lifecycle owner has already reclaimed any stale socket under its lock.
     let listener = bind_listener(&sock_path)?;
+    let replies = response_worker();
 
     thread::spawn(move || {
         for mut stream in listener.incoming().flatten() {
@@ -131,7 +164,14 @@ pub fn start_server(sender: Sender<Request>) -> Result<()> {
             let deadline = Instant::now() + Duration::from_millis(200);
             if let Ok(line) = read_line(&mut stream, deadline) {
                 if let Ok(command) = serde_json::from_slice::<Command>(&line) {
-                    if sender.send(Request { command, stream }).is_err() {
+                    if sender
+                        .send(Request {
+                            command,
+                            stream,
+                            replies: replies.clone(),
+                        })
+                        .is_err()
+                    {
                         break;
                     }
                 }
@@ -242,6 +282,22 @@ fn pause(deadline: Instant) -> Result<()> {
     Ok(())
 }
 
+fn write_message(stream: &mut UnixStream, mut bytes: &[u8], deadline: Instant) -> Result<()> {
+    while !bytes.is_empty() {
+        if Instant::now() >= deadline {
+            bail!("IPC write timed out");
+        }
+        match stream.write(bytes) {
+            Ok(0) => bail!("IPC connection closed while writing"),
+            Ok(count) => bytes = &bytes[count..],
+            Err(error) if error.kind() == io::ErrorKind::WouldBlock => pause(deadline)?,
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+            Err(error) => return Err(error.into()),
+        }
+    }
+    Ok(())
+}
+
 fn read_line(stream: &mut UnixStream, deadline: Instant) -> Result<Vec<u8>> {
     read_line_limit(stream, deadline, 4096)
 }
@@ -332,19 +388,7 @@ pub fn audio_command(command: crate::audio::AudioCommand) -> Result<AudioReply> 
 fn request_response(path: &Path, command: &Command, deadline: Instant) -> Result<Response> {
     let mut stream = connect(path, deadline)?;
     let message = format!("{}\n", serde_json::to_string(command)?);
-    let mut bytes = message.as_bytes();
-    while !bytes.is_empty() {
-        if Instant::now() >= deadline {
-            bail!("IPC write timed out");
-        }
-        match stream.write(bytes) {
-            Ok(0) => bail!("IPC connection closed while sending request"),
-            Ok(count) => bytes = &bytes[count..],
-            Err(error) if error.kind() == io::ErrorKind::WouldBlock => pause(deadline)?,
-            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
-            Err(error) => return Err(error.into()),
-        }
-    }
+    write_message(&mut stream, message.as_bytes(), deadline)?;
     let response: Response =
         serde_json::from_slice(&read_line_limit(&mut stream, deadline, 16 * 1024)?)?;
     if response.pid <= 0 {
