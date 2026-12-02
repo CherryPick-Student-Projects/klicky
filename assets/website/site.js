@@ -13,6 +13,7 @@ const detectedOS = unsupportedOS
         ? "linux"
         : null;
 
+const tabSelectors = new Map();
 for (const group of document.querySelectorAll("[data-tabs]")) {
   const panels = [...group.children].filter((child) => child.dataset.tabLabel);
   if (!panels.length) continue;
@@ -40,6 +41,9 @@ for (const group of document.querySelectorAll("[data-tabs]")) {
       buttons[i].tabIndex = i === index ? 0 : -1;
     });
   };
+  panels.forEach((panel, index) => {
+    tabSelectors.set(panel, () => select(index));
+  });
   buttons.forEach((button, index) => {
     button.addEventListener("click", () => select(index));
     button.addEventListener("keydown", (event) => {
@@ -67,6 +71,34 @@ for (const group of document.querySelectorAll("[data-tabs]")) {
       `${panels[initial].dataset.tabLabel} selected for this browser. You can choose another system.`;
   }
 }
+
+// A link to a tab panel, or to anything inside one, reveals it and its parents.
+const revealFragment = () => {
+  let id = location.hash.slice(1);
+  try {
+    id = decodeURIComponent(id);
+  } catch {
+    return;
+  }
+  const target = id && document.getElementById(id);
+  let found = false;
+  for (let node = target; node; node = node.parentElement) {
+    const select = tabSelectors.get(node);
+    if (select) {
+      select();
+      found = true;
+    }
+  }
+  if (found) {
+    const hint = document.getElementById("os-hint");
+    if (hint)
+      hint.textContent =
+        "Opened from your link. You can choose another system or method.";
+    target.scrollIntoView();
+  }
+};
+revealFragment();
+window.addEventListener("hashchange", revealFragment);
 
 const copyStatus = document.getElementById("copy-status");
 for (const button of document.querySelectorAll("[data-copy]")) {
