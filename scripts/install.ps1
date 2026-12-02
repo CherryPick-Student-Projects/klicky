@@ -80,7 +80,11 @@ param([switch]$Update)
             throw "Setup finished, but Klicky could not start because its control executable is missing: $cli. Details: $log`n$securityHelp`nIf there is no security detection, repair the installation with the official installer."
         }
         if ($Update) {
-            Write-Output 'Klicky update finished. The installer restored its previous running and pause state.'
+            if ($process.ExitCode -eq 10) {
+                Write-Output "Klicky update finished with a warning, so its running and pause state was not confirmed. Check whether Klicky is running and start it from the Start menu if not. Details: $log"
+            } else {
+                Write-Output 'Klicky update finished. The installer restored its previous running and pause state.'
+            }
             return
         }
         $launch = Start-KlickyProcess -Stage 'Klicky startup after installation' -Options @{

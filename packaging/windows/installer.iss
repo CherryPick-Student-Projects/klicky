@@ -86,6 +86,9 @@ const
   PathStateKey = 'Software\Klicky\Installer';
   PathStateValue = 'PathEntry';
   PathSeparatorValue = 'PathSeparator';
+  PathOriginalValue = 'PathOriginal';
+  RegSz = 1;
+  RegExpandSz = 2;
 type
   TNativeFindData = record
     Attributes: LongWord;
@@ -123,6 +126,14 @@ function NativeFindFirst(Name: String; var Data: TNativeFindData): THandle;
   external 'FindFirstFileW@kernel32.dll stdcall';
 function NativeFindNext(Handle: THandle; var Data: TNativeFindData): Boolean;
   external 'FindNextFileW@kernel32.dll stdcall';
+
+function RegOpenKeyExW(Key: NativeUInt; SubKey: String; Options, Sam: LongWord; var Opened: NativeUInt): LongInt;
+  external 'RegOpenKeyExW@advapi32.dll stdcall';
+function RegQueryValueExW(Key: NativeUInt; Name: String; Reserved: LongWord; var Kind: LongWord;
+  Data, Size: NativeUInt): LongInt;
+  external 'RegQueryValueExW@advapi32.dll stdcall';
+function RegCloseKey(Key: NativeUInt): LongInt;
+  external 'RegCloseKey@advapi32.dll stdcall';
 
 function AttributesIfPresent(const Path: String): LongWord;
 var
@@ -602,20 +613,63 @@ begin
   until False;
 end;
 
-function WriteUserPath(const Value: String): Boolean;
+{ The registry type of the user PATH: 0 when the value is absent, else REG_SZ (1),
+  REG_EXPAND_SZ (2) or another type. Inno has no call for this, so ask the registry. }
+function UserPathKind: LongWord;
 var
-  Check: String;
+  Key: NativeUInt;
+  Code: LongInt;
+  Kind: LongWord;
 begin
-  Result := RegWriteExpandStringValue(HKCU, EnvironmentKey, PathValueName, Value) and
-    RegQueryStringValue(HKCU, EnvironmentKey, PathValueName, Check) and (Check = Value);
+  Result := 0;
+  Code := RegOpenKeyExW($80000001, EnvironmentKey, 0, 1, Key);
+  if Code = 2 then Exit;
+  if Code <> 0 then RaiseException('The user environment could not be opened; the user PATH was left unchanged.');
+  try
+    Kind := 0;
+    Code := RegQueryValueExW(Key, PathValueName, 0, Kind, 0, 0);
+    if Code = 2 then Exit;
+    if Code <> 0 then RaiseException('The user PATH type could not be read; it was left unchanged.');
+    Result := Kind;
+  finally
+    RegCloseKey(Key);
+  end;
+end;
+
+{ Write the user PATH keeping the given registry type. The result is only a hint; callers
+  read the value back to learn what was stored. }
+procedure WriteUserPath(const Value: String; Kind: LongWord);
+begin
+  if Kind = RegSz then RegWriteStringValue(HKCU, EnvironmentKey, PathValueName, Value)
+  else RegWriteExpandStringValue(HKCU, EnvironmentKey, PathValueName, Value);
+end;
+
+function UserPathIs(const Value: String; Kind: LongWord): Boolean;
+var
+  Current: String;
+begin
+  Result := (UserPathKind = Kind) and ReadUserPath(Current) and (Current = Value);
+end;
+
+procedure ClearPathReceipt;
+begin
+  RegDeleteValue(HKCU, PathStateKey, PathStateValue);
+  RegDeleteValue(HKCU, PathStateKey, PathSeparatorValue);
+  RegDeleteValue(HKCU, PathStateKey, PathOriginalValue);
+  RegDeleteKeyIfEmpty(HKCU, PathStateKey);
+  RegDeleteKeyIfEmpty(HKCU, 'Software\Klicky');
 end;
 
 procedure AddUserPath;
 var
-  Directory, Path, Updated: String;
+  Directory, Path, Updated, OriginalState: String;
   Separator: Boolean;
+  Kind, WriteKind: LongWord;
 begin
   Directory := RemoveBackslashUnlessRoot(ExpandConstant('{app}'));
+  Kind := UserPathKind;
+  if (Kind <> 0) and (Kind <> RegSz) and (Kind <> RegExpandSz) then
+    RaiseException('The user PATH has an unsupported registry type; it was left unchanged.');
   if not ReadUserPath(Path) then RaiseException('The user PATH could not be read; it was left unchanged.');
   if PathEntryIndex(Path, Directory, False, False) >= 0 then begin
     Log('The Klicky folder is already on the user PATH; leaving it as it is.');
@@ -625,25 +679,45 @@ begin
   Updated := Path;
   if Separator then Updated := Updated + ';';
   Updated := Updated + Directory;
-  if not RegWriteStringValue(HKCU, PathStateKey, PathStateValue, Directory) or
-     not RegWriteStringValue(HKCU, PathStateKey, PathSeparatorValue, IntToStr(Ord(Separator))) then
+  WriteKind := Kind;
+  if Kind = 0 then WriteKind := RegExpandSz;
+  OriginalState := 'present';
+  if Kind = 0 then OriginalState := 'absent';
+  { Record what is about to change first. If any part of the record fails, nothing was
+    changed yet, so drop the partial record and stop. }
+  if not (RegWriteStringValue(HKCU, PathStateKey, PathStateValue, Directory) and
+          RegWriteStringValue(HKCU, PathStateKey, PathSeparatorValue, IntToStr(Ord(Separator))) and
+          RegWriteStringValue(HKCU, PathStateKey, PathOriginalValue, OriginalState)) then begin
+    ClearPathReceipt;
     RaiseException('The PATH entry could not be recorded; the user PATH was left unchanged.');
-  if not WriteUserPath(Updated) then begin
-    RegDeleteValue(HKCU, PathStateKey, PathStateValue);
-    RegDeleteValue(HKCU, PathStateKey, PathSeparatorValue);
-    RegDeleteKeyIfEmpty(HKCU, PathStateKey);
+  end;
+  WriteUserPath(Updated, WriteKind);
+  if UserPathIs(Updated, WriteKind) then begin
+    PathAddedNow := True;
+    Exit;
+  end;
+  if UserPathIs(Path, Kind) then begin
+    { The write did not happen: the PATH is as it was, so the record must go too. }
+    ClearPathReceipt;
     RaiseException('The user PATH could not be updated.');
   end;
-  PathAddedNow := True;
+  { The PATH changed in a way we cannot confirm. Keep the record so uninstall can still
+    find and remove the entry if it is there. }
+  RaiseException('The user PATH could not be verified after the update.');
 end;
 
 procedure RemoveUserPath;
 var
-  Added, Separator, Path, Before, After: String;
+  Added, Separator, OriginalState, Path, Before, After, Updated: String;
   Index, I, Cut: Integer;
+  Kind: LongWord;
 begin
   if not RegQueryStringValue(HKCU, PathStateKey, PathStateValue, Added) then Exit;
   if not RegQueryStringValue(HKCU, PathStateKey, PathSeparatorValue, Separator) then Separator := '0';
+  if not RegQueryStringValue(HKCU, PathStateKey, PathOriginalValue, OriginalState) then OriginalState := 'present';
+  Kind := UserPathKind;
+  if (Kind <> 0) and (Kind <> RegSz) and (Kind <> RegExpandSz) then
+    RaiseException('The user PATH has an unsupported registry type; it was left unchanged.');
   if not ReadUserPath(Path) then RaiseException('The user PATH could not be read; it was left unchanged.');
   Index := PathEntryIndex(Path, Added, True, True);
   if Index >= 0 then begin
@@ -654,19 +728,23 @@ begin
       Before := Before + Copy(After, 1, Cut);
       After := Copy(After, Cut + 1, MaxInt);
     end;
+    { After now starts with the recorded entry. Remove only its text and keep the
+      delimiter after it, which belongs to whoever put it there. }
     Cut := Pos(';', After);
-    if Cut = 0 then begin
-      { The entry is last: also drop the separator the installer put before it. }
-      if (Separator = '1') and (Before <> '') then Delete(Before, Length(Before), 1);
-      After := '';
-    end else
-      After := Copy(After, Cut + 1, MaxInt);
-    if not WriteUserPath(Before + After) then RaiseException('The user PATH could not be updated.');
+    if Cut = 0 then After := '' else After := Copy(After, Cut, MaxInt);
+    { The delimiter before the entry is ours only if the installer inserted it. }
+    if (Separator = '1') and (Before <> '') then Delete(Before, Length(Before), 1);
+    Updated := Before + After;
+    if (Updated = '') and (OriginalState = 'absent') then
+      RegDeleteValue(HKCU, EnvironmentKey, PathValueName)
+    else
+      WriteUserPath(Updated, Kind);
+    if (Updated = '') and (OriginalState = 'absent') then begin
+      if RegValueExists(HKCU, EnvironmentKey, PathValueName) then RaiseException('The user PATH could not be updated.');
+    end else if not UserPathIs(Updated, Kind) then
+      RaiseException('The user PATH could not be updated.');
   end;
-  RegDeleteValue(HKCU, PathStateKey, PathStateValue);
-  RegDeleteValue(HKCU, PathStateKey, PathSeparatorValue);
-  RegDeleteKeyIfEmpty(HKCU, PathStateKey);
-  RegDeleteKeyIfEmpty(HKCU, 'Software\Klicky');
+  ClearPathReceipt;
 end;
 
 function OfferLaunch: Boolean;
