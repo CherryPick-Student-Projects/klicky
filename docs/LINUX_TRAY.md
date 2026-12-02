@@ -58,13 +58,13 @@ The installer owns only these per-user files:
 
 The default XDG data/config homes are `~/.local/share` and `~/.config`, including when the corresponding variables are empty. Overlapping setup/removal commands fail with guidance to retry after the active command finishes. A persistent lock coordinates ownership checks, builds, replacement, rollback and removal; its empty file remains after removal. The installer refuses symlink paths and refuses to overwrite unowned or modified files, including a login entry disabled by your desktop. Back up and resolve a modified helper file before reinstalling. Engine settings, custom packs and engine startup are outside its ownership.
 
-Setup uses same-filesystem hard links for exclusive publication and recovery; unsupported filesystems are refused before moving an existing file. A failed or Ctrl-C-interrupted commit rolls back earlier changes. If another editor changes a destination during recovery, its replacement is preserved and the displaced original is kept under the reported `.klicky-tray-*/previous` recovery path in that destination's parent directory. Resolve those files before retrying; do not delete a recovery directory until its contents are accounted for. These checks handle live setup failures and interrupts, not power loss or forcibly killing the process.
+Setup uses same-filesystem hard links for exclusive publication and recovery; unsupported filesystems are refused before moving an existing file. A failed or Ctrl-C-interrupted commit rolls back earlier changes. If another editor changes a destination during recovery, its replacement is preserved. Captured originals, published files and rollback replacements remain at reported `.klicky-tray-*/previous`, `.klicky-tray-*/new` and `.klicky-tray-*/displaced` paths in that destination's parent directory, including after fresh installs, upgrades and removal: an editor with an already-open file can still write to them after the final check. Close any editors or other writers, inspect the reported files and manually remove recovery directories only after accounting for their contents. These are hard links, so unchanged linked contents share storage; old versions consume disk space until you remove them. These checks handle live setup failures and interrupts, not power loss or forcibly killing the process.
 
 ```sh
 python3 scripts/install-linux-tray.py --remove
 ```
 
-Removal deletes only unchanged files recorded by this installer. Modified files are preserved with an explanation and an ownership record. The regular engine updater/uninstaller does not currently manage this optional source helper; remove it separately when removing the engine.
+Removal removes only unchanged files recorded by this installer from their active locations, retaining the recovery files described above. Modified files are preserved with an explanation and an ownership record. The regular engine updater/uninstaller does not currently manage this optional source helper; remove it separately when removing the engine.
 
 ## Desktop compatibility and qualification
 

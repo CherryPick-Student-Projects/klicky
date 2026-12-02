@@ -63,6 +63,7 @@ class FileChange:
         self.staged = self.directory / 'new'
         self.probe = self.directory / 'link-test'
         self.displaced = self.directory / 'displaced'
+        self.publish_attempted = False
 
     def apply(self):
         data, mode = self.payload if self.payload is not None else (b'', 0o600)
@@ -83,6 +84,7 @@ class FileChange:
                 raise ValueError(f'Owned tray file changed during commit: {self.path}')
         if self.payload is not None:
             # link never replaces an entry created since capture/preflight.
+            self.publish_attempted = True
             os.link(self.staged, self.path, follow_symlinks=False)
 
     def validate(self):
@@ -104,22 +106,17 @@ class FileChange:
     def rollback(self):
         if self.payload is not None and same_file(self.path, self.staged):
             os.rename(self.path, self.displaced)
-            if same_file(self.displaced, self.staged) and snapshot(self.displaced) == self.payload:
-                self.displaced.unlink()
-            else:
+            if not (same_file(self.displaced, self.staged) and snapshot(self.displaced) == self.payload):
                 self.restore(self.displaced)
         self.restore(self.backup)
 
-    def cleanup(self, committed):
-        self.staged.unlink(missing_ok=True)
+    def cleanup(self):
+        if not self.publish_attempted:
+            self.staged.unlink(missing_ok=True)
         self.probe.unlink(missing_ok=True)
-        for saved in (self.backup, self.displaced):
-            if not os.path.lexists(saved):
-                continue
-            if same_file(saved, self.path) or (
-                committed and saved == self.backup and snapshot(saved) == self.expected
-            ):
-                saved.unlink()
+        # A writer can retain an inode after rename and edit it after our last
+        # snapshot. Keep captured, displaced and possibly published entries
+        # reachable; checking bytes or link identity cannot make unlink atomic.
         if not any(self.directory.iterdir()):
             self.directory.rmdir()
         else:
@@ -162,7 +159,7 @@ class FileTransaction:
                             print(f'Tray recovery incomplete: {recovery_error}', file=sys.stderr)
                 for change in self.changes:
                     try:
-                        change.cleanup(committed)
+                        change.cleanup()
                     except (OSError, ValueError) as cleanup_error:
                         print(f'Preserved tray recovery files in {change.directory}: {cleanup_error}', file=sys.stderr)
 
