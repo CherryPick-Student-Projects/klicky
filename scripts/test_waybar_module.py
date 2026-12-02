@@ -10,6 +10,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
@@ -37,6 +38,8 @@ if cmd == ["status", "--json"]:
 if mode == "action_fails":
     sys.exit(4)
 if mode != "action_noop":
+    time.sleep(state.get("delay", 0))
+    state = json.load(open(path))
     if cmd == ["pause"]:
         state["status"]["paused"] = True
     elif cmd == ["resume"]:
@@ -77,6 +80,8 @@ class FakeKlicky(unittest.TestCase):
         self.state_path = root / "state.json"
         os.environ["FAKE_STATE"] = str(self.state_path)
         self.addCleanup(os.environ.pop, "FAKE_STATE", None)
+        os.environ["XDG_RUNTIME_DIR"] = self.dir.name
+        self.addCleanup(os.environ.pop, "XDG_RUNTIME_DIR", None)
 
     def set(self, current=None, **extra):
         self.state_path.write_text(json.dumps({"status": current or status(), **extra}))
@@ -294,6 +299,31 @@ class Scroll(FakeKlicky):
         self.set(mode="fail")
         self.assertEqual(self.run_main("up")[0], 1)
         self.assertEqual(self.calls(), ["status --json"])
+
+    def test_overlapping_scrolls_do_not_lose_a_step(self):
+        self.set(delay=0.4)
+        codes = []
+        threads = [
+            threading.Thread(target=lambda: codes.append(waybar.change_volume(self.klicky, 1)))
+            for _ in range(2)
+        ]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        self.assertEqual(codes, [0, 0])
+        self.assertAlmostEqual(self.current()["volume"], 0.9)
+
+    def test_overlapping_clicks_do_not_both_pause(self):
+        self.set(delay=0.4)
+        codes = []
+        threads = [threading.Thread(target=lambda: codes.append(waybar.toggle(self.klicky))) for _ in range(2)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        self.assertEqual(codes, [0, 0])
+        self.assertFalse(self.current()["paused"])
 
     def test_scroll_reports_a_failed_action(self):
         self.set(mode="action_fails")

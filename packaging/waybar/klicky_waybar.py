@@ -11,12 +11,21 @@ It talks to the engine only through `klicky status --json`, `pause`, `resume` an
 """
 from __future__ import annotations
 
+import contextlib
 import html
 import json
 import math
 import os
 import subprocess
 import sys
+import tempfile
+import time
+
+try:
+    import fcntl
+except ImportError:  # Waybar is Linux-only; this keeps the tests runnable elsewhere
+    fcntl = None
+    import msvcrt
 
 TIMEOUT = 5  # seconds per CLI call; the engine's own request deadline is 3 s
 MAX_OUTPUT = 64 * 1024
@@ -131,8 +140,51 @@ def render(klicky, timeout=TIMEOUT):
     }
 
 
+@contextlib.contextmanager
+def _exclusive(wait):
+    """One control action at a time per user, so overlapping scrolls and clicks queue."""
+    directory = os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()
+    uid = os.getuid() if hasattr(os, "getuid") else 0
+    path = os.path.join(directory, f"klicky-waybar-{uid}.lock")
+    try:
+        handle = open(path, "a+b")
+    except OSError:
+        raise Unavailable("could not open the control lock") from None
+    try:
+        deadline = time.monotonic() + wait
+        while True:
+            try:
+                if fcntl:
+                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                else:
+                    handle.seek(0)
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                break
+            except OSError:
+                if time.monotonic() >= deadline:
+                    raise Unavailable("another Klicky action is still running") from None
+                time.sleep(0.02)
+        try:
+            yield
+        finally:
+            if not fcntl:
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+    finally:
+        handle.close()
+
+
 def _act(klicky, decide, timeout=TIMEOUT):
     """Re-read the state, run one command, then confirm it took effect."""
+    try:
+        with _exclusive(timeout * 4):
+            return _act_locked(klicky, decide, timeout)
+    except Unavailable as error:
+        print(f"klicky-waybar: {error}", file=sys.stderr)
+        return 1
+
+
+def _act_locked(klicky, decide, timeout):
     try:
         before = read_status(klicky, timeout)
         if not before.running:

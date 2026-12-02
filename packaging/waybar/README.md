@@ -9,7 +9,7 @@ A Waybar custom module that shows Klicky's state and controls it. It is one stan
 | Scroll up / down | Raise or lower the volume by 5 points, clamped to 0 to 100% |
 | Tooltip | State, sound pack and volume |
 
-The module never starts or stops the engine. Click and scroll do nothing, and exit with status 1, unless a fresh `klicky status --json` shows a responsive running engine. Scrolling while paused changes the volume and keeps playback paused. After each change the script reads the status again and reports an error if the change did not take effect.
+The module never starts or stops the engine. Click and scroll do nothing, and exit with status 1, unless a fresh `klicky status --json` shows a responsive running engine. Scrolling while paused changes the volume and keeps playback paused. Overlapping clicks and scrolls run one at a time, so fast scrolling does not lose steps. After each change the script reads the status again and reports an error if the change did not take effect.
 
 ## Requirements
 
