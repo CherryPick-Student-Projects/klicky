@@ -11,6 +11,8 @@ A Waybar custom module that shows Klicky's state and controls it. It is one stan
 
 The module never starts or stops the engine. Click and scroll do nothing, and exit with status 1, unless a fresh `klicky status --json` shows a responsive running engine. Scrolling while paused changes the volume and keeps playback paused. Overlapping clicks and scrolls run one at a time, so fast scrolling does not lose steps. After each change the script reads the status again and reports an error if the change did not take effect.
 
+If the engine exits between the status read and a volume change, the Klicky CLI saves the new volume for the next start instead of failing, and the script then reports that the change was not confirmed. The status check before the change cannot make that atomic, so a volume change is not guaranteed to leave your settings untouched when the engine stops at that moment.
+
 ## Requirements
 
 - Waybar with custom modules.
@@ -32,13 +34,15 @@ Add the module name to `modules-left`, `modules-center` or `modules-right` in `~
   "exec": "$HOME/.config/waybar/klicky_waybar.py",
   "return-type": "json",
   "interval": 10,
-  "on-click": "$HOME/.config/waybar/klicky_waybar.py toggle",
-  "on-scroll-up": "$HOME/.config/waybar/klicky_waybar.py up",
-  "on-scroll-down": "$HOME/.config/waybar/klicky_waybar.py down"
+  "signal": 8,
+  "exec-on-event": false,
+  "on-click": "$HOME/.config/waybar/klicky_waybar.py toggle; pkill -RTMIN+8 waybar",
+  "on-scroll-up": "$HOME/.config/waybar/klicky_waybar.py up; pkill -RTMIN+8 waybar",
+  "on-scroll-down": "$HOME/.config/waybar/klicky_waybar.py down; pkill -RTMIN+8 waybar"
 }
 ```
 
-Waybar re-runs `exec` after a click or scroll command finishes, so the text updates at once instead of waiting for the interval.
+Waybar does not behave the same across versions when it refreshes a module after a click, so this config does not rely on it. `exec-on-event` is off, and each control command sends Waybar a signal after it returns. The module has `"signal": 8`, so the signal refreshes this module only; any module with a different signal number is left alone. If another module of yours already uses signal 8, pick a free number and change it in all four places. `pkill` signals every running `waybar` process, and the `;` makes the refresh happen even when the control failed, so the module can show the error state.
 
 The script escapes `&`, `<` and `>` itself, so leave Waybar's `escape` option at its default.
 
@@ -65,4 +69,4 @@ The module is a display and a pair of controls, not a launcher. When it shows `K
 
 `python3 -B -m unittest scripts/test_waybar_module.py` runs the script against a fake `klicky` that returns scripted status and records every call. The tests cover each state, malformed or unsupported status output, timeouts, the rule that refreshing only reads status, and the click and scroll rules above.
 
-These tests use controlled CLI responses only. The module has not been run inside a live Waybar session, so check the bar, click and scroll behavior on your own setup.
+The same config and script were also run in real Waybar 0.9.24 under a headless sway 1.9 session, with virtual pointer clicks and wheel events and a scripted stand-in for `klicky`. All five states and their CSS, pause and resume by click, both scroll directions and the 0%/100% limits, scrolling while paused, six rapid scrolls, a deliberately slow control (the display updated when it finished, not at the next poll), a click on a stopped or starting engine, tooltip text for a pack name containing markup and control characters, and recovery after an error and after an engine restart behaved as described above. Only the stand-in CLI was used there; the script has not been run against a live Klicky engine under Waybar, and other Waybar versions and compositors were not tried.
