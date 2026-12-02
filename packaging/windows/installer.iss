@@ -39,6 +39,7 @@ SetupIconFile=klicky.ico
 UninstallDisplayIcon={app}\klicky-desktop.exe
 UninstallDisplayName=Klicky
 UninstallLogMode=append
+ChangesEnvironment=yes
 CloseApplications=no
 RestartApplications=no
 RestartIfNeededByRun=no
@@ -80,6 +81,11 @@ const
   DirectoryAttribute = $10;
   InvalidAttributes = $FFFFFFFF;
   UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#KlickyAppId}_is1';
+  EnvironmentKey = 'Environment';
+  PathValueName = 'Path';
+  PathStateKey = 'Software\Klicky\Installer';
+  PathStateValue = 'PathEntry';
+  PathSeparatorValue = 'PathSeparator';
 type
   TNativeFindData = record
     Attributes: LongWord;
@@ -100,6 +106,7 @@ var
   HadStartShortcut: Boolean;
   StartShortcutHash: String;
   OfflineRecovery: Boolean;
+  PathAddedNow: Boolean;
 
 function CreateFileW(Name: String; Access, Share: LongWord; Security: NativeUInt;
   Disposition, Flags: LongWord; Template: THandle): THandle;
@@ -546,6 +553,120 @@ begin
   end;
 end;
 
+{ User PATH. Only HKCU\Environment is touched, never the machine PATH. PathEntry under
+  PathStateKey records the one entry this installer appended, so uninstall removes that
+  entry and nothing else. An entry the user already had is never recorded or removed. }
+function NormalizePathEntry(Entry: String): String;
+var
+  Local: String;
+begin
+  Result := Trim(Entry);
+  if (Length(Result) >= 2) and (Result[1] = '"') and (Result[Length(Result)] = '"') then
+    Result := Trim(Copy(Result, 2, Length(Result) - 2));
+  Local := '%LOCALAPPDATA%';
+  if CompareText(Copy(Result, 1, Length(Local)), Local) = 0 then
+    Result := ExpandConstant('{localappdata}') + Copy(Result, Length(Local) + 1, MaxInt);
+  while (Length(Result) > 3) and (Result[Length(Result)] = '\') do
+    Delete(Result, Length(Result), 1);
+end;
+
+function ReadUserPath(var Value: String): Boolean;
+begin
+  Value := '';
+  Result := True;
+  if RegValueExists(HKCU, EnvironmentKey, PathValueName) then
+    Result := RegQueryStringValue(HKCU, EnvironmentKey, PathValueName, Value);
+end;
+
+function PathEntryIndex(const Path, Entry: String; Last: Boolean): Integer;
+var
+  Rest, Part, Wanted: String;
+  Index, Cut: Integer;
+begin
+  Result := -1;
+  Wanted := NormalizePathEntry(Entry);
+  Rest := Path;
+  Index := 0;
+  repeat
+    Cut := Pos(';', Rest);
+    if Cut = 0 then Part := Rest else Part := Copy(Rest, 1, Cut - 1);
+    if (Part <> '') and (CompareText(NormalizePathEntry(Part), Wanted) = 0) then begin
+      Result := Index;
+      if not Last then Exit;
+    end;
+    Index := Index + 1;
+    if Cut = 0 then Break;
+    Rest := Copy(Rest, Cut + 1, MaxInt);
+  until False;
+end;
+
+function WriteUserPath(const Value: String): Boolean;
+var
+  Check: String;
+begin
+  Result := RegWriteExpandStringValue(HKCU, EnvironmentKey, PathValueName, Value) and
+    RegQueryStringValue(HKCU, EnvironmentKey, PathValueName, Check) and (Check = Value);
+end;
+
+procedure AddUserPath;
+var
+  Directory, Path, Updated: String;
+  Separator: Boolean;
+begin
+  Directory := RemoveBackslashUnlessRoot(ExpandConstant('{app}'));
+  if not ReadUserPath(Path) then RaiseException('The user PATH could not be read; it was left unchanged.');
+  if PathEntryIndex(Path, Directory, False) >= 0 then begin
+    Log('The Klicky folder is already on the user PATH; leaving it as it is.');
+    Exit;
+  end;
+  Separator := (Path <> '') and (Path[Length(Path)] <> ';');
+  Updated := Path;
+  if Separator then Updated := Updated + ';';
+  Updated := Updated + Directory;
+  if not RegWriteStringValue(HKCU, PathStateKey, PathStateValue, Directory) or
+     not RegWriteStringValue(HKCU, PathStateKey, PathSeparatorValue, IntToStr(Ord(Separator))) then
+    RaiseException('The PATH entry could not be recorded; the user PATH was left unchanged.');
+  if not WriteUserPath(Updated) then begin
+    RegDeleteValue(HKCU, PathStateKey, PathStateValue);
+    RegDeleteValue(HKCU, PathStateKey, PathSeparatorValue);
+    RegDeleteKeyIfEmpty(HKCU, PathStateKey);
+    RaiseException('The user PATH could not be updated.');
+  end;
+  PathAddedNow := True;
+end;
+
+procedure RemoveUserPath;
+var
+  Added, Separator, Path, Before, After: String;
+  Index, I, Cut: Integer;
+begin
+  if not RegQueryStringValue(HKCU, PathStateKey, PathStateValue, Added) then Exit;
+  if not RegQueryStringValue(HKCU, PathStateKey, PathSeparatorValue, Separator) then Separator := '0';
+  if not ReadUserPath(Path) then RaiseException('The user PATH could not be read; it was left unchanged.');
+  Index := PathEntryIndex(Path, Added, True);
+  if Index >= 0 then begin
+    Before := '';
+    After := Path;
+    for I := 0 to Index - 1 do begin
+      Cut := Pos(';', After);
+      Before := Before + Copy(After, 1, Cut);
+      After := Copy(After, Cut + 1, MaxInt);
+    end;
+    Cut := Pos(';', After);
+    if Cut = 0 then begin
+      { The entry is last: also drop the separator the installer put before it. }
+      if (Separator = '1') and (Before <> '') then Delete(Before, Length(Before), 1);
+      After := '';
+    end else
+      After := Copy(After, Cut + 1, MaxInt);
+    if not WriteUserPath(Before + After) then RaiseException('The user PATH could not be updated.');
+  end;
+  RegDeleteValue(HKCU, PathStateKey, PathStateValue);
+  RegDeleteValue(HKCU, PathStateKey, PathSeparatorValue);
+  RegDeleteKeyIfEmpty(HKCU, PathStateKey);
+  RegDeleteKeyIfEmpty(HKCU, 'Software\Klicky');
+end;
+
 function OfferLaunch: Boolean;
 begin
   Result := not HadInstall;
@@ -564,7 +685,28 @@ begin
       Log(GetExceptionMessage);
       SuppressibleMsgBox('Klicky was installed, but login startup could not be registered. Use its tray menu to inspect the conflict. Existing startup entries were preserved.', mbError, MB_OK, IDOK);
     end;
+    try
+      AddUserPath;
+    except
+      PostInstallWarning := True;
+      Log(GetExceptionMessage);
+      SuppressibleMsgBox('Klicky was installed, but its folder could not be added to your PATH. Run klicky.exe by its full path, or add the folder yourself.', mbError, MB_OK, IDOK);
+    end;
     RestartPrevious;
+  end;
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+var
+  Delta: Integer;
+begin
+  if (CurPageID = wpFinished) and PathAddedNow then begin
+    WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10#13#10 +
+      'The klicky command was added to your user PATH. Open a new terminal to use it; terminals that are already open keep the old PATH.';
+    { The label is already sized; grow it and move the launch checkbox down. }
+    Delta := WizardForm.AdjustLabelHeight(WizardForm.FinishedLabel);
+    WizardForm.RunList.Top := WizardForm.RunList.Top + Delta;
+    WizardForm.RunList.Height := WizardForm.RunList.Height - Delta;
   end;
 end;
 
@@ -619,6 +761,12 @@ begin
     end;
     RemovalStarted := True;
   end else if Step = usPostUninstall then begin
+    try
+      RemoveUserPath;
+    except
+      Log(GetExceptionMessage);
+      SuppressibleMsgBox('Klicky was removed, but its entry could not be taken off your PATH. Remove the Klicky folder from your user PATH in Environment Variables.', mbError, MB_OK, IDOK);
+    end;
     UnlockBundle;
     DeleteFile(ExpandConstant('{app}\') + MarkerName);
     RemoveDir(ExpandConstant('{app}'));
