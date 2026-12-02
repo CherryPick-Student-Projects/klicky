@@ -5,7 +5,7 @@ use std::process::{Command, Output, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use crate::ServiceAction;
+use crate::cli::{AutostartAction, ServiceAction};
 
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(10);
 const COMMAND_POLL: Duration = Duration::from_millis(10);
@@ -14,7 +14,7 @@ const COMMAND_POLL: Duration = Duration::from_millis(10);
 pub fn stop() -> Result<()> {
     #[cfg(target_os = "linux")]
     {
-        crate::cmd_stop()
+        crate::cli::cmd_stop()
     }
     #[cfg(target_os = "macos")]
     {
@@ -141,9 +141,16 @@ fn classify_launchctl_print(output: &Output, service: &str) -> Result<bool> {
         return Ok(true);
     }
     let details = command_output_text(output);
+    let missing_service = service
+        .strip_prefix("gui/")
+        .and_then(|target| target.split_once('/'))
+        .map(|(uid, label)| {
+            format!("Could not find service \"{label}\" in domain for user gui: {uid}")
+        });
     if output.status.code() == Some(113)
-        && details.contains("Could not find service")
-        && details.contains(service)
+        && details
+            .lines()
+            .any(|line| Some(line.trim()) == missing_service.as_deref())
     {
         return Ok(false);
     }
@@ -171,6 +178,13 @@ fn launchctl_loaded(service: &str) -> Result<bool> {
 fn linux(action: ServiceAction) -> Result<()> {
     let unit = "klicky.service";
     match action {
+        ServiceAction::Autostart { action } => {
+            let command_name = match action {
+                AutostartAction::Enable => "enable",
+                AutostartAction::Disable => "disable",
+            };
+            command("systemctl", &["--user", command_name, unit])?;
+        }
         ServiceAction::Enable => {
             command("systemctl", &["--user", "enable", "--now", unit])?;
             crate::lifecycle::wait_ready(&crate::config::runtime_dir())?;
@@ -219,10 +233,28 @@ fn macos(action: ServiceAction) -> Result<()> {
     let domain = format!("gui/{}", unsafe { libc::getuid() });
     let service = format!("{domain}/{LABEL}");
     match action {
+        ServiceAction::Autostart { action } => {
+            match action {
+                AutostartAction::Enable => {
+                    write_plist(&plist, LABEL, &installed_binary(&home)?)?;
+                }
+                AutostartAction::Disable => {
+                    if plist.exists() {
+                        // Preserve the installed path for a currently loaded session job.
+                        fs::create_dir_all(
+                            session_plist
+                                .parent()
+                                .context("missing session directory")?,
+                        )?;
+                        fs::rename(&plist, &session_plist)?;
+                    }
+                }
+            }
+        }
         ServiceAction::Enable => {
             let binary = installed_binary(&home)?;
             if launchctl_loaded(&service)? {
-                crate::cmd_stop()?;
+                crate::cli::cmd_stop()?;
                 command("launchctl", &["bootout", &service])?;
             }
             write_plist(&plist, LABEL, &binary)?;
@@ -261,7 +293,7 @@ fn macos(action: ServiceAction) -> Result<()> {
             let loaded = launchctl_loaded(&service)?;
             if loaded && changed {
                 // Migrate old paths/recovery policy before starting the job.
-                crate::cmd_stop()?;
+                crate::cli::cmd_stop()?;
                 command("launchctl", &["bootout", &service])?;
             }
             // Do not mark migration complete on disk until the old job unloaded.
@@ -341,7 +373,12 @@ fn stop_launch_agent(
 
 #[cfg(any(target_os = "macos", test))]
 fn installed_binary(home: &std::path::Path) -> Result<std::path::PathBuf> {
-    let binary = std::fs::canonicalize(home)?.join(".local/bin/klicky");
+    // A package build may pin a stable launcher inside its managed prefix.
+    // This is a build-time setting, never an override from the running user's environment.
+    let binary = match option_env!("KLICKY_MACOS_INSTALL_BINARY") {
+        Some(path) => std::path::PathBuf::from(path),
+        None => std::fs::canonicalize(home)?.join(".local/bin/klicky"),
+    };
     validate_installed_binary(&binary)?;
     Ok(binary)
 }
@@ -350,19 +387,26 @@ fn installed_binary(home: &std::path::Path) -> Result<std::path::PathBuf> {
 fn validate_installed_binary(binary: &std::path::Path) -> Result<()> {
     use std::os::unix::fs::PermissionsExt;
     let validate = || -> Result<()> {
-        if !binary.is_absolute() || !binary.ends_with(".local/bin/klicky") {
-            bail!("expected the installed ~/.local/bin/klicky executable");
+        let package_binary = option_env!("KLICKY_MACOS_INSTALL_BINARY");
+        let expected = match package_binary {
+            Some(path) => binary == std::path::Path::new(path),
+            None => binary.ends_with(".local/bin/klicky"),
+        };
+        if !binary.is_absolute() || !expected {
+            bail!("expected the installed Klicky executable");
         }
         let metadata = std::fs::symlink_metadata(binary)?;
         if !metadata.is_file() || metadata.permissions().mode() & 0o111 == 0 {
             bail!("installed path must be a regular executable file, not a symlink");
         }
-        if std::fs::canonicalize(binary)? != binary {
+        // Homebrew's opt directory is a managed symlink to the current keg.
+        // Source installs retain the stricter no-redirection rule.
+        if package_binary.is_none() && std::fs::canonicalize(binary)? != binary {
             bail!("installed path must not redirect through symlinks or parent traversal");
         }
         Ok(())
     };
-    validate().with_context(|| format!("Invalid installed Klicky binary at {}. Run ./scripts/install-macos.sh from the repository to install a regular executable at ~/.local/bin/klicky", binary.display()))
+    validate().with_context(|| format!("Invalid installed Klicky binary at {}. Repair it using the installation method that owns this path", binary.display()))
 }
 
 #[cfg(any(target_os = "macos", test))]
@@ -409,6 +453,54 @@ fn xml_escape(value: &str) -> String {
         .replace('>', "&gt;")
         .replace('"', "&quot;")
         .replace('\'', "&apos;")
+}
+
+pub fn autostart_enabled() -> Result<bool> {
+    #[cfg(target_os = "macos")]
+    {
+        let home = dirs::home_dir().context("home directory is unavailable")?;
+        Ok(home
+            .join("Library/LaunchAgents/dev.klicky.daemon.plist")
+            .try_exists()?)
+    }
+    #[cfg(target_os = "linux")]
+    {
+        // An absent or disabled unit has no matching rows. Unlike is-enabled,
+        // this does not produce a diagnostic for a missing unit.
+        let output = match command_output(
+            "systemctl",
+            &[
+                "--user",
+                "list-unit-files",
+                "--no-legend",
+                "--no-pager",
+                "--state=enabled,enabled-runtime",
+                "klicky.service",
+            ],
+        ) {
+            Ok(output) => output,
+            Err(error)
+                if error.downcast_ref::<io::Error>().map(io::Error::kind)
+                    == Some(io::ErrorKind::NotFound) =>
+            {
+                return Ok(false);
+            }
+            Err(error) => return Err(error),
+        };
+        // Older systemd versions return 1 for an empty list, without a diagnostic.
+        if output.status.code() == Some(1) && output.stdout.is_empty() && output.stderr.is_empty() {
+            return Ok(false);
+        }
+        if !output.status.success() {
+            bail!(
+                "could not query automatic startup: {}",
+                command_output_text(&output)
+            );
+        }
+        Ok(String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .any(|line| line.split_whitespace().next() == Some("klicky.service")))
+    }
 }
 
 #[cfg(test)]
@@ -572,7 +664,7 @@ mod tests {
             Ok(mock_output(
                 113,
                 "",
-                "Could not find service \"gui/501/dev.klicky.daemon\" in domain for user gui: 501",
+                "Bad request.\nCould not find service \"dev.klicky.daemon\" in domain for user gui: 501",
             ))
         });
         assert!(!absent.unwrap());

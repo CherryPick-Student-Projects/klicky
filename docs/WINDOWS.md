@@ -1,0 +1,156 @@
+# Klicky on Windows
+
+Use Klicky on a **Windows 11 x64 desktop**. Its tray menu changes sounds and volume, pauses playback and controls login startup. Choose Microsoft Store or the standalone installer/portable ZIP; standalone downloads are unsigned.
+
+## Install and start
+
+**[Get Klicky from Microsoft Store](https://apps.microsoft.com/detail/9NLVFX7T2X6Q)**
+for installation and Store-managed updates. Open Klicky from Start and use its
+tray menu. Login startup is optional. [Store setup and removal](https://github.com/Muneer320/klicky/blob/master/docs/INSTALLATION.md#microsoft-store).
+
+For the standalone installer, run in PowerShell:
+
+```powershell
+irm https://klicky.muneer320.tech/install.ps1 | iex
+```
+
+Or download the [published Windows installer](https://github.com/Muneer320/klicky/releases/download/v0.7.0/klicky-0.7.0-windows-x64-setup.exe). The helper verifies the download, opens the wizard and starts Klicky when it finishes.
+
+The wizard installs the app and all ten packs for your user. It needs no elevation, Rust or Visual Studio. Open Klicky from Start, then choose **Resume** from the tray. Login startup is optional. [Other installation methods](https://github.com/Muneer320/klicky/blob/master/docs/INSTALLATION.md#windows)
+
+<details>
+<summary><strong>Portable use</strong></summary>
+
+Extract the complete portable ZIP into a stable folder and open `klicky-desktop.exe`. Keep both executables, `sounds` and notices together. Use `--paused` to start without sounds. Remove login startup before moving or deleting a portable bundle.
+
+</details>
+
+## Everyday controls
+
+The tray offers packs, volume in 10% steps, Audio output, Pause/Resume, Retry audio, Refresh sound packs, Check for updates and Quit. Update checks run only when selected and show the installed/latest version; a separate action opens the supported update route. **Start with Windows** manages the Store startup task or the standalone bundle's login shortcut. Windows may independently disable or defer startup; [startup help](https://github.com/Muneer320/klicky/blob/master/docs/TROUBLESHOOTING.md).
+
+The Store and Scoop expose `klicky` in a new terminal. The CLI lives at `%LOCALAPPDATA%\Programs\Klicky\klicky.exe` for a standalone installer setup. Run these from a portable folder, use that installed path, or replace `.\klicky.exe` with `klicky` for Store/Scoop:
+
+```powershell
+.\klicky.exe status
+.\klicky.exe list
+.\klicky.exe switch eg-oreo
+.\klicky.exe volume 0.5
+.\klicky.exe pause
+.\klicky.exe resume
+.\klicky.exe retry-audio
+.\klicky.exe stop
+```
+
+Pack and volume changes apply after loading and saving succeed. If the app is not running, they save for next start. Pause is temporary. Stop waits for confirmed process exit.
+
+<details>
+<summary><strong>Background launch and startup from the CLI</strong></summary>
+
+```powershell
+.\klicky.exe service enable
+.\klicky.exe service disable
+.\klicky.exe service start
+.\klicky.exe service start --paused
+.\klicky.exe service stop
+.\klicky.exe service status
+```
+
+Enable registers the Store startup task or sibling desktop shortcut and starts the app; disable turns off that startup choice and stops this bundle. Start/stop changes this session without altering startup. `start --paused` affects a newly launched instance, not an already-running one. Existing Windows approval and edited/foreign startup entries are preserved. Startup work runs separately from playback; Quit waits for in-flight work.
+
+</details>
+
+## Choose where Klicky plays
+
+The output picker is available in source builds after v0.7.0.
+
+Open **Audio output** in the tray and choose your speakers or headphones. Klicky remembers the choice across restarts, even when Windows changes its default. For example, leave Windows/media on Bluetooth headphones and select laptop speakers for Klicky. Choose **Follow system default** to return to normal routing.
+
+The menu marks the requested choice and shows the confirmed output. **Refresh outputs** updates the list; it may take a moment to return, so reopen the menu after checking. Duplicate names receive display numbers; Klicky remembers endpoint IDs, not those numbers. A speaker suggestion appears only when driver metadata identifies one, and never changes your choice automatically.
+
+If the selected device disconnects, Klicky waits silently and reconnects to the same device when it returns. Pause stays paused during recovery. Choose another device or Follow system default when you want to switch; the app will not unexpectedly send sound through another output. Windows and other apps keep their own routing.
+
+```powershell
+.\klicky.exe audio outputs
+.\klicky.exe audio select --backend wasapi --id 'COPY AN ID FROM THE LIST'
+.\klicky.exe audio status
+.\klicky.exe audio follow-default
+```
+
+Selection saves the requested choice before the background audio worker opens it. `audio status` confirms the active endpoint separately. Some drivers expose speakers and a wired headphone jack as one endpoint; Klicky cannot split hardware that Windows does not expose separately. Bluetooth output itself can still add transport delay. See the [audio command contract](CLI.md#audio-output-controls).
+
+## Files and custom sounds
+
+Standalone installer, portable and Scoop copies use `%LOCALAPPDATA%\Klicky\config.toml` and `%LOCALAPPDATA%\Klicky\sounds` for custom packs. Custom packs override bundled packs with the same name.
+
+For a new Store installation, Windows redirects newly created data into `%LOCALAPPDATA%\Packages\MuneerAlam.Klicky_zj8ab2whxa2g0\LocalCache\Local\Klicky`. Put custom packs in its `sounds` subfolder. Existing standalone data can remain at the shared path above; back up both locations when switching methods. Store updates and Repair retain package-private data; Reset and uninstall clear it. Quit Klicky before Repair, and back up custom packs before Reset or removal.
+
+Bundled sounds resolve beside the executable, not from the current working directory. `KLICKY_SYSTEM_SOUNDS_DIR` can supply an absolute alternate root. Discovery accepts up to 512 directories per root and 512 distinct pack names.
+
+Klicky initially follows the default multimedia output. You can choose a remembered output instead; Retry audio reopens the requested device. Playback pauses outside the verified active/unlocked desktop and discards obsolete input on session transitions. Input is passive Raw Input: it does not suppress keys or synthesize text. [Troubleshooting](https://github.com/Muneer320/klicky/blob/master/docs/TROUBLESHOOTING.md)
+
+## Diagnostics
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\Klicky\klicky.exe" diagnostics
+```
+
+For Store/Scoop, use `klicky diagnostics` instead. This reads aggregate counters without pausing or restarting the app, recording keys or accessing a microphone. Compare reports with the same process ID and creation time:
+
+| Counter | Meaning |
+|---|---|
+| Input `sent` | Presses sent to the coordinator |
+| Input `repeats` | Held-key repeats suppressed intentionally |
+| Input `stale` / `overflow` | Input rejected for age or queue capacity |
+| `engine_stale` / `obsolete_epoch` | Presses rejected after input delivery or invalidated by state changes |
+| `voice_drops` | Playback rejected at the voice limit |
+| `dispatched` | Sounds handed to the mixer |
+
+Snapshots are approximate concurrent totals, not audible-latency measurements. `input: null` means the input backend is absent. Older previews need an update to support this command. Keep reports local unless you choose to share them.
+
+## Installation and recovery
+
+**Microsoft Store:** updates are managed by Store. Quit Klicky before using **Settings → Apps → Installed apps → Klicky → Advanced options → Repair**. Back up custom packs before Reset or uninstall, which clear package-private data. Use Windows Settings to remove the Store copy; the PowerShell uninstaller handles standalone installer copies.
+
+**Standalone installer:**
+
+The installer uses `%LOCALAPPDATA%\Programs\Klicky`, preserves configuration and custom sounds on removal, and updates only after verifying shutdown and exclusive bundle ownership. It restarts a previously running app with its pause choice preserved. Another signed-in session or an unconfirmed shutdown blocks replacement.
+
+If the installed `klicky.exe` is missing, the current installer can repair the owned bundle without running that executable. Quit Klicky in all signed-in sessions first. Its updated uninstaller also supports removal with the CLI absent, removing only an unchanged Klicky-owned login shortcut. Older installers need this repair before removal. A modified executable or an active bundle is refused; resolve any Windows Security detection before retrying.
+
+If an update fails, the installer attempts to restore previous files, Start entry and Installed Apps registration. It keeps unresolved recovery material in `%LOCALAPPDATA%\KlickyInstaller\recovery`. Preserve that folder until recovery finishes. `payload` holds the old bundle; the adjacent file/hash lists and external metadata describe its snapshot. Ask for help before running a partial bundle or deleting the recovery copy.
+
+Remove the installed app through **Settings → Apps → Installed apps**. Edited or other-bundle startup entries are preserved. Do not manually replace a running bundle or move a portable copy into the managed install directory.
+
+<details>
+<summary><strong>Build from source</strong></summary>
+
+Install Rust 1.87+ MSVC, Visual Studio C++ tools and the Windows SDK resource compiler. From the checkout:
+
+```powershell
+cargo build --locked --release
+$env:KLICKY_SYSTEM_SOUNDS_DIR = (Resolve-Path .\sounds).Path
+.\target\release\klicky-desktop.exe --paused
+```
+
+The console entry point `klicky.exe start` uses the same engine. `--seconds 30` bounds a session; `--benchmark` prints aggregate internal dispatch diagnostics at exit, without key names. The shared [brand assets](https://github.com/Muneer320/klicky/tree/master/assets/branding) are committed; Node is not needed to build or run the app.
+
+</details>
+
+<details>
+<summary><strong>Build portable and installer packages</strong></summary>
+
+Use PowerShell 7 with the source-build tools above, from a clean committed checkout:
+
+```powershell
+pwsh -NoProfile -File .\scripts\build-windows-portable.ps1
+pwsh -NoProfile -File .\scripts\build-windows-installer.ps1 -CompilerPath 'C:\path\to\ISCC.exe'
+```
+
+The installer compiler is official Inno Setup 7.1.1 x64. Output is under `target/windows-dist`. `-PortableArchive` reuses an archive from the same source. Builders verify manifests, DLL imports, payload inventory and licenses; `BUILD-INFO.json` records source/toolchain/hash provenance. Archives contain notices and the required decoder source material.
+
+For unattended installation, use `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART` and an explicit `/LOG="C:\path\to\install.log"`. Fresh silent installs do not launch the app. `/TASKS="startup"` opts in to login startup; custom `/DIR` locations are refused. Exit 10 means files installed but startup registration or restarting was not confirmed; inspect the log and tray.
+
+[Release engineering checklist](https://github.com/Muneer320/klicky/blob/master/docs/PACKAGING.md#release-checklist) · [Measurement tooling](https://github.com/Muneer320/klicky/blob/master/tools/windows-qualification/USAGE.md) · [Microsoft Store packaging](https://github.com/Muneer320/klicky/blob/master/docs/WINDOWS_STORE.md)
+
+</details>

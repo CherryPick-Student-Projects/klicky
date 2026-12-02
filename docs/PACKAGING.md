@@ -1,8 +1,12 @@
-# Linux packaging
+# Packaging and distribution
 
 Klicky publishes native packages for Arch Linux and Debian-compatible distributions.
 
 Current package automation targets x86_64 Arch Linux and amd64 Debian-compatible systems. Other architectures are not published until they have clean-environment package builds and hardware validation.
+
+## Windows packages
+
+Stable [GitHub releases](https://github.com/Muneer320/klicky/releases/latest) include the unsigned Windows 11 x64 installer and portable ZIP. Klicky is also available from the [Microsoft Store](https://apps.microsoft.com/detail/9NLVFX7T2X6Q); its MSIX packaging and update lifecycle are described in the [Store guide](WINDOWS_STORE.md). The [Windows guide](WINDOWS.md) covers build identity, notices, updates and recovery. The [package workflow](../.github/workflows/windows-portable.yml) builds candidates; the [release workflow](../.github/workflows/release.yml) gathers all platforms and checksums without publishing.
 
 ## Installed layout
 
@@ -68,7 +72,7 @@ Debian metadata is stored in `Cargo.toml` under `[package.metadata.deb]`. Mainta
 
 ### Build and validate
 
-Build on an amd64 Linux system with the [Linux build prerequisites](../README.md#build-from-source-on-linux):
+Build on an amd64 Linux system with the [Linux build prerequisites](INSTALLATION.md#linux-from-source):
 
 ```bash
 cargo install cargo-deb --version 3.8.0 --locked
@@ -97,55 +101,69 @@ For a downloaded release asset, pass its local path instead. APT resolves depend
 
 ## Release automation
 
-A `v*` tag triggers `.github/workflows/release.yml`.
+A `v*` tag or manual dispatch runs `.github/workflows/release.yml` with read-only repository permissions.
 
 The workflow:
 
-1. Verifies the Git tag matches the Cargo version.
-2. Builds and lints the Debian package.
-3. Builds and inspects the Arch package.
-4. Generates `SHA256SUMS`.
-5. Creates the GitHub release when needed.
-6. Uploads both packages and checksums.
+1. Verifies a pushed Git tag matches the Cargo version and archives the exact source.
+2. Runs Linux/macOS and Windows checks, including native macOS lifecycle validation.
+3. Builds and inspects Debian/Arch packages and the Windows installer/portable ZIP.
+4. Verifies build identity, asset inventory and sidecars, then generates the release manifest and `SHA256SUMS`.
+5. Uploads a combined candidate artifact for review. Release publication is a separate action; this workflow never publishes automatically.
 
 The regular package workflow also builds both formats on pushes and pull requests.
+
+## Release checklist
+
+The [release workflow](../.github/workflows/release.yml) builds a candidate from a branch or version tag. It archives the exact source, builds native packages and records revision/tree, file sizes, hashes and signing status in `RELEASE-MANIFEST.json`. `SHA256SUMS` covers the payloads and manifest. A candidate run does not publish a GitHub release or deploy the site.
+
+```bash
+gh workflow run release.yml --ref REVIEWED_BRANCH
+gh run list --workflow release.yml
+gh run download RUN_ID --name klicky-VERSION-release-candidate --dir target/release-candidate
+```
+
+Replace the branch, run ID and version with the candidate being reviewed. The payload set includes Debian and Arch packages, the Windows installer and ZIP, source archive and checksum sidecars.
+
+Before publication:
+
+1. Keep Cargo/lockfile, Debian/Arch/resource versions, changelog and public download links aligned. Verify the source archive preserves executable script modes.
+2. Pass cross-platform CI and package validation. Check bundled sounds, licenses, source obligations, checksums and the recorded source revision/tree.
+3. Exercise first install, upgrade, removal and recovery with disposable settings/custom packs. Cover playing, paused and stopped sessions, login startup, data persistence and purge. Windows validation includes missing-CLI recovery, foreign-file refusal and active-bundle interlocks.
+4. Check user-facing input/audio behavior on the available desktop hardware. Record listening feedback separately from dispatch or physical latency measurements; state any remaining hardware gaps.
+5. Scan the exact Windows release files with current antivirus protection. The release workflow uses a disposable runner to remove inherited scan exclusions, update Defender and scan both original archives and expanded payloads. Missing protection, stale signatures or detections fail assembly. Its `windows-security-evidence` artifact records engine/signature versions and file hashes. This does not sign the standalone files or qualify Windows ARM support.
+
+To publish, tag the reviewed commit with the version in `Cargo.toml`, build that tag, and verify the final downloaded assets. Publish the GitHub release with its notes, payloads, manifest and checksums. Keep published assets immutable; ship a new version rather than replacing bytes under an existing tag.
+
+Then follow [APT publication](MAINTAINING_APT.md#publication), retaining all authenticated historical packages. The Pages environment deploys from `master`, not version tags; a workflow-token-created release also needs a manual APT dispatch. Confirm the archive and site deployed before changing installation guidance. A source-version bump ahead of its matching published release leaves the existing site intact.
+
+After publication, verify public downloads, checksums, install/remove endpoints, signed APT metadata, sound previews and the custom domain. Keep package-manager manifests aligned with the release; advertise a channel only after it is available.
+
+Microsoft Store updates have a separate build, certification and publication lifecycle. Keep the [package identity/version mapping](WINDOWS_STORE.md#build) stable, validate the exact MSIX, submit accurate capability/listing information and verify the public production package. Store signing does not sign the standalone EXE/ZIP files.
 
 ## APT repository
 
 Klicky has a public, signed APT repository at [muneer320.github.io/klicky](https://muneer320.github.io/klicky/), using suite `stable`, component `main`, and architecture `amd64`.
 
-Follow the [APT repository guide](APT_REPOSITORY.md) to verify the dedicated signing-key fingerprint and install the Deb822 source with `Signed-By`. Once configured, use `sudo apt update` and `sudo apt install klicky`. This installs a published release package, not the current source tree. The currently published package is `0.3.0-1`; use `systemctl --user` for its service controls. The redesigned homepage is not live until a successful Pages deployment is verified.
+Follow the [APT repository guide](APT_REPOSITORY.md) to install through the signed source. Stop the user service before replacing an installed package; the [update guide](INSTALLATION.md#updates-and-removal) includes the commands. Packages contain published release code rather than the current source tree. The archive retains older published packages when adding a release. Use `apt-cache policy klicky` to inspect the available versions and current candidate. The redesigned homepage and installation/removal helpers are live. Use `systemctl --user` for service controls across both retained versions.
 
-[APT publication](APT_REPOSITORY.md#publication) consumes a release `.deb` and `SHA256SUMS`, retains packages from the live signed index, signs regenerated repository metadata, and deploys the website and archive together to GitHub Pages. It runs for qualifying pushes to `master`, release-published events, and manual dispatches. Because the tag-driven release workflow publishes with `GITHUB_TOKEN`, maintainers must still explicitly dispatch APT publication after that workflow finishes; its release event does not automatically start another workflow.
+[APT publication](MAINTAINING_APT.md#publication) consumes a published release `.deb` and `SHA256SUMS`, retains packages from the live signed index, signs regenerated repository metadata, and deploys the website and archive together to GitHub Pages. Publish the validated candidate as a stable GitHub release first. APT can then run through its release event or manual dispatch. Matching-version pushes to the listed `master` paths also deploy; a version bump ahead of publication leaves the current site intact. If a release is published using `GITHUB_TOKEN`, dispatch APT manually because that token's release event does not start another workflow.
 
 Publication requires the configured signing secrets and GitHub Pages deployment permissions. The workflow stops if it cannot authenticate and recover every package version from the currently published APT index. See the guide for prerequisites, publication steps, test coverage, and key rotation.
 
-## Distribution roadmap
+## Distribution channels
 
-Status is based on repository contents and the live APT endpoint checked on 2026-10-10. Except for APT, registry publication has not been independently verified. A manifest, build, or proposed install command is not proof that a package is available. All targets below are goals, not current installation instructions.
+Use the [installation guide](INSTALLATION.md) for setup, updates and removal. A channel may carry an older version while its package update is being reviewed; check the installed version with `klicky --version`.
 
-| #   | Manager                 | Status and eligibility                                                                                                                                                                                                              | Target command                         | Packaging, publication, automation, maintenance, and validation                                                                                                                                                                                                                                                                                                                                                                                                   |
-| --- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | **Arch AUR**            | `packaging/arch/PKGBUILD` and `.SRCINFO` exist and CI builds/inspects the package. AUR publication is not verified. Eligible after confirming the package name is available and keeping metadata synchronized with a tagged source. | `yay -S klicky`                        | Publish `PKGBUILD` and generated `.SRCINFO` to the AUR Git repository. Automate source version/checksum updates and `.SRCINFO` parity checks; medium maintenance. Validate `makepkg --printsrcinfo`, clean build, `namcap`, install/upgrade/removal, service behavior, and physical keyboard input.                                                                                                                                                               |
-| 2   | **APT (Debian/Ubuntu)** | The live signed amd64 repository advertises `0.3.0-1`; the redesigned Pages homepage and history-retention workflow are not yet deployed. Eligible now for continued repository hardening and supported-distribution testing.       | `sudo apt install klicky`              | Keep Debian metadata, maintainer scripts, builder, workflow, and signing-key operations aligned. Recover all authenticated versions and retain packages when publishing. Automate signed artifact validation; medium maintenance for key custody, history, and distro dependencies. Test signature/fingerprint, fresh installation, upgrades from every retained version, package indexes/hashes, service setup, and removal on supported Debian/Ubuntu versions. |
-| 3   | **Homebrew Tap**        | No formula or tap publication is verified. Klicky has macOS support; a formula and release route still need implementation and testing.                                                                                             | `brew install Muneer320/tap/klicky`    | Create and maintain `Formula/klicky.rb` in the owner's tap, with source tag, checksum, dependencies, and macOS build/install steps. CI can update the formula and open a tap PR; medium-high maintenance for macOS dependencies and version updates. Validate `brew audit --strict --online`, `brew test`, and install/upgrade/uninstall on supported macOS architectures.                                                                                        |
-| 4   | **Homebrew Core**       | Not submitted or published. Consider only after the tap formula is reliable and the project meets current Homebrew Core acceptance and maintenance requirements.                                                                    | `brew install klicky`                  | Submit an upstream formula PR; follow Homebrew's review and policy rather than duplicating tap-specific automation. High ongoing review/compatibility expectations. Validate the formula with Homebrew audit/test and installation lifecycle checks on supported macOS systems.                                                                                                                                                                                   |
-| 5   | **Fedora COPR / RPM**   | No RPM spec or COPR package is present or verified. Eligible after creating a correct RPM package and testing supported Fedora releases.                                                                                            | `sudo dnf install klicky`              | Add an RPM `.spec` for binary, dependencies, systemd user service, udev rule, sounds, docs, and license. Build/publish through Fedora COPR; automate per-release builds after review. Medium-high maintenance across Fedora versions. Validate `rpmlint`, clean builds, install/upgrade/removal, service, udev, and input/audio behavior.                                                                                                                         |
-| 6   | **openSUSE / OBS**      | No OBS project or RPM build configuration is present or verified. Eligible after RPM packaging works and openSUSE-specific dependencies/policies are checked.                                                                       | `sudo zypper install klicky`           | Add OBS project metadata and distribution-specific spec adjustments; configure OBS builds and publish only after successful target builds. Medium-high maintenance across Leap/Tumbleweed targets. Validate clean OBS builds, package lint, installation/upgrade/removal, service, udev, and runtime behavior on each supported target.                                                                                                                           |
-| 7   | **Nixpkgs**             | No Nix derivation, flake, or nixpkgs submission is present or verified. Eligible after a reproducible build and package/service design are established.                                                                             | `nix profile install nixpkgs#klicky`   | Add a derivation with source hash, Rust build inputs, metadata, and optionally a NixOS service module; submit upstream if appropriate, otherwise maintain a project flake. Automate `nix flake check` and build checks. Medium maintenance for reproducibility and upstream review. Validate sandboxed builds, runtime behavior, and any service module.                                                                                                          |
-| 8   | **Snap Store**          | No `snapcraft.yaml`, Snap, or store listing is present or verified. Evaluate whether confinement can safely support global keyboard input, audio, services, and device permissions before committing to this route.                 | `sudo snap install klicky`             | If suitable, add Snapcraft metadata and confinement declarations, then use release automation for review-channel uploads and promote only after testing. High maintenance if required interfaces/confinement differ by distro. Validate Snapcraft builds, confinement, refresh/rollback, install/removal, and real input/audio behavior.                                                                                                                          |
-| 9   | **Flathub / Flatpak**   | No Flatpak manifest or Flathub listing is present or verified. Evaluate desktop integration and whether Flatpak permissions can support the global input listener; do not assume suitability. App ID is not established.            | `flatpak install flathub <APP_ID>`     | If suitable, add a Flatpak manifest and submit it to Flathub under an agreed reverse-DNS app ID. Automate manifest builds and checks, but keep publication/review gated. Medium-high maintenance for permissions, portals, and desktop integration. Validate sandbox permissions, install/update/removal, and actual keyboard/audio behavior.                                                                                                                     |
-| 10  | **Cargo / crates.io**   | No crates.io publication is verified. Evaluate whether `cargo install klicky` is useful given native system dependencies, sound assets, and service/udev setup.                                                                     | `cargo install klicky`                 | If useful, verify crate naming/metadata, included assets, build dependencies, and install documentation before publishing a crate. CI can package-test the crate; medium maintenance for Rust compatibility and crate contents. Validate `cargo package --list`, isolated `cargo install`, executable behavior, and clearly document what installation does not configure.                                                                                        |
-| 11  | **WinGet**              | No Windows compatibility or Windows release artifact is available or verified. This is conditional on implementing and validating actual Windows support and producing a supported installer/release artifact.                      | `winget install --id Muneer320.Klicky` | Only after that eligibility gate, add versioned WinGet manifests with installer URLs and hashes and submit to `microsoft/winget-pkgs`. Automate manifest PRs from verified Windows releases. High effort including runtime support. Test manifest validation and clean install/upgrade/uninstall on supported Windows versions.                                                                                                                                   |
-| 12  | **Scoop**               | No Windows support, Scoop manifest, or Windows artifact is available or verified. Conditional on the same Windows compatibility and release-artifact gate.                                                                          | `scoop install klicky`                 | After eligibility, add a bucket manifest with verified URLs/hashes and install/uninstall behavior; automate updates from Windows releases. Medium-high maintenance for portable layout, shims, and updates. Validate Scoop install/update/uninstall and runtime support on clean Windows systems.                                                                                                                                                                 |
-| 13  | **Chocolatey**          | No Windows support, `.nuspec`, package scripts, or Windows artifact is available or verified. Conditional on validated Windows support and release artifacts.                                                                       | `choco install klicky`                 | After eligibility, add a `.nuspec` and PowerShell install/uninstall scripts and submit to the Chocolatey Community Repository. Automate package build/tests; gate publication on package review and credentials. High maintenance for installer lifecycle and Windows compatibility. Test package verification plus clean install/upgrade/uninstall and runtime behavior on Windows.                                                                              |
+| Channel | Availability and maintenance |
+| --- | --- |
+| **GitHub releases** | Arch/Debian packages, Windows installer and portable ZIP, source archives and SHA-256 checksums. The release workflow prepares candidates for review before publication. |
+| **APT** | Signed project archive for amd64 Debian-compatible systems. See [repository maintenance](MAINTAINING_APT.md) for publication, retained versions and signing-key operations. |
+| **Microsoft Store** | Published Windows package, with updates delivered through the Store. Follow the [MSIX guide](WINDOWS_STORE.md) when preparing submissions. |
+| **Homebrew** | [Project tap](https://github.com/Muneer320/homebrew-tap) for Apple Silicon, including sound packs and the menu helper. Keep formula source hashes and lifecycle checks aligned with releases. Intel Macs use the source installer. |
+| **Scoop** | [Project bucket](https://github.com/Muneer320/scoop-bucket) for Windows. Maintain manifest hashes, version-directory migration and owned startup cleanup. |
+| **Omarchy** | Klicky Bar is available in the [official plugin marketplace](https://plugins.omarchy.org/plugin.html?id=io.github.muneer320.klicky-bar). The engine [package submission](https://github.com/omacom/omarchy-pkgs/pull/2829) is tracked separately; see the [Omarchy guide](OMARCHY.md). |
 
-### Proposed milestones
+The [distribution tracking issue](https://github.com/Muneer320/klicky/issues/149) records outstanding rollout work. AUR publication remains deferred in [PR #9](https://github.com/Muneer320/klicky/pull/9); the Arch recipe and downloadable package are available independently.
 
-- **M1: Arch + APT**: verify the AUR entry and package lifecycle; harden the signed APT workflow and test fresh installs and upgrades while retaining history.
-- **M2: macOS**: publish and maintain the Homebrew Tap formula, then evaluate and submit to Homebrew Core if eligible.
-- **M3: Linux expansion**: add Fedora COPR/RPM, openSUSE/OBS, and Nixpkgs packaging with distribution-specific validation.
-- **M4: Universal distribution**: evaluate Snap and Flatpak suitability, especially confinement, global input, and desktop integration.
-- **M5: Rust ecosystem**: evaluate whether a crates.io package is useful and complete; publish only if crate contents and installation expectations are sound.
-- **M6: Windows compatibility and release artifacts**: implement and validate Windows support and produce supported release artifacts before planning Windows package publication.
-- **M7: Windows distribution**: after M6, package for WinGet, Scoop, and Chocolatey and validate each install lifecycle.
+Homebrew/core, Chocolatey, RPM repositories, Nixpkgs, Snap, Flathub and crates.io are not published Klicky channels. Do not advertise install commands for them before package review and runtime validation. In particular, a sandboxed build alone does not establish access to global keyboard input or desktop controls.

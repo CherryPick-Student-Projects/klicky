@@ -1,10 +1,10 @@
 [package]
 name = "klicky"
-version = "0.4.0"
+version = "0.7.0"
 edition = "2021"
 rust-version = "1.87"
-authors = ["Muneer Alam", "Sauhard Gupta"]
-description = "Low-latency mechanical keyboard sounds for Linux and macOS"
+authors = ["Muneer Alam"]
+description = "Mechanical keyboard sounds for desktop sessions"
 license = "MIT"
 repository = "https://github.com/Muneer320/klicky"
 homepage = "https://github.com/Muneer320/klicky"
@@ -12,23 +12,34 @@ readme = "README.md"
 keywords = ["keyboard", "audio", "evdev", "wayland", "mechanical"]
 categories = ["command-line-utilities", "multimedia::audio"]
 publish = false
+default-run = "klicky"
+
+[build-dependencies]
+embed-resource = "=3.0.12"
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("cargo-clippy"))'] }
 
 [dependencies]
-rodio = { version = "0.22", default-features = false, features = ["playback"] }
+rodio = { version = "0.23", default-features = false, features = ["playback"] }
 symphonia = { version = "0.5", features = ["ogg", "vorbis"] }
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
 toml = "0.8"
 anyhow = "1"
-dirs = "5"
+dirs = "7"
 serde_json = "1"
 libc = "0.2"
 
+[target.'cfg(target_os = "windows")'.dependencies]
+cpal-windows = { package = "cpal", version = "=0.18.2", default-features = false }
+crossbeam-channel = "=0.5.17"
+windows-core = "=0.62.2"
+windows-future = "=0.3.2"
+windows = { version = "=0.62.2", features = ["ApplicationModel", "Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Gdi", "Win32_Media_Audio", "Win32_Security_Authorization", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_Storage_Packaging_Appx", "Win32_System_Com", "Win32_System_Console", "Win32_System_IO", "Win32_System_LibraryLoader", "Win32_System_Pipes", "Win32_System_Registry", "Win32_System_RemoteDesktop", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_WinRT", "Win32_UI_Input", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+
 [target.'cfg(target_os = "macos")'.dependencies]
-cocoa = "0.26"
+cocoa = "0.27"
 objc = "0.2"
 rdev = "0.5"
 
@@ -37,9 +48,9 @@ evdev = "0.13"
 
 [package.metadata.deb]
 maintainer = "Muneer Alam <muneer.alam320@gmail.com>"
-copyright = "2026, Muneer Alam and Sauhard Gupta"
+copyright = "2026, Muneer Alam"
 license-file = ["LICENSE", "0"]
-depends = "$auto, systemd, udev"
+depends = "$auto, systemd, udev, curl"
 section = "sound"
 priority = "optional"
 extended-description = """\

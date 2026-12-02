@@ -4,6 +4,80 @@ All notable changes to Klicky are documented here.
 
 The project follows [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+## 0.7.0 - 2026-11-21
+
+### Fixed
+
+- Wait for Windows uninstaller log cleanup before purging settings and installer data
+
+### Added
+
+- Explicit `klicky update --check` and confirmed `klicky update` handoffs that keep recognized installations under their existing installer or package manager
+- Windows tray update checks with silent notifications and installation-channel guidance
+
+### Changed
+
+- Preserve running/paused choices during update handoffs and keep stopped copies stopped
+- Add curl to Linux package dependencies for explicit HTTPS update checks; normal playback stays offline
+- Add a documentation index, consolidate artwork/release instructions and refresh installation and privacy guidance
+- Refresh compatible Rust dependencies, GitHub Actions and Swift CodeQL coverage
+
+## 0.6.1 - 2026-11-16
+
+### Fixed
+
+- Remove Klicky Bar through Omarchy’s native plugin manager during full Linux uninstallation, and clean older toggle entries from every bar section
+- Keep the legacy Omarchy toggle beside the clock and prevent duplicate native/legacy controls
+
+### Changed
+
+- Consolidate Omarchy setup/removal guidance and move current macOS media-key details into the architecture reference
+
+## 0.6.0 - 2026-11-16
+
+### Added
+
+- macOS menu playback controls for pause/resume, volume, sound packs, service start/stop and independent login startup
+- Linux/macOS pause/resume, structured playback status and login-startup commands that preserve the current session
+- Klicky Bar for Omarchy 4.5: themed playback controls, sound packs, volume, engine/login controls and remembered bar placement
+
+### Fixed
+
+- Keep macOS menu requests asynchronous, bound subprocess time and output, and display command failures
+- Honor Klicky Bar’s configured engine path when an older system package shadows a local installation
+- Keep Arch package upgrade/removal guards active before transaction changes
+
+## 0.5.0 - 2026-11-07
+
+### Added
+
+- Windows 11 x64 support with passive Raw Input, native tray controls, protected local IPC, opt-in login startup and supervised audio recovery
+- Unsigned Windows portable and per-user installer packages with build identity, bundled notices and guarded update/removal
+- Read-only Windows diagnostics for aggregate input and playback counters
+- Native macOS installation, menu helper and removal checks on Intel and Apple Silicon CI runners
+
+### Changed
+
+- Established Klicky's mascot identity across application marks, documentation and a two-page website with an on-site field guide
+- Added CLI/configuration references, platform-aware architecture diagrams and a new 1280 × 640 social preview
+
+- Extracted shared library boundaries while preserving the Linux/macOS engine and platform backends
+- Simplified the README and added expandable installation, FAQ and troubleshooting guides
+- Added one-command installation entry points with default macOS/Omarchy desktop controls and automatic startup
+- Added one-command uninstallers that remove installed desktop controls and optionally purge personal data
+- Refreshed the product website and social image, with playable previews of all ten bundled packs
+
+### Fixed
+
+- Recover inactive Windows installations when their control executable is missing, while preserving settings and foreign startup entries
+- Prevent Windows background launch from holding PowerShell captured output open
+- Read Windows uninstall registration independently of caller PSDrives and forward removal switches correctly
+- Recognize macOS launchd's unloaded-service response so first startup and removal can proceed
+- Preserve existing macOS sound files without treating skipped copies as failed upgrades
+- Mark the Unix download installers and uninstaller executable for use from a checkout
+
 ## 0.4.0 - 2026-10-11
 
 ### Added

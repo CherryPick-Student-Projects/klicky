@@ -1,4 +1,4 @@
-.TH KLICKY 1 "October 2026" "Klicky 0.4.0" "User Commands"
+.TH KLICKY 1 "November 2026" "Klicky 0.7.0" "User Commands"
 .SH NAME
 klicky \- low-latency mechanical keyboard sounds
 .SH SYNOPSIS
@@ -9,6 +9,14 @@ klicky \- low-latency mechanical keyboard sounds
 Klicky is a small daemon that plays mechanical keyboard sounds for global keypresses.
 On Linux it reads keyboard events through evdev and works independently of Wayland or X11.
 .SH COMMANDS
+.TP
+.B update [--check] [--yes]
+Explicitly check the latest stable release and identify the installation method.
+With --check, do not change files or open an update tool. Otherwise ask before
+handing the update to its existing installer or package manager; --yes accepts
+that handoff. Source, portable and unknown builds require manual updates.
+The check contacts GitHub over HTTPS, without sending input or configuration.
+There is no background polling.
 .TP
 .B start
 Start the daemon in the foreground.
@@ -41,6 +49,8 @@ Select a sound pack immediately, or save it for the next start when the daemon i
 .TP
 .BI volume " LEVEL"
 Set playback volume between 0.0 and 1.0.
+The confirmation and text status print that value. Quiet settings stay visible,
+and the endpoints stay 0.0 and 1.0.
 .TP
 .BI service " enable|disable|start|stop|status"
 Manage automatic startup and the background user service. Enable starts Klicky now
@@ -112,4 +122,4 @@ Normal mode does not store, transmit, or log typed input.
 .BR systemctl (1),
 .BR udev (7)
 .SH AUTHORS
-Muneer Alam and Sauhard Gupta.
+Muneer Alam.

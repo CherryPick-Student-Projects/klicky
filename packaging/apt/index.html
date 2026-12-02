@@ -4,1200 +4,1125 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="author" content="Muneer Alam" />
+    <meta name="msvalidate.01" content="32DDE66CEA05752F5458FC4ABA905733" />
+    <link rel="author" href="https://muneer320.tech/" />
+    <title>Klicky | Free Keyboard Sounds for Windows, macOS &amp; Linux</title>
     <meta
       name="description"
-      content="Mechanical keyboard sounds for Linux and macOS. Ten sound packs, native input, and a persistent low-latency audio engine. Open source and local."
+      content="Make your keyboard sound mechanical with Klicky, a free app for Windows, macOS and Linux. Try ten sound packs, hear the demo and install in one command."
     />
-    <title>Klicky / Give your keys a voice</title>
-    <style>
-      :root {
-        --paper: #f4f0e7;
-        --ink: #24251f;
-        --muted: #5b5e54;
-        --line: #b8b7a9;
-        --accent: #ac381d;
-        --tile: #e6e1d5;
-        --dark: #20231f;
-        --light: #f4f0e7;
-        --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+    <link rel="canonical" href="https://klicky.muneer320.tech/" />
+    <meta name="robots" content="max-image-preview:large" />
+    <link rel="icon" type="image/png" sizes="512x512" href="assets/branding/klicky.png" />
+    <link rel="icon" type="image/svg+xml" href="assets/branding/klicky.svg" />
+    <link rel="apple-touch-icon" href="assets/branding/klicky.png" />
+    <link rel="stylesheet" href="assets/site.css" />
+    <script src="assets/site.js" defer></script>
+    <link rel="preload" as="image" href="assets/mascot/under-the-keys.webp" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Klicky" />
+    <meta
+      property="og:title"
+      content="Klicky | Free Keyboard Sounds for Windows, macOS &amp; Linux"
+    />
+    <meta
+      property="og:description"
+      content="Mechanical keyboard sounds, ten sound packs and a tiny creature who loves every click. Free, open source and local on Windows, macOS and Linux."
+    />
+    <meta property="og:url" content="https://klicky.muneer320.tech/" />
+    <meta
+      property="og:image"
+      content="https://klicky.muneer320.tech/assets/social-preview.jpg"
+    />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:height" content="640" />
+    <meta
+      property="og:image:alt"
+      content="Klicky beneath a violet keycap. A little sound for every keystroke."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="Klicky | Free Keyboard Sounds for Windows, macOS &amp; Linux"
+    />
+    <meta
+      name="twitter:description"
+      content="Mechanical keyboard sounds, ten sound packs and a tiny creature who loves every click. Free, open source and local on Windows, macOS and Linux."
+    />
+    <meta
+      name="twitter:image"
+      content="https://klicky.muneer320.tech/assets/social-preview.jpg"
+    />
+    <meta name="twitter:image:alt" content="Klicky beneath a violet keycap. A little sound for every keystroke." />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Person",
+            "@id": "https://muneer320.tech/#person",
+            "name": "Muneer Alam",
+            "alternateName": "muneer320",
+            "url": "https://muneer320.tech/"
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://klicky.muneer320.tech/#website",
+            "name": "Klicky",
+            "alternateName": "Klicky Keyboard Sounds",
+            "url": "https://klicky.muneer320.tech/",
+            "publisher": { "@id": "https://muneer320.tech/#person" },
+            "inLanguage": "en"
+          },
+          {
+            "@type": "WebPage",
+            "@id": "https://klicky.muneer320.tech/#webpage",
+            "url": "https://klicky.muneer320.tech/",
+            "name": "Klicky | Free Keyboard Sounds for Windows, macOS & Linux",
+            "description": "Free mechanical keyboard sounds for Windows, macOS and Linux, with ten sound packs and native desktop controls.",
+            "isPartOf": { "@id": "https://klicky.muneer320.tech/#website" },
+            "mainEntity": { "@id": "https://klicky.muneer320.tech/#app" },
+            "inLanguage": "en"
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://klicky.muneer320.tech/#app",
+            "name": "Klicky",
+            "url": "https://klicky.muneer320.tech/",
+            "description": "A free, open-source desktop app that plays mechanical keyboard sounds as you type, with ten bundled sound packs, volume control and custom sound packs.",
+            "applicationCategory": "MultimediaApplication",
+            "operatingSystem": ["Windows 11 x64", "macOS", "Linux"],
+            "image": "https://klicky.muneer320.tech/assets/social-preview.jpg",
+            "installUrl": "https://klicky.muneer320.tech/#install",
+            "softwareHelp": "https://klicky.muneer320.tech/guide.html",
+            "maintainer": { "@id": "https://muneer320.tech/#person" },
+            "license": "https://github.com/Muneer320/klicky/blob/master/LICENSE",
+            "sameAs": [
+              "https://github.com/Muneer320/klicky",
+              "https://apps.microsoft.com/detail/9NLVFX7T2X6Q",
+              "https://alternativeto.net/software/klicky/about/",
+              "https://www.pitchhut.com/project/klicky",
+              "https://www.saashub.com/klicky"
+            ],
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            }
+          }
+        ]
       }
-      * {
-        box-sizing: border-box;
-        min-width: 0;
-      }
-      html {
-        scroll-behavior: smooth;
-        scroll-padding-top: 24px;
-      }
-      body {
-        margin: 0;
-        background: var(--paper);
-        color: var(--ink);
-        font:
-          17px/1.65 system-ui,
-          -apple-system,
-          BlinkMacSystemFont,
-          "Segoe UI",
-          sans-serif;
-      }
-      a {
-        color: inherit;
-        text-underline-offset: 5px;
-      }
-      a:hover {
-        color: var(--accent);
-      }
-      a:focus-visible,
-      summary:focus-visible,
-      [tabindex]:focus-visible {
-        outline: 3px solid var(--accent);
-        outline-offset: 6px;
-      }
-      ::selection {
-        background: var(--accent);
-        color: var(--paper);
-      }
-      .wrap {
-        width: min(1180px, calc(100% - 64px));
-        margin: auto;
-      }
-      .skip {
-        position: fixed;
-        left: 16px;
-        top: -100px;
-        padding: 12px;
-        background: var(--paper);
-        z-index: 5;
-      }
-      .skip:focus {
-        top: 16px;
-      }
-      .top {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 24px;
-        padding: 28px 0;
-        border-bottom: 1px solid var(--line);
-      }
-      .brand {
-        font-size: 28px;
-        font-weight: 850;
-        letter-spacing: -1.5px;
-        text-decoration: none;
-      }
-      .brand span {
-        color: var(--accent);
-      }
-      nav {
-        display: flex;
-        gap: 26px;
-        font: 13px var(--mono);
-        flex-wrap: wrap;
-      }
-      nav a {
-        text-decoration: none;
-      }
-      .label {
-        font: 12px/1.5 var(--mono);
-        letter-spacing: 1.4px;
-        text-transform: uppercase;
-        color: var(--muted);
-      }
-      .hero {
-        display: grid;
-        grid-template-columns: 1.1fr 1fr;
-        gap: 40px;
-        align-items: center;
-        padding: 65px 0 55px;
-      }
-      .hero h1 {
-        font-size: clamp(64px, 7.7vw, 108px);
-        line-height: 0.96;
-        letter-spacing: -0.065em;
-        font-weight: 780;
-        margin: 24px 0 28px;
-      }
-      .hero h1 em {
-        font-family: Georgia, serif;
-        font-weight: 400;
-        color: var(--accent);
-      }
-      .intro {
-        max-width: 440px;
-        font-size: 19px;
-        line-height: 1.6;
-      }
-      .actions {
-        display: flex;
-        gap: 22px;
-        align-items: center;
-        flex-wrap: wrap;
-        margin: 28px 0;
-      }
-      .button {
-        display: inline-block;
-        background: var(--ink);
-        color: var(--paper);
-        text-decoration: none;
-        padding: 13px 23px;
-        font-weight: 650;
-      }
-      .button:hover {
-        background: var(--accent);
-        color: var(--paper);
-      }
-      .quiet {
-        font-size: 13px;
-        color: var(--muted);
-      }
-      .hero-art {
-        position: relative;
-        border: 1px solid var(--line);
-        padding: 24px;
-        background:
-          repeating-linear-gradient(
-            0deg,
-            transparent,
-            transparent 39px,
-            var(--tile) 40px
-          ),
-          repeating-linear-gradient(
-            90deg,
-            transparent,
-            transparent 39px,
-            var(--tile) 40px
-          );
-      }
-      .plate-head {
-        display: flex;
-        justify-content: space-between;
-        gap: 12px;
-      }
-      .instrument {
-        margin: 20px 0 0;
-      }
-      .instrument summary {
-        cursor: pointer;
-        list-style: none;
-      }
-      .instrument summary::-webkit-details-marker {
-        display: none;
-      }
-      .instrument svg {
-        display: block;
-        width: 100%;
-        height: auto;
-      }
-      .keycap {
-        transition: transform 0.3s ease;
-      }
-      .instrument[open] .keycap {
-        transform: translateY(26px);
-      }
-      .trace {
-        stroke: var(--accent);
-        stroke-dasharray: 700;
-        stroke-dashoffset: 700;
-      }
-      .instrument[open] .trace {
-        animation: signal 0.7s ease-out forwards;
-      }
-      .press-label {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        border-top: 1px solid var(--line);
-        padding: 13px 0 0;
-        font: 12px/1.5 var(--mono);
-      }
-      .press-label b {
-        font-size: 22px;
-        color: var(--accent);
-      }
-      .instrument[open] .press-label b {
-        transform: rotate(45deg);
-      }
-      .instrument p {
-        font-size: 14px;
-        margin: 16px 0 0;
-      }
-      .strip {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        border-top: 1px solid var(--line);
-        border-bottom: 1px solid var(--line);
-      }
-      .strip p {
-        padding: 20px;
-        margin: 0;
-        font: 12px/1.6 var(--mono);
-        border-right: 1px solid var(--line);
-      }
-      .strip p:first-child {
-        padding-left: 0;
-      }
-      .strip p:last-child {
-        border: 0;
-      }
-      .strip strong {
-        display: block;
-        font-family: system-ui, sans-serif;
-        font-size: 18px;
-      }
-      .section {
-        padding: 78px 0;
-        border-bottom: 1px solid var(--line);
-      }
-      .section-head {
-        display: grid;
-        grid-template-columns: 1fr 2fr;
-        gap: 40px;
-        margin-bottom: 38px;
-      }
-      h2 {
-        font-size: clamp(32px, 4vw, 52px);
-        letter-spacing: -0.045em;
-        line-height: 1.12;
-        margin: 0 0 20px;
-      }
-      h3 {
-        font-size: 23px;
-        letter-spacing: -0.025em;
-        margin: 0 0 12px;
-      }
-      p {
-        margin: 0 0 18px;
-      }
-      .section-head p:last-child {
-        max-width: 680px;
-      }
-      .signal-path {
-        display: grid;
-        grid-template-columns: repeat(4, 1fr);
-        list-style: none;
-        padding: 0;
-        margin: 0;
-        border: 1px solid var(--line);
-      }
-      .signal-path li {
-        padding: 24px;
-        border-right: 1px solid var(--line);
-      }
-      .signal-path li:last-child {
-        border: 0;
-      }
-      .signal-path span {
-        display: block;
-        font: 12px var(--mono);
-        color: var(--accent);
-        margin-bottom: 35px;
-      }
-      .signal-path strong {
-        display: block;
-        margin-bottom: 10px;
-      }
-      .signal-path p {
-        font-size: 14px;
-        color: var(--muted);
-        margin: 0;
-      }
-      .control-line {
-        font: 12px/1.8 var(--mono);
-        padding: 18px 0;
-        color: var(--muted);
-      }
-      .split {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 56px;
-      }
-      .pack-grid {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 10px;
-      }
-      .pack {
-        border: 1px solid var(--line);
-        background: var(--tile);
-      }
-      .pack summary {
-        padding: 16px;
-        cursor: pointer;
-        font-weight: 600;
-        min-height: 56px;
-      }
-      .pack summary::marker {
-        color: var(--accent);
-      }
-      .pack code {
-        display: block;
-        font-size: 12px;
-        padding: 0 16px 10px;
-        overflow-wrap: anywhere;
-      }
-      .pack small {
-        float: right;
-        font: 11px/2 var(--mono);
-        color: var(--muted);
-      }
-      pre {
-        margin: 20px 0;
-        padding: 22px;
-        background: var(--dark);
-        color: var(--light);
-        overflow: auto;
-        border-left: 3px solid var(--accent);
-        font: 13px/1.9 var(--mono);
-      }
-      code {
-        font-family: var(--mono);
-        font-size: 0.88em;
-      }
-      .integration {
-        border-top: 1px solid var(--line);
-        padding-top: 16px;
-        margin-top: 22px;
-      }
-      .integration strong {
-        display: block;
-      }
-      .integration p {
-        font-size: 14px;
-        margin-top: 6px;
-        color: var(--muted);
-      }
-      .performance {
-        background: var(--dark);
-        color: var(--light);
-        margin-top: -1px;
-      }
-      .performance .label {
-        color: #bdc4b5;
-      }
-      .performance .section {
-        border: 0;
-      }
-      .performance a:hover {
-        color: #f8aa86;
-      }
-      .reading {
-        font: clamp(70px, 10vw, 136px) / 1 var(--mono);
-        letter-spacing: -0.09em;
-        margin: 28px 0 20px;
-      }
-      .reading small {
-        font-size: 24px;
-        letter-spacing: -1px;
-        color: #bdc4b5;
-      }
-      .boundary {
-        border-top: 1px solid #5b6257;
-        border-bottom: 1px solid #5b6257;
-        padding: 18px 0;
-        color: #ffd2b9;
-        font: 14px var(--mono);
-      }
-      .metrics {
-        display: grid;
-        grid-template-columns: repeat(4, 1fr);
-        margin: 28px 0;
-      }
-      .metrics dt {
-        font: 12px var(--mono);
-        color: #bdc4b5;
-      }
-      .metrics dd {
-        margin: 8px 0 0;
-        font: 21px var(--mono);
-      }
-      .performance p {
-        max-width: 650px;
-      }
-      .performance .quiet {
-        color: #bdc4b5;
-      }
-      .install-grid {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 40px;
-      }
-      .install-grid article {
-        border-top: 3px solid var(--ink);
-        padding-top: 24px;
-      }
-      .tag {
-        font: 11px var(--mono);
-        text-transform: uppercase;
-        letter-spacing: 1px;
-        color: var(--accent);
-        display: block;
-        margin-bottom: 14px;
-      }
-      .notice {
-        border-left: 3px solid var(--accent);
-        padding: 12px 18px;
-        background: var(--tile);
-        font-size: 14px;
-        margin: 24px 0;
-      }
-      .apt {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 40px;
-        background: var(--tile);
-        padding: 32px;
-        margin-top: 42px;
-      }
-      .fingerprint {
-        display: block;
-        overflow-wrap: anywhere;
-        font: 13px/1.9 var(--mono);
-        margin: 20px 0;
-      }
-      .file-links {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 16px;
-        font: 12px/1.6 var(--mono);
-      }
-      .archive-version {
-        font: 26px var(--mono);
-        margin: 12px 0;
-      }
-      .published {
-        padding: 0;
-        list-style: none;
-        font: 12px var(--mono);
-      }
-      .foot-grid {
-        display: grid;
-        grid-template-columns: 1.2fr 1fr 1fr;
-        gap: 50px;
-      }
-      .foot-grid h3 {
-        font-size: 18px;
-      }
-      .foot-grid ul {
-        list-style: none;
-        padding: 0;
-      }
-      .foot-grid li {
-        margin: 8px 0;
-        font-size: 14px;
-      }
-      .footer {
-        display: flex;
-        justify-content: space-between;
-        gap: 20px;
-        padding: 28px 0;
-        font: 12px/1.7 var(--mono);
-        color: var(--muted);
-      }
-      @keyframes signal {
-        to {
-          stroke-dashoffset: 0;
-        }
-      }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --paper: #242720;
-          --ink: #eee9dc;
-          --muted: #c0c3b6;
-          --line: #616659;
-          --accent: #ffad89;
-          --tile: #33382d;
-          --dark: #171a15;
-        }
-        .button:hover {
-          color: #24251f;
-        }
-        .hero-art {
-          background: var(--tile);
-        }
-      }
-      @media (max-width: 850px) {
-        .hero {
-          gap: 25px;
-        }
-        .hero h1 {
-          font-size: 70px;
-        }
-        .wrap {
-          width: calc(100% - 40px);
-        }
-        .split {
-          gap: 30px;
-        }
-        .signal-path {
-          grid-template-columns: 1fr 1fr;
-        }
-        .signal-path li:nth-child(2) {
-          border-right: 0;
-        }
-        .signal-path li:nth-child(-n + 2) {
-          border-bottom: 1px solid var(--line);
-        }
-        .section-head {
-          grid-template-columns: 1fr 2fr;
-          gap: 24px;
-        }
-        .foot-grid {
-          gap: 24px;
-        }
-        .install-grid {
-          gap: 24px;
-        }
-      }
-      @media (max-width: 600px) {
-        .top {
-          align-items: flex-start;
-        }
-        .top nav {
-          gap: 12px;
-          font-size: 11px;
-          max-width: 210px;
-          justify-content: flex-end;
-        }
-        .hero {
-          grid-template-columns: 1fr;
-          padding-top: 35px;
-          gap: 20px;
-        }
-        .hero h1 {
-          font-size: 76px;
-          max-width: 400px;
-        }
-        .hero-art {
-          padding: 18px;
-        }
-        .strip {
-          grid-template-columns: 1fr;
-        }
-        .strip p,
-        .strip p:first-child {
-          padding: 14px 0;
-          border-right: 0;
-          border-bottom: 1px solid var(--line);
-        }
-        .strip strong {
-          display: inline;
-          margin-right: 10px;
-          font-size: 15px;
-        }
-        .section {
-          padding: 48px 0;
-        }
-        .section-head,
-        .split,
-        .install-grid,
-        .apt,
-        .foot-grid {
-          grid-template-columns: 1fr;
-          gap: 24px;
-        }
-        .section-head {
-          margin-bottom: 24px;
-        }
-        .signal-path li {
-          padding: 18px;
-        }
-        .signal-path span {
-          margin-bottom: 22px;
-        }
-        .reading {
-          font-size: 84px;
-        }
-        .metrics dd {
-          font-size: 17px;
-        }
-        .apt {
-          padding: 22px;
-        }
-        .footer {
-          flex-direction: column;
-          gap: 8px;
-        }
-        .intro {
-          font-size: 17px;
-        }
-        pre {
-          font-size: 12px;
-          padding: 16px;
-        }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        html {
-          scroll-behavior: auto;
-        }
-        *,
-        *::before,
-        *::after {
-          animation: none !important;
-          transition: none !important;
-        }
-        .instrument[open] .trace {
-          stroke-dashoffset: 0;
-        }
-      }
-    </style>
+    </script>
   </head>
   <body>
+    <p id="copy-status" class="sr-only" role="status" aria-live="polite"></p>
     <a class="skip" href="#main">Skip to content</a>
-    <div class="wrap">
-      <header class="top">
-        <a class="brand" href="{{PUBLIC_URL}}/" aria-label="Klicky home"
-          >klicky<span>.</span></a
+    <header class="masthead">
+      <nav class="nav wrap" aria-label="Main navigation">
+        <a class="brand" href="./" aria-label="Klicky home"
+          ><img
+            src="assets/branding/klicky.svg"
+            width="46"
+            height="46"
+            alt=""
+          />Klicky</a
         >
-        <nav aria-label="Main navigation">
-          <a href="#mechanism">Mechanism</a><a href="#sounds">Sounds</a
-          ><a href="#install">Install</a
-          ><a href="https://github.com/Muneer320/klicky">GitHub ↗</a>
-        </nav>
-      </header>
-      <main id="main">
-        <section class="hero" aria-labelledby="title">
-          <div>
-            <p class="label">Mechanical sound. Native software.</p>
-            <h1 id="title">Give your<br />keys a <em>voice.</em></h1>
-            <p class="intro">
-              The keyboard you have. The sound you love. Klicky adds mechanical
-              switch sounds to everyday typing on Linux and macOS.
+        <div class="nav-links">
+          <a class="secondary" href="#story">Meet Klicky</a
+          ><a class="secondary" href="#sounds">Sound room</a
+          ><a href="guide.html">Docs</a
+          ><a class="nav-cta" href="#install"
+            >Get Klicky <span aria-hidden="true">↗</span></a
+          >
+        </div>
+      </nav>
+    </header>
+    <main id="main">
+      <section class="hero" aria-labelledby="hero-title">
+        <img
+          class="hero-art"
+          src="assets/mascot/under-the-keys.webp"
+          width="1536"
+          height="1024"
+          alt="Klicky, a tiny cream creature with violet sound-wave ears, tucked beneath a warmly lit keyboard keycap."
+          fetchpriority="high"
+        />
+        <div class="wrap">
+          <div class="hero-copy">
+            <p class="eyebrow">Meet your keyboard's little resident</p>
+            <h1 id="hero-title">
+              Klicky lives<br />under your <em>keys.</em>
+            </h1>
+            <p class="hero-tagline">A little sound for every keystroke.</p>
+            <p class="hero-description">
+              Free mechanical keyboard sounds for
+              <strong>Windows, macOS and Linux.</strong> Give your laptop or
+              desktop clicks, clacks and thocks with ten sound packs, native
+              controls and a tiny creature who's very happy you're here.
             </p>
             <div class="actions">
-              <a class="button" href="#install">Find your install →</a
-              ><a href="#mechanism">Under the keycap</a>
+              <a class="button honey" href="#install"
+                >Install Klicky <span aria-hidden="true">↗</span></a
+              ><a class="button outline" href="#demo">Watch the demo</a>
             </div>
-            <p class="quiet">
-              Open source · MIT licensed · No account required
+            <div class="hero-facts">
+              <span>Any keyboard</span><span>No account</span
+              ><span>Free &amp; open source</span>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="section wrap demo" id="demo" aria-labelledby="demo-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Sound on. Keys down.</p>
+            <h2 id="demo-title">Find your rhythm.</h2>
+          </div>
+          <p class="intro">
+            45 seconds, three sound packs. Steady clicks, a quicker burst and
+            a little room for chaos.
+          </p>
+        </div>
+        <figure class="demo-player">
+          <video
+            controls
+            playsinline
+            preload="none"
+            width="1920"
+            height="1080"
+            poster="assets/demo/klicky-demo-poster.jpg"
+            aria-label="Klicky sound demo"
+            aria-describedby="demo-caption"
+          >
+            <source src="assets/demo/klicky-demo.mp4" type="video/mp4" />
+            <track
+              kind="captions"
+              src="assets/demo/klicky-demo.en.vtt"
+              srclang="en"
+              label="English"
+            />
+            <a href="assets/demo/klicky-demo.mp4">Open the sound demo</a>.
+          </video>
+          <figcaption id="demo-caption">
+            EG Oreo, Cherry MX Blue and Cherry MX Red, with Klicky keeping
+            you company.
+            <a href="https://github.com/Muneer320/klicky/blob/master/assets/website/demo/CREDITS.md"
+              >Credits</a
+            >
+          </figcaption>
+        </figure>
+      </section>
+      <div class="night">
+        <p class="chapter-line wrap">A tiny creature. A very real utility.</p>
+      </div>
+      <section class="section wrap" id="story" aria-labelledby="story-title">
+        <div class="story">
+          <figure class="story-art">
+            <img
+              src="assets/mascot/happy.webp"
+              width="640"
+              height="640"
+              alt="Klicky sitting happily, with its curled antenna, little paws and violet keycap crown."
+              loading="lazy"
+            />
+            <figcaption>Favourite sound? The next one.</figcaption>
+          </figure>
+          <div class="story-copy">
+            <p class="eyebrow">Somewhere beneath the keycaps</p>
+            <h2 id="story-title">A small joy,<br />hiding in plain sight.</h2>
+            <p>
+              Nobody knows quite what Klicky is, or how it found its way into
+              the keyboard. We do know one thing: it absolutely loves sounds.
+            </p>
+            <p>
+              A single <span class="sound-word">click</span> perks its ears up.
+              A steady rhythm gets its little feet moving. A long typing
+              session? Best day ever.
+            </p>
+            <p>
+              Behind the character is a focused little app. Klicky adds
+              mechanical keyboard sounds to your own keyboard, with native input
+              capture, prepared audio and straightforward controls. You choose
+              the sound. Klicky supplies the personality.
+            </p>
+            <a href="guide.html#overview"
+              ><strong
+                >Meet the software behind the creature
+                <span aria-hidden="true">→</span></strong
+              ></a
+            >
+          </div>
+        </div>
+        <div class="beats">
+          <div>
+            <span class="beat-number">01 / TAP</span>
+            <h3>Your keyboard, as it is.</h3>
+            <p>
+              Laptop, membrane or mechanical. No special keyboard or extra
+              driver on Windows/macOS.
             </p>
           </div>
-          <div class="hero-art">
-            <div class="plate-head label">
-              <span>Fig. 01 / The impulse</span><span>Key → sound</span>
+          <div>
+            <span class="beat-number">02 / CLICK</span>
+            <h3>A sound that feels like you.</h3>
+            <p>
+              Choose a switch and keycap combination, set the volume, or bring
+              your own recordings.
+            </p>
+          </div>
+          <div>
+            <span class="beat-number">03 / SETTLE IN</span>
+            <h3>There when you want it.</h3>
+            <p>
+              Run locally, use the desktop controls, and turn sounds off
+              whenever you want some quiet.
+            </p>
+          </div>
+        </div>
+      </section>
+      <section class="section night" id="sounds" aria-labelledby="sounds-title">
+        <div class="wrap">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">Klicky's sound room</p>
+              <span class="sound-buddy" aria-hidden="true"
+                ><img
+                  src="assets/mascot/happy.webp"
+                  width="96"
+                  height="96"
+                  alt=""
+                  loading="lazy"
+              /></span>
+              <h2 id="sounds-title">Find your kind of <em>click.</em></h2>
             </div>
-            <details class="instrument">
-              <summary
-                aria-label="Press the illustrated key to reveal the signal path"
-              >
-                <svg
-                  viewBox="0 0 460 350"
-                  role="img"
-                  aria-labelledby="key-title key-desc"
-                >
-                  <title id="key-title">A keypress becomes a sound</title>
-                  <desc id="key-desc">
-                    An exploded mechanical key above a spring and a waveform.
-                    This is a conceptual illustration, not measured key travel
-                    or a sound demo.
-                  </desc>
-                  <g fill="none" stroke="currentColor" opacity=".35">
-                    <path d="M230 24V285" stroke-dasharray="3 7" />
-                    <path d="M70 262H386M90 254v16m280-16v16" />
-                    <path d="M345 73h35v128h-35M375 73h10m-10 128h10" />
-                  </g>
-                  <path
-                    d="M119 237l111-36 111 36-111 40z"
-                    fill="#b5b7a5"
-                    stroke="#34382f"
-                    stroke-width="2"
-                  />
-                  <path
-                    d="M119 237v17l111 40 111-40v-17l-111 40z"
-                    fill="#8a907d"
-                    stroke="#34382f"
-                    stroke-width="2"
-                  />
-                  <path
-                    d="M211 150h38v69h-38z"
-                    fill="#d7774e"
-                    stroke="#34382f"
-                    stroke-width="2"
-                  />
-                  <path
-                    d="M211 166c-32 5 66 16 38 21s-66 0-38 10 66 5 38 15-66 0-38 12"
-                    fill="none"
-                    stroke="#34382f"
-                    stroke-width="4"
-                  />
-                  <g class="keycap">
-                    <path
-                      d="M115 91l115-39 115 39-19 64-96 35-96-35z"
-                      fill="#cbc5b6"
-                      stroke="#34382f"
-                      stroke-width="2"
-                    />
-                    <path
-                      d="M138 80l92-30 92 30-5 58-87 28-87-28z"
-                      fill="#f3eee2"
-                      stroke="#34382f"
-                      stroke-width="2"
-                    />
-                    <path
-                      d="M138 80l92 31 92-31M230 111v55"
-                      fill="none"
-                      stroke="#aaa493"
-                    />
-                    <text
-                      x="215"
-                      y="88"
-                      fill="#34382f"
-                      font-family="monospace"
-                      font-size="28"
-                      transform="rotate(-12 230 85)"
-                    >
-                      K
-                    </text>
-                  </g>
-                  <path
-                    d="M35 326h75l10-8 9 16 10-38 11 51 12-63 12 60 12-36 11 21 12-3h116l10-8 9 16 10-16 10 8h45"
-                    fill="none"
-                    stroke="currentColor"
-                    opacity=".25"
-                    stroke-width="2"
-                  />
-                  <path
-                    class="trace"
-                    d="M35 326h75l10-8 9 16 10-38 11 51 12-63 12 60 12-36 11 21 12-3h116l10-8 9 16 10-16 10 8h45"
-                    fill="none"
-                    stroke-width="3"
-                  />
-                  <text
-                    x="355"
-                    y="145"
-                    fill="currentColor"
-                    font-family="monospace"
-                    font-size="11"
-                  >
-                    PRESS
-                  </text>
-                </svg>
-                <span class="press-label"
-                  ><span
-                    >Press to follow the signal<br /><span class="quiet"
-                      >Silent, conceptual illustration</span
-                    ></span
-                  ><b aria-hidden="true">+</b></span
-                >
+            <p class="intro">
+              Ten included packs. A whole range of personalities. Open a pack
+              and press Play to listen.
+            </p>
+          </div>
+          <div class="sound-grid">
+            <details class="pack" style="--pack-color: #a88dbb">
+              <summary>
+                <span class="swatch" aria-hidden="true"></span>Cherry MX Black
               </summary>
+              <p>A deeper voice for everyday typing.</p>
+              <div class="listen">
+                <span class="variant" id="label-cherrymx-black-pbt"
+                  >Cherry MX Black · PBT keycaps</span
+                ><code>cherrymx-black-pbt</code
+                ><audio
+                  controls
+                  preload="none"
+                  aria-labelledby="label-cherrymx-black-pbt"
+                  src="assets/audio/cherrymx-black-pbt.mp3"
+                >
+                  Your browser cannot play this preview.
+                  <a href="assets/audio/cherrymx-black-pbt.mp3"
+                    >Download the audio.</a
+                  >
+                </audio>
+              </div>
+              <div class="listen">
+                <span class="variant" id="label-cherrymx-black-abs"
+                  >Cherry MX Black · ABS keycaps</span
+                ><code>cherrymx-black-abs</code
+                ><audio
+                  controls
+                  preload="none"
+                  aria-labelledby="label-cherrymx-black-abs"
+                  src="assets/audio/cherrymx-black-abs.mp3"
+                >
+                  Your browser cannot play this preview.
+                  <a href="assets/audio/cherrymx-black-abs.mp3"
+                    >Download the audio.</a
+                  >
+                </audio>
+              </div>
+            </details>
+            <details class="pack" style="--pack-color: #8fbded">
+              <summary>
+                <span class="swatch" aria-hidden="true"></span>Cherry MX Blue
+              </summary>
+              <p>A bright, characterful click.</p>
+              <div class="listen">
+                <span class="variant" id="label-cherrymx-blue-pbt"
+                  >Cherry MX Blue · PBT keycaps</span
+                ><code>cherrymx-blue-pbt</code
+                ><audio
+                  controls
+                  preload="none"
+                  aria-labelledby="label-cherrymx-blue-pbt"
+                  src="assets/audio/cherrymx-blue-pbt.mp3"
+                >
+                  Your browser cannot play this preview.
+                  <a href="assets/audio/cherrymx-blue-pbt.mp3"
+                    >Download the audio.</a
+                  >
+                </audio>
+              </div>
+              <div class="listen">
+                <span class="variant" id="label-cherrymx-blue-abs"
+                  >Cherry MX Blue · ABS keycaps</span
+                ><code>cherrymx-blue-abs</code
+                ><audio
+                  controls
+                  preload="none"
+                  aria-labelledby="label-cherrymx-blue-abs"
+                  src="assets/audio/cherrymx-blue-abs.mp3"
+                >
+                  Your browser cannot play this preview.
+                  <a href="assets/audio/cherrymx-blue-abs.mp3"
+                    >Download the audio.</a
+                  >
+                </audio>
+              </div>
+            </details>
+            <details class="pack" style="--pack-color: #d8a178">
+              <summary>
+                <span class="swatch" aria-hidden="true"></span>Cherry MX Brown
+              </summary>
+              <p>A softer stop along the way.</p>
+              <div class="listen">
+                <span class="variant" id="label-cherrymx-brown-pbt"
+                  >Cherry MX Brown · PBT keycaps</span
+                ><code>cherrymx-brown-pbt</code
+                ><audio
+                  controls
+                  preload="none"
+                  aria-labelledby="label-cherrymx-brown-pbt"
+                  src="assets/audio/cherrymx-brown-pbt.mp3"
+                >
+                  Your browser cannot play this preview.
+                  <a href="assets/audio/cherrymx-brown-pbt.mp3"
+                    >Download the audio.</a
+                  >
+                </audio>
+              </div>
+              <div class="listen">
+                <span class="variant" id="label-cherrymx-brown-abs"
+                  >Cherry MX Brown · ABS keycaps</span
+                ><code>cherrymx-brown-abs</code
+                ><audio
+                  controls
+                  preload="none"
+                  aria-labelledby="label-cherrymx-brown-abs"
+                  src="assets/audio/cherrymx-brown-abs.mp3"
+                >
+                  Your browser cannot play this preview.
+                  <a href="assets/audio/cherrymx-brown-abs.mp3"
+                    >Download the audio.</a
+                  >
+                </audio>
+              </div>
+            </details>
+            <details class="pack" style="--pack-color: #f195a7">
+              <summary>
+                <span class="swatch" aria-hidden="true"></span>Cherry MX Red
+              </summary>
+              <p>Another rhythm to settle into.</p>
+              <div class="listen">
+                <span class="variant" id="label-cherrymx-red-pbt"
+                  >Cherry MX Red · PBT keycaps</span
+                ><code>cherrymx-red-pbt</code
+                ><audio
+                  controls
+                  preload="none"
+                  aria-labelledby="label-cherrymx-red-pbt"
+                  src="assets/audio/cherrymx-red-pbt.mp3"
+                >
+                  Your browser cannot play this preview.
+                  <a href="assets/audio/cherrymx-red-pbt.mp3"
+                    >Download the audio.</a
+                  >
+                </audio>
+              </div>
+              <div class="listen">
+                <span class="variant" id="label-cherrymx-red-abs"
+                  >Cherry MX Red · ABS keycaps</span
+                ><code>cherrymx-red-abs</code
+                ><audio
+                  controls
+                  preload="none"
+                  aria-labelledby="label-cherrymx-red-abs"
+                  src="assets/audio/cherrymx-red-abs.mp3"
+                >
+                  Your browser cannot play this preview.
+                  <a href="assets/audio/cherrymx-red-abs.mp3"
+                    >Download the audio.</a
+                  >
+                </audio>
+              </div>
+            </details>
+            <details class="pack" style="--pack-color: #ece3d8">
+              <summary>
+                <span class="swatch" aria-hidden="true"></span>EG Oreo
+              </summary>
+              <p>The default. A lovely place to start.</p>
+              <div class="listen">
+                <span class="variant" id="label-eg-oreo"
+                  >EG Oreo · Included default</span
+                ><code>eg-oreo</code
+                ><audio
+                  controls
+                  preload="none"
+                  aria-labelledby="label-eg-oreo"
+                  src="assets/audio/eg-oreo.mp3"
+                >
+                  Your browser cannot play this preview.
+                  <a href="assets/audio/eg-oreo.mp3">Download the audio.</a>
+                </audio>
+              </div>
+            </details>
+            <details class="pack" style="--pack-color: #c084fc">
+              <summary>
+                <span class="swatch" aria-hidden="true"></span>EG Crystal Purple
+              </summary>
+              <p>Klicky has a soft spot for purple.</p>
+              <div class="listen">
+                <span class="variant" id="label-eg-crystal-purple"
+                  >EG Crystal Purple · Included pack</span
+                ><code>eg-crystal-purple</code
+                ><audio
+                  controls
+                  preload="none"
+                  aria-labelledby="label-eg-crystal-purple"
+                  src="assets/audio/eg-crystal-purple.mp3"
+                >
+                  Your browser cannot play this preview.
+                  <a href="assets/audio/eg-crystal-purple.mp3"
+                    >Download the audio.</a
+                  >
+                </audio>
+              </div>
+            </details>
+          </div>
+          <p class="section-note">
+            These are short rendered sample sequences, not a live typing or
+            latency demonstration. Audio plays only when you press Play.
+            <a href="guide.html#sound-packs">Make your own pack →</a>
+          </p>
+        </div>
+      </section>
+      <section
+        class="section install"
+        id="install"
+        aria-labelledby="install-title"
+      >
+        <div class="wrap install-layout">
+          <div class="install-intro">
+            <p class="eyebrow">Make a little room</p>
+            <h2 id="install-title">A new resident.<br />A familiar setup.</h2>
+            <p class="intro">
+              Pick your system, then choose a command, a download or a source
+              build. The one-line installer handles setup, with any permissions
+              explained along the way.
+            </p>
+            <p><strong>Prefer a package manager?</strong></p>
+            <div class="download-links">
+              <a href="https://apps.microsoft.com/detail/9NLVFX7T2X6Q">Microsoft Store · Windows</a>
+              <a href="guide.html#linux">APT · Linux</a>
+              <a href="guide.html#homebrew">Homebrew · Apple Silicon</a>
+              <a href="guide.html#scoop">Scoop · Windows</a>
+              <a href="guide.html#linux">pacman · Arch package</a>
+            </div>
+            <p class="small muted">
+              Homebrew and Scoop use Klicky's project repositories. Arch uses a
+              downloaded release package with <code>pacman -U</code>.
+            </p>
+            <img
+              src="assets/branding/klicky.svg"
+              width="128"
+              height="128"
+              alt=""
+              loading="lazy"
+            />
+            <p class="small muted">
+              Prefer a package, a file download or a source checkout? The
+              <a href="guide.html#installation">installation guide</a> covers
+              every available route.
+            </p>
+          </div>
+          <div>
+            <p class="small muted" id="os-hint">
+              Choose your desktop system and an installation method.
+            </p>
+            <div data-tabs="Operating system" id="install-platforms">
+              <section class="os" id="os-linux" data-tab-label="Linux">
+                <h3>
+                  Linux<span class="system-note"
+                    >Ubuntu / compatible Debian · Arch / Omarchy · source</span
+                  >
+                </h3>
+                <div class="os-content" data-tabs="Linux installation method">
+                  <section id="linux-command" data-tab-label="One-line install">
+                    <h4 class="tab-heading">One-line install</h4>
+                    <div class="command">
+                      <pre><code id="install-linux">curl -fsSL https://klicky.muneer320.tech/install.sh | bash</code></pre>
+                      <button
+                        class="copy"
+                        data-copy="install-linux"
+                        hidden
+                        aria-label="Copy Linux install command"
+                      >
+                        Copy
+                      </button>
+                    </div>
+                    <p>
+                      Uses the signed APT repository on Ubuntu 24.04+ /
+                      compatible Debian amd64, or the verified Arch x86_64
+                      package. Includes all sounds and enables the user service
+                      at login. Package/device setup asks for <code>sudo</code>;
+                      Klicky runs as your user.
+                    </p>
+                    <p>
+                      Compatible Omarchy shells get their bar toggle too. Other
+                      distributions and architectures use the source installer.
+                    </p>
+                  </section>
+                  <section
+                    id="linux-download"
+                    data-tab-label="Download packages"
+                  >
+                    <h4 class="tab-heading">Download packages</h4>
+
+                    <div class="download-links">
+                      <a
+                        href="https://github.com/Muneer320/klicky/releases/download/v0.7.0/klicky_0.7.0-1_amd64.deb"
+                        >Download .deb</a
+                      ><a
+                        href="https://github.com/Muneer320/klicky/releases/download/v0.7.0/klicky-0.7.0-1-x86_64.pkg.tar.zst"
+                        >Download Arch package</a
+                      >
+                    </div>
+                    <p>
+                      For x86_64 desktops. The DEB needs glibc 2.39+,
+                      libasound2t64, systemd and udev (Ubuntu 24.04+ /
+                      compatible Debian). Choose the package for your
+                      distribution, then follow the
+                      <a href="guide.html#linux">package setup steps</a> to
+                      install it and start Klicky.
+                    </p>
+                    <p>
+                      <a
+                        href="https://github.com/Muneer320/klicky/releases/download/v0.7.0/SHA256SUMS"
+                        >SHA-256 checksums</a
+                      >. The one-line installer handles verification and service
+                      setup for you.
+                    </p>
+                  </section>
+                  <section id="linux-source" data-tab-label="From source">
+                    <h4 class="tab-heading">From source</h4>
+                    <div class="command">
+                      <pre><code id="source-linux">curl -fsSL https://klicky.muneer320.tech/install.sh | bash -s -- --source</code></pre>
+                      <button
+                        class="copy"
+                        data-copy="source-linux"
+                        hidden
+                        aria-label="Copy Linux source install command"
+                      >
+                        Copy
+                      </button>
+                    </div>
+                    <p>
+                      Builds the release, installs sounds and starts the user
+                      service. Prepares missing build dependencies on supported
+                      APT, pacman and dnf systems. Needs systemd/udev for
+                      automatic setup.
+                    </p>
+                    <div class="method-links">
+                      <a
+                        href="https://github.com/Muneer320/klicky/releases/download/v0.7.0/klicky-0.7.0-source.tar.gz"
+                        >Download source archive</a
+                      ><a href="guide.html#linux-source"
+                        >Manual build &amp; dependencies</a
+                      >
+                    </div>
+                  </section>
+                </div>
+                <p class="small">
+                  <a href="guide.html#linux">Full Linux guide</a> ·
+                  <a href="guide.html#verify">Verify &amp; first steps</a>
+                </p>
+              </section>
+              <section class="os" id="os-macos" data-tab-label="macOS">
+                <h3>
+                  macOS<span class="system-note"
+                    >Intel &amp; Apple Silicon · menu bar included</span
+                  >
+                </h3>
+                <div class="os-content" data-tabs="macOS installation method">
+                  <section id="macos-command" data-tab-label="One-line install">
+                    <h4 class="tab-heading">One-line install</h4>
+                    <div class="command">
+                      <pre><code id="install-macos">curl -fsSL https://klicky.muneer320.tech/install.sh | bash</code></pre>
+                      <button
+                        class="copy"
+                        data-copy="install-macos"
+                        hidden
+                        aria-label="Copy macOS install command"
+                      >
+                        Copy
+                      </button>
+                    </div>
+                    <p>
+                      Prepares missing Rust and Apple build tools, builds
+                      Klicky, installs its menu bar control and enables login
+                      startup. First setup can take several minutes.
+                    </p>
+                    <p>
+                      Approve Apple's tools dialog if shown, then grant
+                      Accessibility access to
+                      <code>~/.local/bin/klicky</code> when requested. Setup
+                      opens the permission pane and retries while you approve
+                      it.
+                    </p>
+                  </section>
+                  <section id="macos-homebrew" data-tab-label="Homebrew">
+                    <h4 class="tab-heading">Homebrew</h4>
+                    <div class="command">
+                      <pre><code id="install-homebrew">brew install muneer320/tap/klicky &amp;&amp; brew services start muneer320/tap/klicky &amp;&amp; klicky service enable</code></pre>
+                      <button class="copy" data-copy="install-homebrew" hidden aria-label="Copy Homebrew install command">Copy</button>
+                    </div>
+                    <p><strong>Apple Silicon Macs.</strong> For an existing Homebrew setup with Apple build tools. Builds Klicky from source with all sounds and its menu helper. Intel Macs use the one-line installer or source build.</p>
+                    <p>Grant Accessibility to the executable shown by <code>brew info klicky</code>, then run <code>klicky service start</code>. Remove a previous source installation before switching.</p>
+                    <p><a href="guide.html#homebrew">Homebrew setup, updates &amp; removal</a></p>
+                  </section>
+                  <section id="macos-source" data-tab-label="From source">
+                    <h4 class="tab-heading">From source</h4>
+
+                    <div class="download-links">
+                      <a
+                        href="https://github.com/Muneer320/klicky/releases/download/v0.7.0/klicky-0.7.0-source.tar.gz"
+                        >Download source archive</a
+                      >
+                    </div>
+                    <p>
+                      Extract the archive and open a terminal in the extracted
+                      folder. With Rust 1.87+ and Apple build tools installed:
+                    </p>
+                    <pre><code>./scripts/install-macos.sh
+./scripts/install-macos-menu-bar.sh</code></pre>
+                    <p>
+                      Grant Accessibility access to
+                      <code>~/.local/bin/klicky</code>.
+                      <a
+                        href="https://github.com/Muneer320/klicky/releases/download/v0.7.0/SHA256SUMS"
+                        >SHA-256 checksums</a
+                      >. There is no prebuilt macOS app download yet; the
+                      one-line installer above prepares the tools and builds it
+                      for you.
+                    </p>
+                  </section>
+                </div>
+                <p class="small">
+                  <a href="guide.html#macos">Full macOS guide</a> ·
+                  <a href="guide.html#verify">Verify &amp; first steps</a>
+                </p>
+              </section>
+              <section class="os" id="os-windows" data-tab-label="Windows">
+                <h3>
+                  Windows<span class="system-note">Windows 11 x64 desktop</span>
+                </h3>
+                <div class="os-content" data-tabs="Windows installation method">
+                  <section id="windows-store" data-tab-label="Microsoft Store">
+                    <h4 class="tab-heading">One app, ready to click.</h4>
+                    <p><a class="store-badge" href="https://apps.microsoft.com/detail/9NLVFX7T2X6Q"><img src="assets/microsoft-store.svg" width="161" height="44" alt="Download Klicky from the Microsoft Store" /></a></p>
+                    <p>Install the complete app with all ten sound packs. Open Klicky from Start, then choose your sounds and optional login startup from its tray menu. The Store manages updates.</p>
+                    <p>No terminal or build tools needed. <a href="guide.html#windows">Store setup, custom sounds &amp; removal</a>.</p>
+                  </section>
+                  <section
+                    id="windows-command"
+                    data-tab-label="One-line install"
+                  >
+                    <h4 class="tab-heading">One-line install</h4>
+                    <div class="command">
+                      <pre><code id="install-windows">irm https://klicky.muneer320.tech/install.ps1 | iex</code></pre>
+                      <button
+                        class="copy"
+                        data-copy="install-windows"
+                        hidden
+                        aria-label="Copy Windows install command"
+                      >
+                        Copy
+                      </button>
+                    </div>
+                    <p>
+                      Run in PowerShell. The helper downloads the published
+                      installer, verifies its SHA-256 and opens the per-user
+                      setup wizard. It starts the installed app afterward. No
+                      Rust or Visual Studio required.
+                    </p>
+                    <p>
+                      Use the tray for packs, volume, Pause/Resume and optional
+                      login startup. Downloads are unsigned;
+                      <a href="guide.html#windows-security"
+                        >see Windows security help</a
+                      >.
+                    </p>
+                  </section>
+                  <section id="windows-download" data-tab-label="Download app">
+                    <h4 class="tab-heading">Download app</h4>
+
+                    <div class="download-links">
+                      <a
+                        href="https://github.com/Muneer320/klicky/releases/download/v0.7.0/klicky-0.7.0-windows-x64-setup.exe"
+                        >Download setup .exe</a
+                      ><a
+                        href="https://github.com/Muneer320/klicky/releases/download/v0.7.0/klicky-0.7.0-windows-x64.zip"
+                        >Download portable .zip</a
+                      >
+                    </div>
+                    <p>
+                      <strong>Setup:</strong> open the downloaded installer and
+                      follow the wizard. It installs Klicky and its tray app for
+                      your Windows account.
+                    </p>
+                    <p>
+                      <strong>Portable:</strong> extract the whole ZIP into a
+                      stable folder and open <code>klicky-desktop.exe</code>.
+                      Keep both executables, sounds and notices together.
+                    </p>
+                    <p>
+                      <a
+                        href="https://github.com/Muneer320/klicky/releases/download/v0.7.0/SHA256SUMS"
+                        >SHA-256 checksums</a
+                      >. These standalone downloads are unsigned;
+                      <a href="guide.html#windows-security"
+                        >stop setup if Windows Security reports a threat</a
+                      >.
+                    </p>
+                  </section>
+                  <section id="windows-scoop" data-tab-label="Scoop">
+                    <h4 class="tab-heading">Scoop</h4>
+                    <div class="command">
+                      <pre><code id="install-scoop">scoop bucket add klicky https://github.com/Muneer320/scoop-bucket
+scoop install klicky/klicky
+klicky service start</code></pre>
+                      <button class="copy" data-copy="install-scoop" hidden aria-label="Copy Scoop install commands">Copy</button>
+                    </div>
+                    <p>Requires <a href="https://scoop.sh/">Scoop</a>. Installs the complete app and adds <code>klicky</code> to PATH. Enable login startup with <code>klicky service enable</code>.</p>
+                    <p>Use one installation method; remove an existing installer copy before switching. <a href="guide.html#scoop">Scoop updates &amp; removal</a>.</p>
+                  </section>
+                  <section id="windows-source" data-tab-label="From source">
+                    <h4 class="tab-heading">From source</h4>
+
+                    <div class="download-links">
+                      <a
+                        href="https://github.com/Muneer320/klicky/releases/download/v0.7.0/klicky-0.7.0-source.tar.gz"
+                        >Download source archive</a
+                      >
+                    </div>
+                    <p>
+                      For development: Rust 1.87+ with the MSVC toolchain,
+                      Visual Studio C++ build tools and the Windows SDK are
+                      required. Extract the archive, open PowerShell in that
+                      folder, then build and run:
+                    </p>
+                    <pre><code>cargo build --locked --release
+$env:KLICKY_SYSTEM_SOUNDS_DIR = (Resolve-Path .\sounds).Path
+.\target\release\klicky-desktop.exe --paused</code></pre>
+                    <p>
+                      Choose Resume in the tray when ready. See the
+                      <a
+                        href="https://github.com/Muneer320/klicky/blob/master/CONTRIBUTING.md#development-setup"
+                        >development guide</a
+                      >
+                      for checks and contributing.
+                    </p>
+                    <p>
+                      <a
+                        href="https://github.com/Muneer320/klicky/releases/download/v0.7.0/SHA256SUMS"
+                        >SHA-256 checksums</a
+                      >. Use the installer or portable ZIP if you just want to
+                      run Klicky.
+                    </p>
+                  </section>
+                </div>
+                <p class="small">
+                  <a href="guide.html#windows">Full Windows guide</a> ·
+                  <a href="guide.html#verify">Verify &amp; first steps</a>
+                </p>
+              </section>
+            </div>
+            <p class="small muted">
+              Inspect the scripts before running them if you prefer.
+              <a href="install.sh">Linux/macOS script</a> ·
+              <a href="install.ps1">Windows script</a>. Settings and custom
+              sounds are preserved on normal upgrades and removal.
+              <a href="guide.html#remove">Uninstall instructions</a>.
+            </p>
+          </div>
+        </div>
+      </section>
+      <section
+        class="section wrap"
+        id="engineering"
+        aria-labelledby="engineering-title"
+      >
+        <div class="engineering">
+          <div>
+            <p class="eyebrow">A little magic. Careful engineering.</p>
+            <h2 id="engineering-title">
+              Small job.<br />Thoughtful internals.
+            </h2>
+            <p class="intro">
+              The character is imaginary. The software is a native Rust utility
+              built around one job: playing a prepared sound when a key goes
+              down.
+            </p>
+            <a href="guide.html#architecture"
+              ><strong>Explore the architecture →</strong></a
+            >
+            <p>
+              <a href="https://www.bestpractices.dev/projects/16774">
+                <img src="https://www.bestpractices.dev/projects/16774/badge"
+                  width="184" height="20" alt="OpenSSF Best Practices status"
+                  loading="lazy" />
+              </a>
+            </p>
+          </div>
+          <div class="facts">
+            <div class="fact">
+              <strong>Prepared audio</strong>
               <p>
-                A key-down event selects a prepared sound slice. The persistent
-                mixer adds it to the audio stream. The key returns; the sound
-                rings out.
+                Decode OGG recordings and prepare key slices when a pack loads.
+                Reuse cached PCM and a persistent mixer while typing.
+              </p>
+            </div>
+            <div class="fact">
+              <strong>Native input</strong>
+              <p>
+                Linux evdev, macOS event taps and Windows passive Raw Input,
+                with controls that fit each desktop.
+              </p>
+            </div>
+            <div class="fact">
+              <strong>Local by default</strong>
+              <p>
+                Normal operation stores no typed text and makes no network
+                requests. No account, telemetry or cloud sound service.
+              </p>
+            </div>
+          </div>
+        </div>
+        <ol class="flow" aria-label="How a key becomes a sound">
+          <li>
+            <strong>01 · A physical keypress</strong>
+            <p>
+              A native adapter maps the keyboard event to a sound-pack key name.
+            </p>
+          </li>
+          <li>
+            <strong>02 · A prepared slice</strong>
+            <p>
+              The platform's runtime selects cached PCM and applies your volume.
+            </p>
+          </li>
+          <li>
+            <strong>03 · Persistent playback</strong>
+            <p>
+              The mixer overlaps sounds through the OS audio output. No OGG
+              decoding on each press.
+            </p>
+          </li>
+        </ol>
+        <p class="small muted">
+          Linux/macOS use the Unix daemon and Rodio output; Windows has its own
+          event-driven coordinator and CPAL renderer. Output hardware matters:
+          requested buffer sizes and internal timings are not physical audible
+          latency.
+          <a href="guide.html#performance"
+            >Performance, without the hand-waving →</a
+          >
+        </p>
+        <aside class="quiet">
+          <img
+            src="assets/mascot/resting.webp"
+            width="640"
+            height="427"
+            alt="Klicky curled up peacefully with its eyes closed."
+            loading="lazy"
+          />
+          <div>
+            <p class="eyebrow">Quiet is good, too</p>
+            <h3>Take a break. Klicky can wait.</h3>
+            <p>
+              Pause from the Windows tray, macOS menu bar or Klicky Bar on
+              Omarchy. On other Linux desktops, use <code>klicky pause</code>. No streaks, scores or guilt. Just a little
+              sound when you want it.
+            </p>
+          </div>
+        </aside>
+      </section>
+      <section class="section wrap" id="faq" aria-labelledby="faq-title">
+        <div class="faq-layout">
+          <div>
+            <p class="eyebrow">A few good questions</p>
+            <h2 id="faq-title">Before you move in.</h2>
+            <p class="intro">
+              The <a href="guide.html">field guide</a> has setup steps,
+              commands, configuration, troubleshooting and complete removal
+              instructions.
+            </p>
+          </div>
+          <div class="questions">
+            <details>
+              <summary>Do I need a mechanical keyboard?</summary>
+              <p>
+                No. Klicky adds the sound in software. Your ordinary laptop or
+                desktop keyboard works too.
+              </p>
+            </details>
+            <details>
+              <summary>Does Klicky record what I type?</summary>
+              <p>
+                Normal playback does not store typed text, log key names or
+                make network requests. It reads global keyboard events locally
+                to select sounds, so its input permission is sensitive. Unix
+                benchmark mode does print mapped key names; use it only for
+                controlled tests.
+                <a href="guide.html#privacy">Read the privacy details.</a>
+              </p>
+            </details>
+            <details>
+              <summary>Will this feel responsive with headphones?</summary>
+              <p>
+                Klicky uses prepared audio and a persistent output stream. Your
+                device still affects timing: Bluetooth can add noticeable
+                transport delay. Compare speakers or wired headphones if it
+                feels out of sync. No universal latency figure is promised.
+              </p>
+            </details>
+            <details>
+              <summary>Can I add sounds or change the volume?</summary>
+              <p>
+                Yes. Use the Windows tray, macOS menu bar, Omarchy’s Klicky Bar
+                or the CLI to choose packs and volume.
+                Custom packs contain one OGG recording and a JSON timing map.
+                User packs override bundled packs with the same name.
+                <a href="guide.html#sound-packs">Pack format and locations.</a>
+              </p>
+            </details>
+            <details>
+              <summary>Does Linux work on Wayland?</summary>
+              <p>
+                Yes. The evdev backend reads keyboard devices below Wayland and
+                X11. The installer sets up a keyboard-only udev rule; Klicky
+                itself runs as your user.
+              </p>
+            </details>
+            <details>
+              <summary>Can I control Klicky from the Omarchy bar?</summary>
+              <p>
+                Yes. Klicky Bar adds pause/resume, sound packs, volume and login
+                startup controls to Omarchy 4.5 or later. It needs Klicky 0.6.0
+                or later and is installed separately.
+                <a href="guide.html#omarchy">Install Klicky Bar.</a>
+              </p>
+            </details>
+            <details>
+              <summary>How do I update or remove everything?</summary>
+              <p>
+                From v0.7.0, run <code>klicky update --check</code> to check the
+                stable release, or <code>klicky update</code> for a confirmed
+                installer/package-manager handoff. Older copies need one update
+                through their original installer or manager first. For a downloaded Arch
+                package, download the newer release package and install it with
+                <code>sudo pacman -U</code>. The
+                <a href="guide.html#remove">one-command uninstallers</a> stop
+                the app and remove installed desktop controls. Settings and
+                custom sounds stay unless you explicitly choose purge. Portable
+                Windows folders are removed explicitly.
+              </p>
+            </details>
+            <details>
+              <summary>Can I help build Klicky?</summary>
+              <p>
+                Very much so. Useful bug reports, sound-pack work, documentation
+                and focused code changes are welcome.
+                <a
+                  href="https://github.com/Muneer320/klicky/blob/master/CONTRIBUTING.md"
+                  >Start with the contribution guide.</a
+                >
+                The app is MIT-licensed; included fonts retain their own open
+                license.
               </p>
             </details>
           </div>
-        </section>
-        <div class="strip">
-          <p>
-            <strong>10 sound packs</strong>A different character for your keys
-          </p>
-          <p>
-            <strong>Linux + macOS</strong>Both physically tested, including
-            Omarchy
-          </p>
-          <p>
-            <strong>Local by design</strong>No network requests from the daemon
-          </p>
         </div>
-        <section
-          id="mechanism"
-          class="section"
-          aria-labelledby="mechanism-title"
-        >
-          <div class="section-head">
-            <p class="label">01 / Under the keycap</p>
-            <div>
-              <h2 id="mechanism-title">
-                Less work between<br />press and playback.
-              </h2>
-              <p>
-                Decode once. Prepare the samples. Keep the audio device open.
-                Klicky moves the expensive work out of the keypress path.
-              </p>
-            </div>
-          </div>
-          <ol class="signal-path" aria-label="Keyboard to audio signal path">
-            <li>
-              <span>01 → INPUT</span><strong>Capture the press</strong>
-              <p>
-                Linux uses evdev below Wayland and X11. macOS uses global event
-                taps through rdev, plus a media-key tap.
-              </p>
-            </li>
-            <li>
-              <span>02 → DAEMON</span><strong>Map the event</strong>
-              <p>
-                The input thread maps the key name and sends a timestamped event
-                to the daemon.
-              </p>
-            </li>
-            <li>
-              <span>03 → PCM CACHE</span><strong>Find its sound</strong>
-              <p>
-                Look up decoded, normalized PCM slices. Shared sample buffers
-                are reused across keypresses.
-              </p>
-            </li>
-            <li>
-              <span>04 → OUTPUT</span><strong>Mix it in</strong>
-              <p>
-                A persistent Rodio mixer plays overlapping sounds through the OS
-                audio backend.
-              </p>
-            </li>
-          </ol>
-          <p class="control-line">
-            CLI → local Unix socket → daemon controls · User service manager →
-            daemon lifecycle
-          </p>
-          <p class="quiet">
-            The input path is event-driven; the daemon drains channels with a
-            500 μs sleep. Audio initialization tries 256, 512, then 1024-frame
-            buffers before fallback.
-            <a
-              href="https://github.com/Muneer320/klicky/blob/master/docs/ARCHITECTURE.md"
-              >Read the architecture →</a
-            >
-          </p>
-        </section>
-        <section id="sounds" class="section" aria-labelledby="sound-title">
-          <div class="section-head">
-            <p class="label">02 / Choose your character</p>
-            <div>
-              <h2 id="sound-title">Same keys.<br />A different voice.</h2>
-              <p>
-                Ten bundled recordings. Switch packs while typing and dial the
-                volume to suit your space. Expand a family to see its exact pack
-                names.
-              </p>
-            </div>
-          </div>
-          <div class="split">
-            <div class="pack-grid">
-              <details class="pack">
-                <summary>MX Black <small>02</small></summary>
-                <code>cherrymx-black-pbt</code><code>cherrymx-black-abs</code>
-              </details>
-              <details class="pack">
-                <summary>MX Blue <small>02</small></summary>
-                <code>cherrymx-blue-pbt</code><code>cherrymx-blue-abs</code>
-              </details>
-              <details class="pack">
-                <summary>MX Brown <small>02</small></summary>
-                <code>cherrymx-brown-pbt</code><code>cherrymx-brown-abs</code>
-              </details>
-              <details class="pack">
-                <summary>MX Red <small>02</small></summary>
-                <code>cherrymx-red-pbt</code><code>cherrymx-red-abs</code>
-              </details>
-              <details class="pack">
-                <summary>EG Oreo <small>01</small></summary>
-                <code>eg-oreo</code>
-              </details>
-              <details class="pack">
-                <summary>EG Crystal Purple <small>01</small></summary>
-                <code>eg-crystal-purple</code>
-              </details>
-            </div>
-            <div>
-              <p class="label">Try it after installation</p>
-              <pre tabindex="0" aria-label="Sound control commands">
-klicky list
-klicky switch eg-oreo
-klicky volume 0.5
-klicky status</pre
-              >
-              <p class="quiet">
-                These commands exist in the release and current source. A
-                delivered switch request is not confirmation that decoding or
-                saving succeeded; check daemon logs if the sound does not
-                change.
-              </p>
-              <a
-                href="https://github.com/Muneer320/klicky/blob/master/docs/SOUND_PACKS.md"
-                >Make a sound pack of your own ↗</a
-              >
-            </div>
-          </div>
-          <div class="split integration">
-            <div>
-              <strong>In the background</strong>
-              <p>
-                Current source offers <code>klicky service enable</code> for
-                login startup, <code>start</code>/<code>stop</code> for this
-                session, and <code>disable</code> to remove automatic startup.
-              </p>
-            </div>
-            <div>
-              <strong>At your fingertips</strong>
-              <p>
-                Optional Omarchy top-bar and macOS menu-bar controls toggle the
-                daemon. The Mac helper is installed separately; it is not a
-                universal desktop GUI.
-              </p>
-              <a href="https://github.com/Muneer320/klicky#desktop-toggles"
-                >Set up desktop controls ↗</a
-              >
-            </div>
-          </div>
-        </section>
-      </main>
-    </div>
-    <section
-      id="performance"
-      class="performance"
-      aria-labelledby="performance-title"
-    >
-      <div class="wrap section">
-        <div class="section-head">
-          <p class="label">03 / Measured, not imagined</p>
-          <div>
-            <h2 id="performance-title">
-              A short path.<br />An honest measurement.
-            </h2>
-          </div>
-        </div>
-        <div class="split">
-          <div>
-            <p class="label">Recorded average / internal dispatch</p>
-            <div class="reading">0.241<small> ms</small></div>
-            <p class="boundary">Input callback → mixer dispatch</p>
-          </div>
-          <div>
-            <dl class="metrics">
-              <div>
-                <dt>p50</dt>
-                <dd>0.21 ms</dd>
-              </div>
-              <div>
-                <dt>p95</dt>
-                <dd>0.56 ms</dd>
-              </div>
-              <div>
-                <dt>p99</dt>
-                <dd>0.57 ms</dd>
-              </div>
-              <div>
-                <dt>Max</dt>
-                <dd>0.57 ms</dd>
-              </div>
-            </dl>
+        <details class="archive">
+          <summary>Signed Linux archive &amp; package history</summary>
+          <div class="archive-body">
             <p>
-              <strong>This is not physical key-to-speaker latency.</strong> The
-              recorded 55-event sample does not include the complete input,
-              audio scheduling, hardware, and speaker path. Results vary by
-              system.
+              The product website and APT repository share this deployment.
+              Latest indexed package: <strong>{{LATEST_VERSION}}</strong>. The
+              <code>stable</code> channel is Klicky's channel, not a Debian
+              release codename.
             </p>
-            <a
-              href="https://github.com/Muneer320/klicky/blob/master/docs/BENCHMARKS.md"
-              >Read the method and its limits ↗</a
-            >
-          </div>
-        </div>
-      </div>
-    </section>
-    <div class="wrap">
-      <section id="install" class="section" aria-labelledby="install-title">
-        <div class="section-head">
-          <p class="label">04 / Put it on your keyboard</p>
-          <div>
-            <h2 id="install-title">
-              Pick your platform.<br />Keep your keyboard.
-            </h2>
             <p>
-              Linux/Omarchy and macOS have both been physically tested. Windows
-              is unsupported. The newest macOS crash-recovery policy still
-              awaits real launchd validation.
+              Already configured the repository?
+              <code>sudo apt install klicky</code>. Otherwise use the installer
+              above or the <a href="guide.html#linux">manual APT steps</a>.
             </p>
-          </div>
-        </div>
-        <div class="install-grid">
-          <article>
-            <span class="tag">Linux / released packages</span>
-            <h3>Install the published build.</h3>
             <p>
-              Arch x86_64 and Debian-compatible amd64 packages are available in
-              <a href="https://github.com/Muneer320/klicky/releases/tag/v0.3.0"
-                >v0.3.0</a
-              >. Debian-compatible systems can also use the signed APT
-              repository below.
+              <a href="klicky.sources">APT source</a> ·
+              <a href="klicky-archive-keyring.gpg">Binary signing key</a> ·
+              <a href="klicky-archive-keyring.asc">ASCII signing key</a> ·
+              <a href="dists/stable/InRelease">Signed index</a>
             </p>
-            <pre tabindex="0" aria-label="Start the released Linux package">
-# After installing the package
-systemctl --user enable --now klicky.service</pre
-            >
-            <p class="notice">
-              <strong>Release ≠ current source.</strong> Published v0.3.0 has no
-              <code>klicky service</code> subcommand. Use
-              <code>systemctl --user</code>. Both binaries currently report
-              0.3.0; check <code>klicky --help</code>.
-            </p>
-            <a
-              href="https://github.com/Muneer320/klicky#released-linux-packages"
-              >Linux package instructions →</a
-            >
-            <p class="quiet">
-              Prefer the latest code?
-              <a
-                href="https://github.com/Muneer320/klicky#build-from-source-on-linux"
-                >Build from source</a
-              >.
-            </p>
-          </article>
-          <article>
-            <span class="tag">macOS / current source</span>
-            <h3>Build it for your Mac.</h3>
-            <p>
-              Requires Rust 1.87+ and Xcode Command Line Tools. There is no
-              downloadable signed or notarized macOS application.
-            </p>
-            <pre tabindex="0" aria-label="macOS source installation">
-git clone https://github.com/Muneer320/klicky.git
-cd klicky
-./scripts/install-macos.sh</pre
-            >
-            <p>
-              The installer puts Klicky at <code>~/.local/bin/klicky</code> and
-              enables a login LaunchAgent. Grant that installed binary
-              <strong>Accessibility</strong> access in System Settings.
-            </p>
-            <a
-              href="https://github.com/Muneer320/klicky#build-and-install-on-macos"
-              >Mac setup and permissions →</a
-            >
-            <p class="quiet">
-              Menu bar: run
-              <code>./scripts/install-macos-menu-bar.sh</code> from the same
-              checkout after installation.
-            </p>
-          </article>
-        </div>
-        <div class="apt" id="apt">
-          <div>
-            <span class="label">Distribution / stable · main · amd64</span>
-            <h3>Klicky APT Repository</h3>
-            <p class="archive-version">{{LATEST_VERSION}}</p>
-            <ul class="published" aria-label="Published package versions">
+            <span>Signing fingerprint</span
+            ><code class="fingerprint">{{FINGERPRINT}}</code>
+            <p>Archive base: <a href="{{PUBLIC_URL}}/">{{PUBLIC_URL}}/</a></p>
+            <ul>
               {{VERSIONS}}
             </ul>
-            <p>
-              First
-              <a
-                href="https://github.com/Muneer320/klicky/blob/master/docs/APT_REPOSITORY.md#install-the-repository"
-                >verify the key and configure the repository</a
-              >. Your distribution must provide the package dependencies; this
-              is not support for every Debian or Ubuntu release.
-            </p>
-            <pre tabindex="0" aria-label="Install after configuring APT">
-sudo apt update
-sudo apt install klicky</pre
-            >
           </div>
-          <div>
-            <h3>Trust the key. Verify it.</h3>
-            <p>
-              Compare the complete fingerprint before installing the key. Deb822
-              <code>Signed-By</code> scopes trust to this repository.
-            </p>
-            <code class="fingerprint">{{FINGERPRINT}}</code>
-            <nav class="file-links" aria-label="Repository files">
-              <a href="klicky.sources">Deb822 source</a
-              ><a href="klicky-archive-keyring.gpg">Binary keyring</a
-              ><a href="klicky-archive-keyring.asc">Armored key</a
-              ><a href="dists/stable/InRelease">InRelease</a>
-            </nav>
-          </div>
-        </div>
+        </details>
       </section>
-      <section class="section" aria-label="Documentation and trust">
-        <div class="foot-grid">
+    </main>
+    <footer class="site-footer">
+      <div class="wrap">
+        <div class="footer-top">
           <div>
-            <p class="label">A small tool. A clear boundary.</p>
-            <h3>Your typing stays local.</h3>
-            <p>
-              Klicky observes global keyboard events. Normal mode does not store
-              typed text or log key names; the daemon makes no network requests.
-              Benchmark mode prints mapped key names. Use it only outside
-              sensitive input.
-            </p>
+            <a class="brand" href="./"><img src="assets/branding/klicky.svg" width="32" height="32" alt="" />Klicky</a>
+            <p>A little sound for every keystroke.</p>
           </div>
-          <div>
-            <h3>Keep exploring</h3>
-            <ul>
-              <li>
-                <a href="https://github.com/Muneer320/klicky#troubleshooting"
-                  >Troubleshooting</a
-                >
-              </li>
-              <li>
-                <a href="https://github.com/Muneer320/klicky#configuration"
-                  >Configuration and paths</a
-                >
-              </li>
-              <li>
-                <a href="https://github.com/Muneer320/klicky#uninstall"
-                  >Uninstall</a
-                >
-              </li>
-              <li>
-                <a href="https://github.com/Muneer320/klicky#documentation"
-                  >Documentation index</a
-                >
-              </li>
-            </ul>
-            <p class="quiet">
-              Responsive status confirms IPC, not keyboard or audio health.
-              Newly attached Linux keyboards may require a restart.
-            </p>
-          </div>
-          <div>
-            <h3>Built in the open</h3>
-            <ul>
-              <li>
-                <a href="https://github.com/Muneer320/klicky"
-                  >Read the source</a
-                >
-              </li>
-              <li>
-                <a
-                  href="https://github.com/Muneer320/klicky/blob/master/CONTRIBUTING.md"
-                  >Develop and contribute</a
-                >
-              </li>
-              <li>
-                <a href="https://github.com/Muneer320/klicky/issues"
-                  >Report an issue</a
-                >
-              </li>
-              <li>
-                <a
-                  href="https://github.com/Muneer320/klicky/blob/master/CHANGELOG.md"
-                  >Changelog</a
-                >
-              </li>
-            </ul>
-            <p class="quiet">
-              No accounts, tracking scripts, external fonts, or autoplay on this
-              page.
-            </p>
-          </div>
+          <nav class="footer-links" aria-label="Footer">
+            <div class="footer-group">
+              <p class="footer-label">Project</p>
+              <ul role="list">
+                <li><a href="guide.html">Documentation</a></li>
+                <li><a href="privacy.html">Privacy</a></li>
+                <li><a href="https://github.com/Muneer320/klicky">Source</a></li>
+                <li><a href="https://github.com/Muneer320/klicky/releases">Releases</a></li>
+                <li><a href="https://github.com/Muneer320/klicky/issues">Get help</a></li>
+                <li><a href="https://github.com/sponsors/Muneer320">Sponsor</a></li>
+              </ul>
+            </div>
+            <div class="footer-group">
+              <p class="footer-label">Explore</p>
+              <ul role="list">
+                <li><a href="https://github.com/Muneer320/klicky/blob/master/docs/CHARACTER.md">Meet Klicky</a></li>
+                <li><a href="https://muneer320.tech/projects/klicky/">Engineering story</a></li>
+                <li><a href="https://dev.to/muneer320/i-wanted-keyboard-sounds-on-linux-then-i-fell-down-the-audio-stack-3b1d">Audio deep dive (DEV)</a></li>
+                <li><a href="https://alternativeto.net/software/klicky/about/">AlternativeTo</a></li>
+                <li><a href="https://www.pitchhut.com/project/klicky">PitchHut</a></li>
+                <li><a href="https://www.saashub.com/klicky">SaaSHub</a></li>
+              </ul>
+            </div>
+          </nav>
         </div>
-      </section>
-      <footer class="footer">
-        <span class="brand">klicky<span>.</span></span
-        ><span
-          >Mechanical character. Software precision.<br /><a
-            href="https://github.com/Muneer320/klicky/blob/master/LICENSE"
-            >MIT licensed</a
-          >
-          ·
-          <a
-            href="https://github.com/Muneer320/klicky/blob/master/ACKNOWLEDGEMENTS.md"
-            >Credits &amp; sound attribution</a
-          ></span
-        ><a href="#main">Back to the keys ↑</a>
-      </footer>
-    </div>
+        <div class="footer-bottom">
+          <p>Maintained by <a href="https://muneer320.tech/">Muneer Alam</a> and contributors.</p>
+          <ul class="footer-meta" role="list" aria-label="Acknowledgements">
+            <li><a href="https://github.com/Sauhard74/klicky">Original macOS project</a></li>
+            <li><a href="https://github.com/Muneer320/klicky/blob/master/ACKNOWLEDGEMENTS.md">Credits</a></li>
+            <li><a href="https://github.com/Muneer320/klicky/blob/master/LICENSE">MIT license</a></li>
+          </ul>
+        </div>
+      </div>
+    </footer>
   </body>
 </html>

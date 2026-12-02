@@ -1,0 +1,1124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="author" content="Muneer Alam" />
+    <link rel="author" href="https://muneer320.tech/" />
+    <title>Install Klicky | Keyboard Sounds for Windows, macOS &amp; Linux</title>
+    <meta
+      name="description"
+      content="Install Klicky on Linux, macOS or Windows. Commands, configuration, sound packs, architecture, privacy, troubleshooting and complete removal."
+    />
+    <link rel="canonical" href="https://klicky.muneer320.tech/guide.html" />
+    <link rel="icon" href="assets/branding/klicky.png" type="image/png" sizes="512x512" />
+    <link rel="icon" href="assets/branding/klicky.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="assets/branding/klicky.png" />
+    <link rel="stylesheet" href="assets/site.css" />
+    <script src="assets/site.js" defer></script>
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Klicky" />
+    <meta property="og:title" content="Install and Use Klicky | The Field Guide" />
+    <meta
+      property="og:url"
+      content="https://klicky.muneer320.tech/guide.html"
+    />
+    <meta
+      property="og:description"
+      content="From your first click to your own sound pack. Install, configure and understand Klicky."
+    />
+    <meta
+      property="og:image"
+      content="https://klicky.muneer320.tech/assets/social-preview.jpg"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:alt" content="Klicky beneath a violet keycap. A little sound for every keystroke." />
+    <meta name="twitter:title" content="Install and Use Klicky | The Field Guide" />
+    <meta name="twitter:description" content="From your first click to your own sound pack. Install, configure and understand Klicky." />
+    <meta
+      name="twitter:image"
+      content="https://klicky.muneer320.tech/assets/social-preview.jpg"
+    />
+    <meta name="twitter:image:alt" content="Klicky beneath a violet keycap. A little sound for every keystroke." />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "@id": "https://klicky.muneer320.tech/guide.html#guide",
+        "url": "https://klicky.muneer320.tech/guide.html",
+        "headline": "Install and Use Klicky: The Field Guide",
+        "description": "Install Klicky on Linux, macOS or Windows. Commands, configuration, sound packs, architecture, privacy, troubleshooting and complete removal.",
+        "isPartOf": { "@id": "https://klicky.muneer320.tech/#website" },
+        "about": { "@id": "https://klicky.muneer320.tech/#app" },
+        "author": {
+          "@type": "Person",
+          "@id": "https://muneer320.tech/#person",
+          "name": "Muneer Alam",
+          "url": "https://muneer320.tech/"
+        },
+        "image": "https://klicky.muneer320.tech/assets/social-preview.jpg",
+        "inLanguage": "en"
+      }
+    </script>
+  </head>
+  <body>
+    <p id="copy-status" class="sr-only" role="status" aria-live="polite"></p>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="masthead">
+      <nav class="nav wrap" aria-label="Main navigation">
+        <a class="brand" href="./"
+          ><img
+            src="assets/branding/klicky.svg"
+            width="46"
+            height="46"
+            alt=""
+          />Klicky</a
+        >
+        <div class="nav-links">
+          <a class="secondary" href="./#sounds">Sound room</a
+          ><a href="https://github.com/Muneer320/klicky">Source</a
+          ><a class="nav-cta" href="#installation">Install</a>
+        </div>
+      </nav>
+    </header>
+    <div class="docs-header">
+      <div class="wrap">
+        <img
+          class="docs-hero-mascot"
+          src="assets/branding/klicky.svg"
+          width="100"
+          height="100"
+          alt=""
+        />
+        <p class="eyebrow">A little help beneath the keys</p>
+        <h1>The Klicky field guide.</h1>
+        <p class="intro">
+          From your first click to your own sound pack. Setup, everyday controls
+          and the engineering underneath.
+        </p>
+        <a class="back-home" href="./">← Back to Klicky's little world</a>
+      </div>
+    </div>
+    <main class="wrap docs-layout" id="main">
+      <nav class="toc" aria-label="Guide contents">
+        <strong>In this guide</strong><a href="#overview">Meet the app</a
+        ><a href="#installation">Installation</a><a href="#linux">Linux</a
+        ><a href="#omarchy">Omarchy</a><a href="#macos">macOS</a><a href="#windows">Windows</a
+        ><a href="#verify">First steps</a><a href="#cli">CLI reference</a
+        ><a href="#configuration">Configuration</a
+        ><a href="#sound-packs">Custom sounds</a
+        ><a href="#architecture">How it works</a><a href="#privacy">Privacy</a
+        ><a href="#performance">Performance</a
+        ><a href="#troubleshooting">Troubleshooting</a><a href="#faq">FAQ</a
+        ><a href="#updates">Updates</a><a href="#remove">Uninstall</a
+        ><a href="#contribute">Contribute</a>
+      </nav>
+      <div class="docs-content">
+        <section id="overview">
+          <p class="eyebrow">The creature and the code</p>
+          <h2>Meet the app.</h2>
+          <p>
+            Want to hear it first?
+            <a href="./#demo">Watch the 45-second demo</a>, then
+            <a href="./#sounds">try the individual sound packs</a>.
+          </p>
+          <p>
+            Klicky adds mechanical keyboard sounds to an ordinary keyboard on
+            <strong>Linux, macOS and Windows 11 x64.</strong> It includes ten
+            sound packs, volume control, overlapping playback and native desktop
+            integration. It runs locally as your user, without an account or
+            subscription.
+          </p>
+          <p>
+            The creature beneath the keys is our fictional mascot. The
+            application is a focused Rust utility, not an AI assistant, game or
+            virtual pet.
+          </p>
+          <div
+            class="table-scroll"
+            role="region"
+            aria-label="Platform support and distribution"
+            tabindex="0"
+          >
+            <table>
+              <thead>
+                <tr>
+                  <th>System</th>
+                  <th>Current distribution</th>
+                  <th>Controls</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Linux</td>
+                  <td>Debian/Arch packages; source installer</td>
+                  <td>CLI, systemd; optional Klicky Bar or older Omarchy toggle</td>
+                </tr>
+                <tr>
+                  <td>macOS</td>
+                  <td>Source installer; Homebrew tap on Apple Silicon</td>
+                  <td>Menu bar, CLI, launchd</td>
+                </tr>
+                <tr>
+                  <td>Windows 11 x64</td>
+                  <td>Microsoft Store, Scoop, standalone installer/ZIP</td>
+                  <td>Native tray and CLI</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            <a href="https://github.com/Muneer320/klicky/releases">Releases</a>
+            and the
+            <a
+              href="https://github.com/Muneer320/klicky/blob/master/CHANGELOG.md"
+              >source changelog</a
+            >
+            cover downloads and changes. Project-owned <a href="#homebrew">Homebrew</a>
+            and <a href="#scoop">Scoop</a> packages are available.
+            Chocolatey and Cargo installation are not published.
+          </p>
+        </section>
+        <section id="installation">
+          <p class="eyebrow">Choose a doorway</p>
+          <h2>Installation.</h2>
+          <p>
+            Use your desktop's normal terminal, as your user. Linux package
+            setup asks for sudo when needed; the app remains unprivileged.
+            Inspect the <a href="install.sh">Unix</a> or
+            <a href="install.ps1">PowerShell</a> helper first if you prefer.
+          </p>
+          <p>
+            <a href="#linux">Linux packages/source</a> ·
+            <a href="#macos">macOS source + menu bar</a> ·
+            <a href="#windows">Windows installer/portable</a>
+          </p>
+        </section>
+        <section id="linux">
+          <h2>Linux.</h2>
+          <p>
+            Ubuntu 24.04+ / compatible Debian <strong>amd64</strong>, or Arch /
+            Omarchy <strong>x86_64</strong>:
+          </p>
+          <div class="command">
+            <pre><code id="linux-setup">curl -fsSL https://klicky.muneer320.tech/install.sh | bash</code></pre>
+            <button
+              class="copy"
+              data-copy="linux-setup"
+              hidden
+              aria-label="Copy Linux setup"
+            >
+              Copy
+            </button>
+          </div>
+          <p>
+            The helper verifies the pinned APT key or Arch release checksum,
+            installs the package and sounds, and enables/starts the systemd user
+            service. Use a terminal with curl; APT setup installs GnuPG if
+            missing. Debian packages need glibc 2.39+, libasound2t64, systemd
+            and udev.
+          </p>
+          <p>
+            Compatible Omarchy QML shells get the toggle automatically. To skip
+            it:
+          </p>
+          <pre><code>curl -fsSL https://klicky.muneer320.tech/install.sh | bash -s -- --no-omarchy-toggle</code></pre>
+          <details>
+            <summary>Use APT directly</summary>
+            <p>After configuring the signed repository:</p>
+            <pre><code>sudo apt install klicky
+systemctl --user enable --now klicky.service</code></pre>
+            <p>
+              For key inspection and manual setup, use the
+              <a
+                href="https://github.com/Muneer320/klicky/blob/master/docs/APT_REPOSITORY.md"
+                >APT guide</a
+              >. Confirm exactly one primary key:
+              <code>DBB6 7AE4 78D2 FFCE C663 7B55 9899 E554 D358 0D8F</code>.
+            </p>
+          </details>
+          <details>
+            <summary>Download and install a package</summary>
+            <p>
+              Choose only your distribution's commands. The automatic helper
+              additionally handles key/checksum verification.
+            </p>
+            <pre><code># Ubuntu / compatible Debian
+curl -fL --retry 2 -o klicky.deb https://klicky.muneer320.tech/pool/main/k/klicky/klicky_0.7.0-1_amd64.deb
+sudo apt install ./klicky.deb
+systemctl --user enable --now klicky.service
+
+# Arch / Omarchy
+curl -fL --retry 2 -o klicky.pkg.tar.zst https://github.com/Muneer320/klicky/releases/download/v0.7.0/klicky-0.7.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ./klicky.pkg.tar.zst
+systemctl --user enable --now klicky.service</code></pre>
+          </details>
+          <h3 id="linux-source">Build from source</h3>
+          <p>
+            For other distributions/architectures, older systems or development:
+          </p>
+          <pre><code>curl -fsSL https://klicky.muneer320.tech/install.sh | bash -s -- --source</code></pre>
+          <p>
+            This prepares missing Rust 1.87, compiler and ALSA development
+            dependencies on supported APT/pacman/dnf systems, then builds and
+            starts Klicky using systemd/udev. Existing checkout:
+          </p>
+          <pre><code>git clone https://github.com/Muneer320/klicky.git
+cd klicky
+./scripts/install-linux.sh</code></pre>
+          <p>
+            Checkouts need Rust 1.87+, Git, a compiler, pkg-config and ALSA
+            headers (libasound2-dev on Ubuntu/Debian; alsa-lib-devel on Fedora).
+            For non-systemd setup or source-to-package migration, see
+            <a
+              href="https://github.com/Muneer320/klicky/blob/master/docs/INSTALLATION.md#linux-from-source"
+              >advanced installation</a
+            >.
+          </p>
+        </section>
+        <section id="omarchy">
+          <h2>Klicky Bar on Omarchy.</h2>
+          <p>
+            On Omarchy 4.5 or later, Klicky Bar gives you pause/resume, sound
+            packs, volume, engine controls and optional login startup beside
+            your other bar widgets. Find it in the
+            <a href="https://plugins.omarchy.org/plugin.html?id=io.github.muneer320.klicky-bar">official Omarchy plugin marketplace</a>.
+            The listing uses manual setup: install the Klicky engine (0.6.0
+            or later) separately first, then add the plugin:
+          </p>
+          <pre><code>omarchy plugin add https://github.com/Muneer320/klicky-omarchy-bar --enable</code></pre>
+          <p>
+            Open the keyboard icon and choose a position. You can change it
+            later with <strong>Move in bar</strong>. The plugin follows your
+            theme; Tab moves between controls and Escape closes the popup.
+          </p>
+          <p>
+            If using the one-line engine installer, add
+            <code>--no-omarchy-toggle</code> to skip the older start/stop toggle.
+            Already have that toggle? Follow the
+            <a href="https://github.com/Muneer320/klicky/blob/master/docs/OMARCHY.md">migration guide</a>
+            so you keep one control and preserve your existing layout.
+          </p>
+          <pre><code>omarchy plugin update io.github.muneer320.klicky-bar
+omarchy plugin remove io.github.muneer320.klicky-bar</code></pre>
+          <p>
+            Removing the plugin keeps the engine and your sound settings.
+            Audio currently follows the system output; selecting a separate
+            device for Klicky is planned.
+          </p>
+        </section>
+        <section id="macos">
+          <h2>macOS.</h2>
+          <div class="command">
+            <pre><code id="mac-setup">curl -fsSL https://klicky.muneer320.tech/install.sh | bash</code></pre>
+            <button
+              class="copy"
+              data-copy="mac-setup"
+              hidden
+              aria-label="Copy macOS setup"
+            >
+              Copy
+            </button>
+          </div>
+          <p>
+            Prepares missing Rust and Apple tools, builds the app, installs the
+            menu helper and enables login startup. Approve Apple's tools dialog
+            if shown. First setup can take several minutes; this is a source
+            installation. For Homebrew-managed setup, use the <a href="#homebrew">tap below</a>.
+          </p>
+          <div class="note">
+            <p>
+              Grant Accessibility to
+              <strong><code>~/.local/bin/klicky</code></strong> in System
+              Settings → Privacy &amp; Security → Accessibility. Setup opens the
+              pane, shows the installed file and retries while you approve it.
+            </p>
+          </div>
+          <p>Skip the helper:</p>
+          <pre><code>curl -fsSL https://klicky.muneer320.tech/install.sh | bash -s -- --no-menu</code></pre>
+          <p>From a checkout with Rust 1.87+ and Apple build tools:</p>
+          <pre><code>./scripts/install-macos.sh
+./scripts/install-macos-menu-bar.sh</code></pre>
+          <p>
+            The menu offers Pause/Resume, volume, sound packs, engine start/stop
+            and login startup. Quitting the helper closes the menu, not the daemon.
+          </p>
+        </section>
+        <section id="homebrew">
+          <h2>Homebrew on macOS.</h2>
+          <p>On <strong>Apple Silicon</strong>, with Homebrew and Apple Command Line Tools installed:</p>
+          <pre><code>brew install muneer320/tap/klicky &amp;&amp; brew services start muneer320/tap/klicky &amp;&amp; klicky service enable</code></pre>
+          <p>The tap builds the app, sounds and menu helper from source. Grant Accessibility to the actual binary shown by <code>brew info klicky</code>, then run <code>klicky service start</code>. To omit the menu, leave out <code>brew services start muneer320/tap/klicky</code>.</p>
+          <p>Intel Macs use the <a href="#macos">one-line source installer</a>. Klicky still supports Intel; Homebrew has <a href="https://docs.brew.sh/Support-Tiers#future-macos-support">ended its supported Intel coverage</a>. Remove a previous source installation without purge before switching. Keep one installation and one menu helper.</p>
+          <details><summary>Update or remove Homebrew Klicky</summary>
+            <p>Update:</p>
+            <pre><code>klicky service stop &amp;&amp; brew update &amp;&amp; brew upgrade muneer320/tap/klicky &amp;&amp; brew services restart muneer320/tap/klicky &amp;&amp; klicky service start</code></pre>
+            <p>If you do not use the menu, omit <code>brew services restart muneer320/tap/klicky</code> from that line.</p>
+            <p>Remove both login registrations and the package:</p>
+            <pre><code>klicky service disable &amp;&amp; brew services stop muneer320/tap/klicky &amp;&amp; brew uninstall muneer320/tap/klicky</code></pre>
+            <p>Run the full removal line before uninstalling; plain <code>brew uninstall</code> cannot clean the independently managed daemon registration. Settings/custom packs stay in <code>~/Library/Application Support/klicky</code>. Delete that folder afterward only if you want to erase them too. <a href="https://github.com/Muneer320/homebrew-tap">Tap documentation</a>.</p>
+          </details>
+        </section>
+        <section id="scoop">
+          <h2>Scoop on Windows.</h2>
+          <p>With Scoop installed, run in normal PowerShell:</p>
+          <pre><code>scoop bucket add klicky https://github.com/Muneer320/scoop-bucket
+scoop install klicky/klicky
+klicky service start</code></pre>
+          <p>The complete portable package includes all sounds and a Start shortcut. Enable login startup with <code>klicky service enable</code>. Remove an existing installer copy before switching; settings can carry over.</p>
+          <details><summary>Update or remove Scoop Klicky</summary>
+            <p>Scoop checks running processes before updating, so stop first:</p>
+            <pre><code>klicky service stop
+scoop update
+scoop update klicky
+klicky service start</code></pre>
+            <p>Remove with <code>scoop uninstall klicky</code>. Its hook stops only the owned app and removes only its login shortcut. Shared settings/custom packs remain in <code>%LOCALAPPDATA%\Klicky</code>, including with Scoop's <code>--purge</code>. Delete that folder only after removing every Klicky copy if you also want to erase your data. <a href="https://github.com/Muneer320/scoop-bucket">Bucket documentation</a>.</p>
+          </details>
+        </section>
+        <section id="windows">
+          <h2>Windows.</h2>
+          <p><a class="store-badge" href="https://apps.microsoft.com/detail/9NLVFX7T2X6Q"><img src="assets/microsoft-store.svg" width="161" height="44" alt="Download Klicky from the Microsoft Store" /></a></p>
+          <p><strong>Windows 11 x64 desktop.</strong> Install Klicky from the Store, then open it from Start. All ten sound packs are included; the Store manages updates. Choose sounds, volume and optional login startup from the tray.</p>
+          <details>
+            <summary><strong>Microsoft Store: CLI, custom sounds and app data</strong></summary>
+            <p>Use <code>klicky</code> in a new terminal. If the command is missing, check Settings → Apps → Advanced app settings → App execution aliases. Login startup starts disabled and can be enabled in the tray; Windows Startup settings remain in control.</p>
+            <p>New Store settings and custom packs use the package's private data area. Store updates and Repair preserve it; Reset and uninstall clear it. Back up custom packs before switching methods or clearing data. <a href="https://github.com/Muneer320/klicky/blob/master/docs/WINDOWS.md#files-and-custom-sounds">Find the Store data folder</a>.</p>
+          </details>
+          <h3>Standalone installer and portable ZIP</h3>
+          <p>For the standalone installer, run in PowerShell:</p>
+          <div class="command">
+            <pre><code id="win-setup">irm https://klicky.muneer320.tech/install.ps1 | iex</code></pre>
+            <button
+              class="copy"
+              data-copy="win-setup"
+              hidden
+              aria-label="Copy Windows setup"
+            >
+              Copy
+            </button>
+          </div>
+          <p>
+            Downloads a published installer, verifies its SHA-256 and opens
+            per-user setup. Choose login startup in the wizard. Rust, Visual
+            Studio and elevation are not needed. The helper starts the installed
+            app afterward, respecting a paused launch.
+          </p>
+          <p>
+            Download the
+            <a
+              href="https://github.com/Muneer320/klicky/releases/download/v0.7.0/klicky-0.7.0-windows-x64-setup.exe"
+              >setup EXE</a
+            >
+            or
+            <a
+              href="https://github.com/Muneer320/klicky/releases/download/v0.7.0/klicky-0.7.0-windows-x64.zip"
+              >portable ZIP</a
+            >. For portable use, extract everything into a stable folder and
+            open <code>klicky-desktop.exe</code>. Keep both executables, sounds
+            and notices together.
+          </p>
+          <p>
+            Standalone EXE/ZIP downloads are unsigned; the Store package is signed through Store delivery. Windows 10, ARM64 and x86 are not
+            initial targets.
+            <a href="#windows-security">Security help</a> ·
+            <a
+              href="https://github.com/Muneer320/klicky/blob/master/docs/WINDOWS.md"
+              >Windows controls and recovery guide</a
+            >.
+          </p>
+        </section>
+        <section id="verify">
+          <h2>Your first few clicks.</h2>
+          <p>
+            On Linux/macOS, check the app, choose a sound and set the volume:
+          </p>
+          <div class="command">
+            <pre><code id="first-cli">klicky list
+klicky status
+klicky switch cherrymx-blue-pbt
+klicky volume 0.5</code></pre>
+            <button
+              class="copy"
+              data-copy="first-cli"
+              hidden
+              aria-label="Copy first CLI commands"
+            >
+              Copy
+            </button>
+          </div>
+          <p>
+            If the shell cannot find a source installation, use
+            <code>~/.local/bin/klicky</code>. Linux packages install
+            <code>/usr/bin/klicky</code>. On Windows, Store and Scoop users can run
+            <code>klicky status</code> in a new terminal. For the standalone installer, use:
+          </p>
+          <pre><code>&amp; "$env:LOCALAPPDATA\Programs\Klicky\klicky.exe" status</code></pre>
+          <p>
+            Select the intended speakers/headphones and type briefly. On
+            Windows, macOS or Klicky Bar, choose Resume if paused. The CLI command
+            <code>klicky resume</code> also resumes playback without restarting the engine.
+          </p>
+        </section>
+        <section id="cli">
+          <h2>CLI reference.</h2>
+          <p>
+            Common commands below work on Unix and Windows. Microsoft Store and
+            Scoop expose <code>klicky</code> in a new terminal. For the standalone
+            installer, use the path above; portable copies use <code>.\klicky.exe</code>
+            from their folder. Standalone setup does not add the CLI to PATH.
+          </p>
+          <div
+            class="table-scroll"
+            role="region"
+            aria-label="CLI commands"
+            tabindex="0"
+          >
+            <table>
+              <thead>
+                <tr>
+                  <th>Command</th>
+                  <th>Purpose</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>update --check</code></td>
+                  <td>Check the latest stable release and show the installation channel.</td>
+                </tr>
+                <tr>
+                  <td><code>update</code></td>
+                  <td>Explain and confirm the supported installer or package-manager handoff.</td>
+                </tr>
+                <tr>
+                  <td><code>list</code></td>
+                  <td>List bundled/system and user packs.</td>
+                </tr>
+                <tr>
+                  <td><code>switch NAME</code></td>
+                  <td>Choose a pack; save for next start if stopped.</td>
+                </tr>
+                <tr>
+                  <td><code>volume LEVEL</code></td>
+                  <td>Set a finite value from 0.0 (mute) to 1.0.</td>
+                </tr>
+                <tr>
+                  <td><code>pause</code></td>
+                  <td>Silence playback without stopping the engine.</td>
+                </tr>
+                <tr>
+                  <td><code>resume</code></td>
+                  <td>Resume playback without replaying paused keypresses.</td>
+                </tr>
+                <tr>
+                  <td><code>status</code></td>
+                  <td>Show settings and responsive live state.</td>
+                </tr>
+                <tr>
+                  <td><code>start</code></td>
+                  <td>Run in the foreground; stop a managed instance first.</td>
+                </tr>
+                <tr>
+                  <td><code>stop</code></td>
+                  <td>Stop and confirm process exit.</td>
+                </tr>
+                <tr>
+                  <td><code>service start</code> / <code>stop</code></td>
+                  <td>Change this session; keep the login-startup choice.</td>
+                </tr>
+                <tr>
+                  <td><code>service enable</code> / <code>disable</code></td>
+                  <td>
+                    Start now and at login / stop now and disable startup.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>service status</code></td>
+                  <td>Show login startup and app state.</td>
+                </tr>
+                <tr>
+                  <td><code>--help</code> / <code>--version</code></td>
+                  <td>Inspect the CLI and build.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            Update checks are available from v0.7.0 and run only when requested.
+            Source, portable and unrecognized copies receive manual guidance;
+            Store and package-manager availability can lag behind GitHub.
+            On v0.6.1 or earlier, update once through the original installer or manager.
+            For downloaded Arch packages, download the newer release package and
+            install it with <code>sudo pacman -U</code>; the repository update
+            route does not fetch GitHub package files.
+            The Windows tray also offers <strong>Check for updates</strong>.
+            <a href="https://github.com/Muneer320/klicky/blob/master/docs/INSTALLATION.md#centralized-update-command">Update routes and behavior</a>.
+          </p>
+          <h3>Windows additions</h3>
+          <p>
+            <code>retry-audio</code> and read-only <code>diagnostics</code>
+            are Windows-only commands.
+            <code>service start --paused</code> affects a newly launched
+            instance. Foreground <code>start</code> also takes
+            <code>--paused</code>, <code>--seconds N</code> (1–3600) and
+            aggregate <code>--benchmark</code> diagnostics.
+          </p>
+          <h3>Linux/macOS benchmark mode</h3>
+          <p>
+            <code>start --benchmark</code> prints mapped key names and internal
+            timing. Use only for controlled tests, never while typing sensitive
+            information.
+          </p>
+          <p>
+            A successful live pack/volume command confirms the change was
+            loaded, saved and applied. If a response fails or times out, check
+            status and logs before retrying.
+            <a
+              href="https://github.com/Muneer320/klicky/blob/master/docs/CLI.md"
+              >Full CLI reference →</a
+            >
+          </p>
+        </section>
+        <section id="configuration">
+          <h2>Configuration.</h2>
+          <p>Two fields in <code>config.toml</code>:</p>
+          <pre><code>sound_pack = "eg-oreo"
+volume = 0.8</code></pre>
+          <div
+            class="table-scroll"
+            role="region"
+            aria-label="Configuration paths"
+            tabindex="0"
+          >
+            <table>
+              <thead>
+                <tr>
+                  <th>System</th>
+                  <th>User settings and sounds</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Linux</td>
+                  <td>
+                    <code>~/.config/klicky</code> /
+                    <code>$XDG_CONFIG_HOME/klicky</code>
+                  </td>
+                </tr>
+                <tr>
+                  <td>macOS</td>
+                  <td><code>~/Library/Application Support/klicky</code></td>
+                </tr>
+                <tr>
+                  <td>Windows standalone / Scoop</td>
+                  <td><code>%LOCALAPPDATA%\Klicky</code></td>
+                </tr>
+                <tr>
+                  <td>Windows Microsoft Store</td>
+                  <td><a href="https://github.com/Muneer320/klicky/blob/master/docs/WINDOWS.md#files-and-custom-sounds">Package-private app data</a> for new settings</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            Use controls for live changes; edit configuration while stopped.
+            Custom packs go in the neighboring <code>sounds</code> folder and
+            override system/bundled names.
+          </p>
+          <p>
+            <code>KLICKY_SYSTEM_SOUNDS_DIR</code> overrides the secondary pack
+            root; Windows requires an absolute path.
+            <code>KLICKY_SKIP_UDEV=1</code> skips the Linux source installer's
+            device rule when access is managed elsewhere. These are advanced
+            environment options, not config fields.
+            <a
+              href="https://github.com/Muneer320/klicky/blob/master/docs/CONFIGURATION.md"
+              >Configuration reference →</a
+            >
+          </p>
+        </section>
+        <section id="sound-packs">
+          <h2>A sound of your own.</h2>
+          <p>
+            Ten bundled packs: Cherry MX Black, Blue, Brown and Red with PBT/ABS
+            variants, EG Oreo and EG Crystal Purple.
+            <a href="./#sounds">Listen in the sound room.</a>
+          </p>
+          <p>
+            A custom pack is a directory containing <code>sound.ogg</code> and
+            <code>config.json</code>. The JSON maps keys to
+            <code>[start_ms, duration_ms]</code>:
+          </p>
+          <pre><code>{
+  "defines": {
+    "KeyA": [0, 120],
+    "Space": [235, 180],
+    "Return": [415, 150]
+  },
+  "name": "My Pack"
+}</code></pre>
+          <p>Copy it into your sounds folder, then select it:</p>
+          <pre><code># Linux example; use the corresponding macOS/Windows path above.
+mkdir -p ~/.config/klicky/sounds
+cp -R my-pack ~/.config/klicky/sounds/
+klicky switch my-pack</code></pre>
+          <p>
+            A malformed or undecodable pack leaves the current one active.
+            Include common keys, avoid clipping and redistribute only recordings
+            you have permission to use.
+            <a
+              href="https://github.com/Muneer320/klicky/blob/master/docs/SOUND_PACKS.md"
+              >Format and supported key names →</a
+            >
+          </p>
+        </section>
+        <section id="architecture">
+          <h2>Under the keycaps.</h2>
+          <p>
+            One resident application serves the user session. Native input feeds
+            the platform runtime; shared preparation decodes OGG with Symphonia,
+            creates per-key PCM slices and applies capped normalization when
+            loading a pack.
+          </p>
+          <ol class="flow" aria-label="Playback pipeline">
+            <li>
+              <strong>Native input</strong>
+              <p>Linux evdev / macOS event taps / Windows passive Raw Input.</p>
+            </li>
+            <li>
+              <strong>Cached PCM</strong>
+              <p>Select prepared samples and apply the user's volume.</p>
+            </li>
+            <li>
+              <strong>Persistent mixer</strong>
+              <p>Overlap key sounds through the platform renderer.</p>
+            </li>
+          </ol>
+          <div
+            class="table-scroll"
+            role="region"
+            aria-label="Platform runtime architecture"
+            tabindex="0"
+          >
+            <table>
+              <thead>
+                <tr>
+                  <th>Platform</th>
+                  <th>Runtime / control</th>
+                  <th>Audio</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Linux/macOS</td>
+                  <td>
+                    Unix daemon, channels, Unix socket IPC; systemd/launchd.
+                  </td>
+                  <td>Rodio MixerDeviceSink.</td>
+                </tr>
+                <tr>
+                  <td>Windows</td>
+                  <td>
+                    Event-driven coordinator, bounded input/control work, pack
+                    worker, native tray and current-logon-protected named pipes.
+                  </td>
+                  <td>
+                    Rodio mixer, supervised Windows CPAL renderer and bounded
+                    voices.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            Windows gates capture outside the verified active/unlocked desktop
+            and discards obsolete input across transitions. Its adapters
+            preserve the separate Unix implementation.
+            <a
+              href="https://github.com/Muneer320/klicky/blob/master/docs/ARCHITECTURE.md"
+              >Module map, concurrency and lifecycle →</a
+            >
+          </p>
+        </section>
+        <section id="privacy">
+          <h2>Local sounds. Sensitive permissions.</h2>
+          <p>
+            Normal operation does not store typed text, log key names, record
+            microphone audio or send keyboard events over the network. Explicit update checks contact GitHub without sending settings or input data. Installation helpers
+            download files; the running app needs no cloud service.
+          </p>
+          <p>
+            Global keyboard access is sensitive. macOS requires Accessibility;
+            Linux uses a keyboard-only udev rule; Windows receives passive Raw
+            Input without elevation. Grant access only to software you trust. Do
+            not make input devices world-readable.
+          </p>
+          <p>
+            Unix benchmarks print mapped key names; Windows diagnostics use
+            aggregate counters. The website has no analytics, account or global
+            keyboard listener. Its small script copies commands and prevents
+            overlapping previews.
+            <a
+              href="https://github.com/Muneer320/klicky/blob/master/SECURITY.md"
+              >Security model and private reporting →</a
+            >
+          </p>
+        </section>
+        <section id="performance">
+          <h2>Responsive by design.</h2>
+          <p>
+            Decoding, slicing and normalization happen at pack load. Keypress
+            playback reuses cached PCM and an existing output stream instead of
+            opening a device or decoding OGG for every press.
+          </p>
+          <p>
+            This does not guarantee a particular physical latency, CPU load or
+            memory footprint on every system. Device buffering, drivers,
+            Bluetooth and load matter. Internal dispatch timings and requested
+            buffer sizes do not measure physical keypress-to-audible delay.
+          </p>
+          <p>
+            Compare speakers or wired output when diagnosing an out-of-sync
+            feeling.
+            <a
+              href="https://github.com/Muneer320/klicky/blob/master/docs/BENCHMARKS.md"
+              >Read the measurement guide →</a
+            >
+          </p>
+        </section>
+        <section id="troubleshooting">
+          <h2>When the clicks go quiet.</h2>
+          <div class="questions">
+            <details>
+              <summary>No sound or intermittent missing sounds</summary>
+              <p>
+                Check state, pack, volume and selected output. In Windows,
+                Resume and try Retry audio. Compare diagnostics before/after a
+                problem from the same process; they contain aggregate counters.
+                Random missing ordinary key sounds are worth reporting even if
+                restarting helps.
+              </p>
+              <p>For Microsoft Store or Scoop, use <code>klicky status</code> and <code>klicky diagnostics</code>. For the standalone installer:</p>
+              <pre><code>&amp; "$env:LOCALAPPDATA\Programs\Klicky\klicky.exe" status
+&amp; "$env:LOCALAPPDATA\Programs\Klicky\klicky.exe" diagnostics</code></pre>
+            </details>
+            <details>
+              <summary>Linux input or startup problems</summary>
+              <pre><code>klicky status
+systemctl --user status klicky.service
+journalctl --user -u klicky.service -n 50 --no-pager</code></pre>
+              <p>
+                Confirm the keyboard-only udev rule; log out/in after permission
+                changes. Newly attached keyboards may need
+                <code>systemctl --user restart klicky.service</code>. Check
+                <code>command -v klicky</code> if a source binary shadows a
+                package. Wayland uses the same backend.
+              </p>
+            </details>
+            <details>
+              <summary>macOS input or missing menu</summary>
+              <p>
+                Grant Accessibility to the installed
+                <code>~/.local/bin/klicky</code>, not a development copy. Then
+                stop/start its service. Inspect daemon and helper separately:
+              </p>
+              <pre><code>~/.local/bin/klicky service status
+launchctl print "gui/$(id -u)/dev.klicky.daemon"
+launchctl print "gui/$(id -u)/dev.klicky.menu"</code></pre>
+              <p>
+                Reinstall a missing helper from the checkout. Quitting its menu
+                does not stop the daemon.
+              </p>
+            </details>
+            <details>
+              <summary>Windows starts late after sign-in</summary>
+              <p>
+                Windows can defer Startup-folder apps while busy. Open Klicky
+                from Start to use it sooner, then Resume if paused. Check Start
+                with Windows in the tray and Settings → Apps → Startup. Klicky
+                does not change the system-wide delay.
+              </p>
+            </details>
+            <details id="windows-security">
+              <summary>Windows Security blocks setup or the app</summary>
+              <p>
+                Stop setup and keep protection enabled. Do not add an exclusion
+                or restore a quarantined file just to finish. Note the
+                build/detection name, keep full logs private and use the
+                <a
+                  href="https://github.com/Muneer320/klicky/blob/master/SECURITY.md"
+                  >private reporting route</a
+                >. A suspected false positive needs confirmation. Antivirus
+                detections and unsigned-app reputation warnings are different
+                issues.
+              </p>
+            </details>
+            <details>
+              <summary>A pack or volume change did not apply</summary>
+              <p>
+                Check status, custom-pack precedence and daemon logs. Successful
+                live commands confirm loading, saving and activation; a timeout
+                needs investigation before retrying. Use controls instead of
+                editing active configuration. A rejected pack must not replace a
+                working one.
+              </p>
+            </details>
+          </div>
+          <p>
+            <a
+              href="https://github.com/Muneer320/klicky/blob/master/docs/TROUBLESHOOTING.md"
+              >More troubleshooting</a
+            >
+            ·
+            <a href="https://github.com/Muneer320/klicky/issues/new"
+              >Report a bug</a
+            >. Include OS, build, output and reproduction steps; you need not
+            share what you typed.
+          </p>
+        </section>
+        <section id="faq">
+          <h2>Good questions.</h2>
+          <div class="questions">
+            <details>
+              <summary>Can I use any keyboard?</summary>
+              <p>
+                Yes; a mechanical keyboard is optional. Firmware-only Fn actions
+                and some vendor keys may not emit supported keyboard events.
+              </p>
+            </details>
+            <details>
+              <summary>Can I use Bluetooth?</summary>
+              <p>
+                Yes, through the selected output. Bluetooth transport can add
+                delay that smaller app buffers cannot remove; compare speakers
+                or wired output.
+              </p>
+            </details>
+            <details>
+              <summary>Does it run in the background?</summary>
+              <p>
+                Yes. Linux/macOS setup enables login startup; Windows offers
+                opt-in startup. Native controls and service commands can stop
+                sounds or disable startup.
+              </p>
+            </details>
+            <details>
+              <summary>Is Klicky free?</summary>
+              <p>
+                The app is MIT-licensed and needs no subscription/account.
+                Third-party fonts and dependencies retain their licenses and
+                notices.
+              </p>
+            </details>
+            <details>
+              <summary>Is the mascot an app feature?</summary>
+              <p>
+                The character is our fictional visual identity. Klicky is a
+                sound utility, with no AI conversations, virtual-pet
+                obligations, typing rewards or streaks.
+              </p>
+            </details>
+          </div>
+        </section>
+        <section id="updates">
+          <h2>Keep your resident up to date.</h2>
+          <p>
+            Settings and custom sounds are preserved. Stop packaged Linux
+            processes before replacing the binary, including copies in other
+            signed-in sessions:
+          </p>
+          <pre><code># APT repository
+systemctl --user stop klicky.service
+sudo apt update &amp;&amp; sudo apt install --only-upgrade klicky
+systemctl --user start klicky.service</code></pre>
+          <p>
+            For Arch, install the newer release package instead of the APT
+            command. For source installs, rerun the download installer or update
+            the checkout and rerun the platform scripts, including the macOS
+            helper. Check Accessibility again if replacement stops macOS input.
+          </p>
+          <p>
+            Microsoft Store manages updates for its copy. For standalone Windows setup, run the newer installer. It verifies shutdown and preserves
+            the running/pause choice. Disable owned startup and quit before
+            replacing/moving a portable copy. Keep recovery material after a
+            failed update.
+            <a
+              href="https://github.com/Muneer320/klicky/blob/master/docs/WINDOWS.md#installation-and-recovery"
+              >Recovery details →</a
+            >
+          </p>
+        </section>
+        <section id="remove">
+          <h2>Until the next click.</h2>
+          <p>
+            Removal stops the app, disables owned login startup and removes
+            installed controls.
+            <strong>Download-helper removal keeps settings and custom sounds by default.</strong> Purge explicitly deletes them. Microsoft Store removal clears package-private data.
+          </p>
+          <h3>Microsoft Store</h3>
+          <p>Quit Klicky, then open Settings → Apps → Installed apps → Klicky → Uninstall. Back up custom sounds first: Store uninstall and Advanced options → Reset clear package-private data. Repair preserves it. Existing standalone files can remain outside the package. Use Windows Settings for the Store copy; the PowerShell helper below removes standalone installer copies.</p>
+          <h3>Linux / macOS</h3>
+          <div class="command">
+            <pre><code id="unix-remove">curl -fsSL https://klicky.muneer320.tech/uninstall.sh | bash</code></pre>
+            <button
+              class="copy"
+              data-copy="unix-remove"
+              hidden
+              aria-label="Copy Unix uninstall command"
+            >
+              Copy
+            </button>
+          </div>
+          <p>Also delete personal settings/sounds:</p>
+          <pre><code>curl -fsSL https://klicky.muneer320.tech/uninstall.sh | bash -s -- --purge</code></pre>
+          <p>
+            Linux handles the package/source copy, service, device rule, APT
+            source/key and supported Omarchy control. Other signed-in users must
+            stop packaged copies first. macOS unloads daemon/helper and removes
+            their binaries, LaunchAgents and menu images. Rust and Apple tools
+            remain; Accessibility permission can be removed manually.
+          </p>
+          <h3>Windows installer setup</h3>
+          <div class="command">
+            <pre><code id="win-remove">irm https://klicky.muneer320.tech/uninstall.ps1 | iex</code></pre>
+            <button
+              class="copy"
+              data-copy="win-remove"
+              hidden
+              aria-label="Copy Windows uninstall command"
+            >
+              Copy
+            </button>
+          </div>
+          <p>
+            Complete the native wizard. Also remove settings, custom sounds and
+            installer data:
+          </p>
+          <pre><code>&amp; ([scriptblock]::Create((irm https://klicky.muneer320.tech/uninstall.ps1))) -Purge</code></pre>
+          <p>
+            Use <code>-WhatIf</code> instead of <code>-Purge</code> to preview.
+            Failed/cancelled native removal keeps personal data. Settings → Apps
+            → Installed apps also has the uninstaller.
+          </p>
+          <h3>Windows portable copy</h3>
+          <p>
+            Disable that bundle's login startup in its tray, choose Quit and
+            delete only its extracted folder. The helper does not search drives
+            or delete arbitrary portable/development folders. After closing all
+            copies, its purge command can remove shared settings.
+            <a
+              href="https://github.com/Muneer320/klicky/blob/master/docs/INSTALLATION.md#uninstall"
+              >Complete removal guide →</a
+            >
+          </p>
+        </section>
+        <section id="contribute">
+          <h2>Help this little world grow.</h2>
+          <p>
+            Useful bug reports, accessible docs, sound packs and focused code
+            changes are welcome. Work on dedicated branches, explain the change
+            and validate affected platforms.
+          </p>
+          <ul>
+            <li>
+              <a
+                href="https://github.com/Muneer320/klicky/blob/master/CONTRIBUTING.md"
+                >Contributor setup and PR workflow</a
+              >
+            </li>
+            <li>
+              <a
+                href="https://github.com/Muneer320/klicky/blob/master/docs/ARCHITECTURE.md"
+                >Architecture and module map</a
+              >
+            </li>
+            <li>
+              <a
+                href="https://github.com/Muneer320/klicky/blob/master/docs/SOUND_PACKS.md"
+                >Sound-pack authoring</a
+              >
+            </li>
+            <li>
+              <a
+                href="https://github.com/Muneer320/klicky/blob/master/docs/WEBSITE.md#artwork"
+                >Artwork and exports</a
+              >
+            </li>
+            <li>
+              <a
+                href="https://github.com/Muneer320/klicky/blob/master/docs/PACKAGING.md#release-checklist"
+                >Release checklist</a
+              >
+            </li>
+            <li>
+              <a
+                href="https://github.com/Muneer320/klicky/blob/master/ACKNOWLEDGEMENTS.md"
+                >Credits and notices</a
+              >
+            </li>
+          </ul>
+          <p>
+            Built on
+            <a href="https://github.com/Sauhard74/klicky"
+              >Sauhard Gupta's original Klicky</a
+            >, with work by
+            <a href="https://muneer320.tech/">Muneer Alam</a> and contributors.
+            <a href="https://muneer320.tech/projects/klicky/"
+              >Read the engineering story</a
+            >
+            or the
+            <a
+              href="https://dev.to/muneer320/i-wanted-keyboard-sounds-on-linux-then-i-fell-down-the-audio-stack-3b1d"
+              >audio deep dive on DEV</a
+            >.
+          </p>
+        </section>
+      </div>
+    </main>
+    <footer class="site-footer">
+      <div class="wrap">
+        <div class="footer-top">
+          <div>
+            <a class="brand" href="./"><img src="assets/branding/klicky.svg" width="32" height="32" alt="" />Klicky</a>
+            <p>A little sound for every keystroke.</p>
+          </div>
+          <nav class="footer-links" aria-label="Footer">
+            <div class="footer-group">
+              <p class="footer-label">Project</p>
+              <ul role="list">
+                <li><a href="guide.html">Documentation</a></li>
+                <li><a href="privacy.html">Privacy</a></li>
+                <li><a href="https://github.com/Muneer320/klicky">Source</a></li>
+                <li><a href="https://github.com/Muneer320/klicky/releases">Releases</a></li>
+                <li><a href="https://github.com/Muneer320/klicky/issues">Get help</a></li>
+                <li><a href="https://github.com/sponsors/Muneer320">Sponsor</a></li>
+              </ul>
+            </div>
+            <div class="footer-group">
+              <p class="footer-label">Explore</p>
+              <ul role="list">
+                <li><a href="https://github.com/Muneer320/klicky/blob/master/docs/CHARACTER.md">Meet Klicky</a></li>
+                <li><a href="https://muneer320.tech/projects/klicky/">Engineering story</a></li>
+                <li><a href="https://dev.to/muneer320/i-wanted-keyboard-sounds-on-linux-then-i-fell-down-the-audio-stack-3b1d">Audio deep dive (DEV)</a></li>
+                <li><a href="https://alternativeto.net/software/klicky/about/">AlternativeTo</a></li>
+                <li><a href="https://www.pitchhut.com/project/klicky">PitchHut</a></li>
+                <li><a href="https://www.saashub.com/klicky">SaaSHub</a></li>
+              </ul>
+            </div>
+          </nav>
+        </div>
+        <div class="footer-bottom">
+          <p>Maintained by <a href="https://muneer320.tech/">Muneer Alam</a> and contributors.</p>
+          <ul class="footer-meta" role="list" aria-label="Acknowledgements">
+            <li><a href="https://github.com/Sauhard74/klicky">Original macOS project</a></li>
+            <li><a href="https://github.com/Muneer320/klicky/blob/master/ACKNOWLEDGEMENTS.md">Credits</a></li>
+            <li><a href="https://github.com/Muneer320/klicky/blob/master/LICENSE">MIT license</a></li>
+          </ul>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

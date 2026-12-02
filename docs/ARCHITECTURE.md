@@ -1,35 +1,38 @@
 # Architecture
 
-Klicky is a single-process daemon with platform-specific input capture and shared sound, playback, configuration, and command layers.
+Klicky uses one resident process per user session. Linux/macOS retain their Unix daemon and service lifecycle; Windows has a native tray coordinator with separate input, audio and control adapters. Sound-pack preparation and mixer-facing types are shared. The library entrypoint selects the platform at compile time.
+
+## Explicit updates
+
+`src/update.rs` supplies both CLIs and the Windows tray with stable-release checks and installation-channel detection. Checks use a bounded HTTPS curl request only after an explicit action. Windows tray network work runs on the metadata worker, away from input, audio and GUI callbacks. Confirmed updates are handed to the installation owner; source and unknown copies receive manual guidance. The update command never becomes a second package manager.
 
 ## Data flow
 
 ```mermaid
-sequenceDiagram
-    participant Keyboard
-    participant Input as Platform input backend
-    participant Channel as Key event channel
-    participant Daemon as Main daemon loop
-    participant Cache as PCM cache
-    participant Mixer as Rodio mixer
-    participant OS as OS audio backend
-
-    Keyboard->>Input: Physical key-down event
-    Input->>Input: Map platform code to pack key name
-    Input->>Channel: KeyEvent(name, timestamp)
-    Channel->>Daemon: Receive event
-    Daemon->>Cache: Lookup predecoded samples
-    Cache-->>Daemon: Shared PCM slice
-    Daemon->>Mixer: Add source with configured volume
-    Mixer->>OS: Fill persistent output stream
+flowchart LR
+    L[Linux evdev] --> U[Unix daemon]
+    M[macOS event taps] --> U
+    W[Windows Raw Input] --> C[Windows coordinator]
+    P[OGG + JSON pack] --> S[Shared decoding / slicing / normalization]
+    S --> PCM[Prepared PCM]
+    PCM --> U
+    PCM --> C
+    U --> R[Rodio persistent output]
+    C --> A[Rodio mixer / Windows CPAL renderer]
+    R --> O[Speakers or headphones]
+    A --> O
 ```
 
 ## Module map
 
 | Module | Responsibility |
 |---|---|
-| `src/main.rs` | CLI dispatch, daemon lifecycle, IPC handling, event draining, benchmark output |
-| `src/config.rs` | Config, sound-pack, PID, and socket paths |
+| `src/main.rs` | Thin executable entrypoint into the platform-selected library CLI |
+| `src/lib.rs` | Shared types and compile-time platform entrypoints |
+| `src/cli.rs` | Linux/macOS CLI dispatch |
+| `src/engine.rs` | Linux/macOS daemon lifecycle, IPC handling, event draining and benchmark output |
+| `src/config.rs` | Shared configuration fields and defaults |
+| `src/config/unix.rs` | Unix configuration persistence, pack roots and runtime paths |
 | `src/lifecycle.rs` | Persistent ownership lock, runtime cleanup, bounded shutdown and IPC readiness |
 | `src/service.rs` | systemd user service and macOS LaunchAgent management |
 | `src/ipc.rs` | JSON commands over a Unix domain socket |
@@ -39,6 +42,21 @@ sequenceDiagram
 | `src/media_keys.rs` | Supplementary macOS media-key event tap |
 | `src/soundpack.rs` | OGG decoding, per-key slicing, capped peak normalization, PCM caching |
 | `src/player.rs` | Persistent Rodio mixer, low-latency output configuration, overlapping playback |
+| `src/windows/runtime.rs` | Bounded Windows coordinator, transactional activation and confirmed component shutdown |
+| `src/windows/input.rs` | Passive Raw Input thread, per-device repeat tracking and bounded event delivery |
+| `src/windows/audio.rs` | Windows output supervision and route recovery |
+| `src/windows/audio/sink.rs` | Windows-only CPAL 0.18.2 output retaining the Rodio mixer |
+| `src/windows/transactions.rs` | Bounded asynchronous preparation, persistence and activation |
+| `src/windows/control.rs` | Typed commands, delivery receipts and verified native process-exit waits |
+| `src/windows/pipe.rs` | Current-logon protected local named-pipe transport |
+| `src/windows/desktop.rs` | Native notification-area frontend, asynchronous controls and message loop |
+| `src/windows/desktop/startup_worker.rs` | Owned asynchronous shortcut work and native exit confirmation before frontend teardown |
+| `src/windows/session.rs` | Initial unlocked-session verification and lock, disconnect, power and logoff gating |
+| `src/windows/cli.rs` | Windows CLI using verified control transport and ownership-guarded offline configuration |
+| `src/windows/bundle.rs` | Cross-session bundle reader lease retained through process exit |
+| `src/windows/startup.rs` | Per-user Startup shortcut ownership, atomic creation and exact-object removal |
+| `src/windows/service.rs` | Background desktop launch and verified bundle-specific lifecycle |
+| `src/bin/klicky-desktop.rs` | Windows GUI subsystem entrypoint; see the [Windows guide](WINDOWS.md) |
 
 ## Input backends
 
@@ -62,7 +80,13 @@ The included udev rule adds `uaccess` only to devices tagged with `ID_INPUT_KEYB
 
 ### macOS
 
-Standard keys use `rdev`, which is backed by a macOS event tap. A second session-level event tap handles function-row media behavior on Mac keyboards. Both paths emit the same internal key names used by Linux.
+Standard keys use `rdev`, which is backed by a macOS event tap. A second session-level event tap handles function-row media behavior on Mac keyboards. Both paths emit the same internal key names used by Linux. The supplementary listener in `src/media_keys.rs` filters system-defined media-key presses, maps them to the shared function-key names and re-enables its event tap after a timeout. The engine applies the function-key gain adjustment within the configured volume limits; mute remains silent. macOS input permissions still apply.
+
+### Windows
+
+A message-only window on a dedicated thread receives passive Raw Input. Mapping tracks pressed keys per device and suppresses repeats. The callback sends bounded events without decoding audio, persisting settings or logging key names. The coordinator discards stale/obsolete events and disables capture when the session is inactive, locked or suspending.
+
+The native tray frontend submits asynchronous controls. Sound-pack preparation and persistence run outside the coordinator and audio callback; activation follows successful preparation and persistence. Separate bounded input/control queues and reserved shutdown keep Quit responsive during load. Local control authenticates the current logon and retains the verified server process handle; a stop acknowledgement does not substitute for actual process exit.
 
 ## Sound-pack loading
 
@@ -81,7 +105,7 @@ No decoding, filesystem access, or device initialization occurs on a keypress.
 
 ## Audio output
 
-Rodio 0.22 owns one `MixerDeviceSink`. Klicky attempts fixed output buffers in this order:
+On Linux/macOS, Rodio 0.22 owns one `MixerDeviceSink`. Klicky attempts fixed output buffers in this order:
 
 ```text
 256 frames -> 512 frames -> 1024 frames -> device fallback
@@ -91,7 +115,11 @@ Smaller buffers reduce control latency but are not supported equally by every ba
 
 Every keypress creates a lightweight source cursor over an `Arc<Vec<i16>>`. Samples convert to `f32` as the mixer consumes them. Multiple key sounds can overlap naturally.
 
+Windows keeps the Rodio mixer but uses a Windows-only CPAL 0.18.2 renderer and a bounded voice pool. Endpoint-role notifications, stream errors and callback heartbeats drive recovery. Playback follows the default multimedia output and drops obsolete input during transitions. This adapter leaves the existing Linux/macOS output backend intact. Requested buffer sizes are not measured physical-to-audible latency.
+
 ## Concurrency
+
+### Linux/macOS
 
 ```mermaid
 flowchart TB
@@ -110,7 +138,21 @@ flowchart TB
     MAIN -->|sources| AUDIO
 ```
 
-The main loop drains IPC and key-event channels, then sleeps for 500 microseconds. Input callbacks only map a key, capture an `Instant`, and send a channel message.
+The Linux/macOS main loop drains IPC and key-event channels, then sleeps for 500 microseconds. Input callbacks only map a key, capture an `Instant`, and send a channel message. Windows instead uses an event-driven coordinator with bounded work batches; its UI, startup worker, pack worker, input thread and audio renderer have explicit shutdown coordination.
+
+### Windows
+
+```mermaid
+flowchart LR
+    INPUT[Raw Input thread] -->|bounded key events| CORE[Event-driven coordinator]
+    TRAY[Tray / CLI via local pipe] -->|bounded controls| CORE
+    CORE -->|prepare and persist| PACK[Pack worker]
+    PACK -->|prepared activation| CORE
+    CORE -->|voices| MIX[Rodio mixer / CPAL renderer]
+    SESSION[Desktop / session changes] --> CORE
+```
+
+Pack preparation and settings persistence stay outside the coordinator/audio callback. Session gating and generation changes invalidate obsolete input; output supervision handles route/stream recovery. The native frontend, startup worker, input and renderer participate in confirmed shutdown.
 
 ## Runtime files
 
@@ -136,11 +178,15 @@ macOS typically resolves under:
 ~/Library/Application Support/klicky/
 ```
 
+Windows EXE/ZIP installations store configuration/custom packs under `%LOCALAPPDATA%\Klicky`, with session-specific runtime ownership under `run\session-<id>`. Windows redirects newly created MSIX app data into the package's per-user data area; existing EXE data can remain in the host folder. See the [Store data lifecycle](WINDOWS_STORE.md#runtime-integration). Bundled packs resolve beside the executable, independently of its working directory. A retained `.klicky.bundle.lock` reader protects each active bundle through native process exit. The installer takes that marker exclusively before replacing/removing files; another logged-on session blocks mutation. The installer and its recovery behavior are described in the [Windows guide](WINDOWS.md).
+
 ## Known constraints
 
 - Linux input devices are discovered at daemon startup. A newly added keyboard requires a daemon restart, while a lost reader causes a systemd-managed process to restart and rediscover devices.
-- Physical audio-device replacement and suspend/resume need additional runtime testing after the Rodio 0.22 migration.
+- Linux/macOS physical audio-device replacement and suspend/resume need additional runtime testing after the Rodio 0.22 migration. Windows implements recovery, with its hardware matrix still under qualification.
 - Benchmark mode measures input callback to mixer dispatch, not microphone-observed audible latency.
-- Windows has no input backend.
+- Windows support targets Windows 11 x64 interactive desktops. Windows 10, ARM64, remote sessions and secure desktops are outside the supported desktop scope. See the [measurement guide](BENCHMARKS.md) for the distinction between internal timing and audible latency.
 
-These constraints are intentionally explicit. They should become focused issues rather than hidden claims of universal support.
+## Further reading
+
+For the development story behind the native input paths and audio-buffer choices, read [I Wanted Keyboard Sounds on Linux. Then I Fell Down the Audio Stack.](https://dev.to/muneer320/i-wanted-keyboard-sounds-on-linux-then-i-fell-down-the-audio-stack-3b1d). The [portfolio case study](https://muneer320.tech/projects/klicky/) follows the wider desktop and installation work.

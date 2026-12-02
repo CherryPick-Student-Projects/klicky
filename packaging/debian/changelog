@@ -1,3 +1,37 @@
+klicky (0.7.0-1) unstable; urgency=medium
+
+  * Add explicit channel-aware CLI updates and a Windows tray update check.
+  * Preserve playback choices through installer and package-manager handoffs.
+  * Declare curl for Linux update checks and reorganize public documentation.
+
+ -- Muneer Alam <muneer.alam320@gmail.com>  Sat, 21 Nov 2026 00:00:00 +0530
+
+klicky (0.6.1-1) unstable; urgency=medium
+
+  * Remove native Klicky Bar and legacy entries during full uninstallation.
+  * Keep legacy bar placement beside the clock and prevent duplicate controls.
+  * Simplify installation, Omarchy and distribution documentation.
+
+ -- Muneer Alam <muneer.alam320@gmail.com>  Mon, 16 Nov 2026 15:00:00 +0000
+
+klicky (0.6.0-1) unstable; urgency=medium
+
+  * Add Linux/macOS pause, resume and structured playback status.
+  * Add independent login-startup controls and expanded macOS menu controls.
+  * Add Klicky Bar for Omarchy with themed controls and remembered placement.
+  * Guard Arch package upgrades/removal while the packaged daemon is running.
+
+ -- Muneer Alam <muneer.alam320@gmail.com>  Mon, 16 Nov 2026 10:30:00 +0000
+
+klicky (0.5.0-1) unstable; urgency=medium
+
+  * Add native Windows desktop support alongside Linux and macOS.
+  * Preserve Unix platform backends behind shared library boundaries.
+  * Improve macOS installation, menu control and removal.
+  * Add one-command setup/removal and refresh documentation and branding.
+
+ -- Muneer Alam <muneer.alam320@gmail.com>  Fri, 06 Nov 2026 18:00:00 +0000
+
 klicky (0.4.0-1) unstable; urgency=medium
 
   * Harden daemon lifecycle with a persistent ownership lock and bounded stop.

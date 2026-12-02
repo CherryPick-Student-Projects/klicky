@@ -1,49 +1,54 @@
 # Website maintenance
 
-The public site and signed APT archive share `https://muneer320.github.io/klicky/`.
-The page is rendered from [the HTML template](../packaging/apt/index.html) by
-[the repository builder](../scripts/build-apt-repository.py). There is no frontend
-framework, JavaScript bundle, external font, or production dependency to install.
+Klicky's product site, field guide and signed APT archive share GitHub Pages at [klicky.muneer320.tech](https://klicky.muneer320.tech/). The archive also uses `https://muneer320.github.io/klicky/`.
 
-## Design and behavior
+## Source map
 
-The keycap, spring, and waveform are an original conceptual SVG illustration, not
-a screenshot, measured key-travel plot, or audio demo. Native `details` elements
-provide keyboard-accessible key and pack disclosures. CSS animates only the
-requested keypress; reduced-motion mode removes animation and transitions.
-The page supports light and dark color schemes.
+| Source | Purpose |
+|---|---|
+| [Landing template](../packaging/apt/index.html) | Mascot-led introduction, sound room, OS setup and archive links |
+| [Field guide](../packaging/apt/guide.html) | On-site installation, CLI/configuration, architecture and troubleshooting |
+| [Privacy policy](../packaging/apt/privacy.html) | Input handling, local data, diagnostics and hosting |
+| [Styles](../assets/website/site.css) | Shared responsive light/dark design and reduced-motion behavior |
+| [Small enhancement script](../assets/website/site.js) | Copy buttons and one-preview-at-a-time audio |
+| [Website media](../assets/website) | Optimized illustrations, sound previews and locally hosted Nunito font/license |
+| [Brand assets](../assets/branding) | Final mascot art, platform marks and social poster |
+| [Archive builder](../scripts/build-apt-repository.py) | Signed archive, pages, media and install/remove endpoints |
+| [Browser checker](../scripts/check-website.py) | Local preview, responsive checks, axe audit and screenshots |
 
-The builder replaces `PUBLIC_URL`, `LATEST_VERSION`, `VERSIONS`, and `FINGERPRINT`
-template markers, escaping dynamic metadata. Keep the four relative archive links
-intact: `klicky.sources`, both public key formats, and `dists/stable/InRelease`.
-Do not point them at the domain root: GitHub Pages serves them under `/klicky/`.
+There is no frontend framework, remote font service, account, analytics or global keyboard listener. The small script is progressive enhancement: commands remain visible and native audio/disclosures work without JavaScript. Audio never autoplays. The mascot's greeting is finite, with all animation disabled under reduced motion.
 
-The builder's `render_sources` function is the authoritative Deb822 definition;
-`klicky.sources` is generated into the publication output, not copied from a
-second static file.
+Keep the archive template markers `PUBLIC_URL`, `LATEST_VERSION`, `VERSIONS` and `FINGERPRINT`. The builder escapes dynamic metadata. Preserve relative links to `klicky.sources`, both signing-key formats and `dists/stable/InRelease`; the site must work at `/` and `/klicky/`.
 
-## Local checks
+`copy_site_assets` publishes the curated website/branding folders, field guide, privacy policy and four install/remove scripts. The preferred social image is `/assets/social-preview.jpg`; `/assets/social-preview.png` remains compatible with older links. Both are 1280 × 640 and under 1 MB. The builder publishes only the curated asset directories.
 
-For an interactive local preview with Python alone:
+## Artwork
+
+The [asset library](../assets/branding) contains the shared SVG/PNG marks, mascot illustrations, wordmarks and social poster. [Meet Klicky](CHARACTER.md) describes the character. Optimized site images live in `assets/website/mascot`; native application icons are committed under `assets/branding` and `packaging/windows`.
+
+To regenerate PNG/ICO and macOS template icons after changing their SVG sources:
+
+```sh
+npm ci --prefix tools/branding --ignore-scripts
+npm run --prefix tools/branding build
+```
+
+The pinned resvg exporter uses the colour mark for PNG/ICO and the monochrome mark for macOS templates. The branding workflow checks generated files against Git. Normal Cargo builds use the committed icons and do not require Node. Keep font and demo attributions with their assets; see [acknowledgements](../ACKNOWLEDGEMENTS.md).
+
+## Preview and validate
 
 ```bash
 python -B scripts/check-website.py --serve
 ```
 
-Open the printed local `/klicky/` URL. Stop with Ctrl+C. The preview serves the
-page only; use the published site to inspect archive downloads.
-
-From the repository root:
+Open the printed URL. It serves real pages/assets/scripts, not installers or placeholder package downloads. Stop with Ctrl+C.
 
 ```bash
-PYTHONUTF8=1 python -B scripts/check-docs.py
-PYTHONUTF8=1 python -B -m unittest scripts/test_apt_repository.py
+python -B scripts/check-docs.py
+python -B -m unittest scripts/test_apt_repository.py
 ```
 
-On PowerShell, set `$env:PYTHONUTF8 = '1'` first and run the Python commands
-without the environment prefix.
-
-Optional browser checks require the Python Playwright package and its Chromium:
+For browser QA, install Python Playwright and Chromium once:
 
 ```bash
 python -m pip install playwright
@@ -51,37 +56,26 @@ python -m playwright install chromium
 python -B scripts/check-website.py
 ```
 
-The browser check renders the actual template in memory and serves it locally at
-`/klicky/`. It checks viewport overflow, fragment links, keyboard disclosure
-controls, focus visibility, reduced motion, and console errors. Screenshots are
-written under ignored `target/website-review/`. It does not sign an archive,
-deploy anything, or substitute dummy archive downloads. Unit tests check the
-archive-link contract; the Linux APT integration test checks the actual builder.
+The checker exercises landing/guide at 320, 360, 768 and 1440px in light/dark mode: overflow, fragment links, keyboard focus, disclosures, real image loading, native audio and reduced motion. Screenshots go to ignored `target/website-review`. A local axe-core bundle at `target/website-review/axe.min.js` enables the WCAG audit. The tool is not shipped with the website.
 
-If a local axe-core browser bundle is supplied at
-`target/website-review/axe.min.js`, the browser check also runs its WCAG A/AA
-rules. The audit used axe-core 4.10.3. It is a local test tool only and is never
-included in the published page. Automated checks do not replace screen-reader
-and visual review.
-
-For a formatting check without adding project dependencies:
+To rebuild sound examples:
 
 ```bash
-npx --yes prettier@3.6.2 --check packaging/apt/index.html
+python tools/website/export-previews.py
 ```
 
-There is no separate TypeScript, frontend build, or application lint task. The
-production build is `build-apt-repository.py`; use the existing Linux integration
-test with a real `.deb` when changing the template or builder.
+Use `--ffmpeg /path/to/ffmpeg` if needed. Examples are offline sample sequences with the app's normalization target/gain cap, not physical typing measurements. No microphone recording is made.
 
-## Publication is a separate action
+## Publication
 
-Changing this template does not deploy the page. The existing APT workflow builds
-and deploys the entire archive, including this page. See the
-[APT publication guide](APT_REPOSITORY.md#publication) before an explicitly
-approved deployment. Do not dispatch it merely to preview a design: it replaces
-the public repository with the selected release's package.
+The Pages/APT workflow rebuilds the complete signed archive, verifies retained package history and keeps CNAME. Do not deploy the landing HTML alone or replace this with a generic static-site workflow. See [APT maintenance](MAINTAINING_APT.md).
 
-At the next release, review the page's explicit v0.3.0 links, source-versus-release
-callout, and installation guidance alongside the README. Dynamic package metadata
-does not automatically update this editorial copy.
+The custom-domain CNAME points to `muneer320.github.io`; GitHub Pages must retain the same domain and HTTPS setting. Installation endpoints are `/install.sh` and `/install.ps1`; removal uses `/uninstall.sh` and `/uninstall.ps1`.
+
+Publishing website changes does not publish application releases or update installed icons. Keep version/download wording aligned with real release assets. The APT release-event path skips prereleases, and candidate builds do not publish a release.
+
+## Search metadata
+
+The pages contain canonical URLs, a sitemap, crawlable links and SoftwareApplication/Person structured data. Keep these consistent with visible product and installation information. Use the shared social poster and relative asset paths so links work on both the custom domain and GitHub Pages.
+
+Google's [search and AI-feature guidance](https://developers.google.com/search/docs/appearance/ai-features) covers crawlability and helpful content; no special AI schema is required. Keep ratings, performance figures and package-manager availability grounded in the released product.

@@ -12,6 +12,10 @@ use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::MetadataOptions;
 use symphonia::core::probe::Hint;
 
+#[cfg(target_os = "windows")]
+#[path = "soundpack/bounded.rs"]
+mod bounded;
+
 const TARGET_PEAK: f32 = i16::MAX as f32 * 0.85;
 const MAX_NORMALIZATION_GAIN: f32 = 6.0;
 
@@ -163,5 +167,40 @@ mod tests {
         let mut loud = [30000, -30000];
         normalize_samples(&mut loud);
         assert_eq!(loud, [30000, -30000]);
+    }
+
+    #[test]
+    fn normalization_accepts_empty_input() {
+        let mut empty: [i16; 0] = [];
+        normalize_samples(&mut empty);
+        assert!(empty.is_empty());
+    }
+
+    #[test]
+    fn normalization_keeps_silence_silent() {
+        let mut silence = [0i16; 64];
+        normalize_samples(&mut silence);
+        assert!(silence.iter().all(|sample| *sample == 0));
+    }
+
+    #[test]
+    fn normalization_leaves_full_scale_samples_untouched() {
+        for original in [
+            [i16::MAX, i16::MAX],
+            [i16::MIN, i16::MIN],
+            [i16::MIN, i16::MAX],
+            [i16::MAX, i16::MIN],
+        ] {
+            let mut samples = original;
+            normalize_samples(&mut samples);
+            assert_eq!(samples, original);
+        }
+    }
+
+    #[test]
+    fn normalization_keeps_silence_next_to_a_full_scale_sample() {
+        let mut samples = [0, 0, i16::MIN, 0, i16::MAX, 0];
+        normalize_samples(&mut samples);
+        assert_eq!(samples, [0, 0, i16::MIN, 0, i16::MAX, 0]);
     }
 }

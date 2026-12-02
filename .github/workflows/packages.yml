@@ -1,17 +1,32 @@
 name: Packages
 
 on:
+  workflow_call:
   push:
+    branches: [master]
   pull_request:
 
 permissions:
   contents: read
 
+concurrency:
+  group: packages-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  scope:
+    uses: ./.github/workflows/ci-scope.yml
+
   debian-package:
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.packages != 'false' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - name: Require successful scope detection
+        env:
+          SCOPE_RESULT: ${{ needs.scope.result }}
+        run: test "$SCOPE_RESULT" = success
+      - uses: actions/checkout@v7
       - name: Install dependencies
         run: |
           sudo apt-get update
@@ -26,7 +41,8 @@ jobs:
           lintian --suppress-tags initial-upload-closes-no-bugs "$deb"
           root=$(mktemp -d)
           dpkg-deb -x "$deb" "$root"
-          test "$("$root/usr/bin/klicky" --version)" = "klicky 0.4.0"
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
+          test "$("$root/usr/bin/klicky" --version)" = "klicky $version"
           test -f "$root/usr/lib/systemd/user/klicky.service"
           test -f "$root/usr/lib/udev/rules.d/70-klicky.rules"
           test -f "$root/usr/share/man/man1/klicky.1.gz"
@@ -34,18 +50,24 @@ jobs:
           XDG_CONFIG_HOME="$root/config" \
             KLICKY_SYSTEM_SOUNDS_DIR="$root/usr/share/klicky/sounds" \
             "$root/usr/bin/klicky" list
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: klicky-debian-amd64
           path: target/debian/klicky_*_amd64.deb
           if-no-files-found: error
+          retention-days: 14
 
   apt-repository:
-    needs: debian-package
+    needs: [scope, debian-package]
+    if: ${{ !cancelled() && needs.scope.outputs.packages != 'false' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v5
+      - name: Require successful package build
+        env:
+          PACKAGE_RESULT: ${{ needs.debian-package.result }}
+        run: test "$PACKAGE_RESULT" = success
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: klicky-debian-amd64
           path: dist
@@ -62,14 +84,20 @@ jobs:
             --exercise-history-retention "$package"
 
   arch-package:
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.packages != 'false' }}
     runs-on: ubuntu-latest
     container: archlinux:latest
     env:
       SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
+      - name: Require successful scope detection
+        env:
+          SCOPE_RESULT: ${{ needs.scope.result }}
+        run: test "$SCOPE_RESULT" = success
       - name: Install dependencies
         run: pacman -Syu --noconfirm base-devel git rust alsa-lib systemd namcap python
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Prepare unprivileged builder
         run: |
           useradd -m builder
@@ -104,12 +132,14 @@ jobs:
           namcap PKGBUILD
           namcap "$package"
           pacman -U --noconfirm "$package"
-          test "$(klicky --version)" = "klicky 0.4.0"
+          version=$(python -c 'import tomllib; print(tomllib.load(open("../../Cargo.toml", "rb"))["package"]["version"])')
+          test "$(klicky --version)" = "klicky $version"
           test "$(find /usr/share/klicky/sounds -name sound.ogg | wc -l)" -eq 10
           systemd-analyze verify /usr/lib/systemd/user/klicky.service
           klicky list
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: klicky-arch-x86_64
           path: packaging/arch/klicky-*.pkg.tar.zst
           if-no-files-found: error
+          retention-days: 14

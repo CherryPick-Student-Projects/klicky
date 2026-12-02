@@ -1,42 +1,155 @@
 name: CI
 
 on:
+  workflow_call:
   push:
+    branches: [master]
   pull_request:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  check:
-    name: ${{ matrix.os }}
+  scope:
+    uses: ./.github/workflows/ci-scope.yml
+
+  omarchy-plugin:
+    needs: scope
+    if: needs.scope.outputs.native != 'false'
+    name: Omarchy plugin export
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install QML syntax tools
+        run: sudo apt-get update && sudo apt-get install -y qt6-declarative-dev-tools
+      - name: Parse QML and export the curated candidate
+        run: |
+          for source in packaging/omarchy-bar/*.qml; do
+            /usr/lib/qt6/bin/qmlformat "$source" > /dev/null
+          done
+          python3 scripts/export-omarchy-plugin.py "$RUNNER_TEMP/klicky-bar"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: klicky-bar-development-candidate
+          path: ${{ runner.temp }}/klicky-bar/
+          if-no-files-found: error
+
+  macos-installation:
+    needs: scope
+    if: needs.scope.outputs.native != 'false'
+    name: macOS lifecycle (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the native app and menu helper
+        run: |
+          uname -sm
+          ./scripts/install-macos.sh --no-start
+          ./scripts/install-macos-menu-bar.sh
+          launchctl print "gui/$(id -u)/dev.klicky.menu"
+      - name: Exercise offline CLI configuration
+        run: |
+          "$HOME/.local/bin/klicky" --version
+          "$HOME/.local/bin/klicky" list
+          "$HOME/.local/bin/klicky" switch cherrymx-blue-pbt
+          "$HOME/.local/bin/klicky" volume 0.4
+          "$HOME/.local/bin/klicky" status
+          shasum -a 256 "$HOME/Library/Application Support/klicky/config.toml" > "$RUNNER_TEMP/klicky-config.sha256"
+      - name: Remove while preserving settings, then purge
+        run: |
+          ./scripts/uninstall.sh
+          test ! -e "$HOME/.local/bin/klicky"
+          test ! -e "$HOME/.local/bin/klicky-menu"
+          test ! -e "$HOME/Library/LaunchAgents/dev.klicky.menu.plist"
+          shasum -a 256 --check "$RUNNER_TEMP/klicky-config.sha256"
+          ./scripts/install-macos.sh --no-start
+          ./scripts/uninstall.sh --purge
+          test ! -e "$HOME/Library/Application Support/klicky"
+      - name: Clean up a partial installation
+        if: always()
+        run: |
+          if [[ -e "$HOME/.local/bin/klicky" || -e "$HOME/.local/bin/klicky-menu" ]]; then
+            ./scripts/uninstall.sh --purge
+          fi
+
+  powershell:
+    needs: scope
+    if: needs.scope.outputs.native != 'false'
+    name: PowerShell syntax
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Parse PowerShell scripts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($file in Get-ChildItem -Path scripts,src/update -Filter '*.ps1') {
+            $tokens = $null
+            $errors = $null
+            $null = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$errors)
+            if ($errors.Count -ne 0) { throw "$($file.Name): $errors" }
+          }
+
+  check:
+    needs: scope
+    if: ${{ !cancelled() }}
+    name: ${{ matrix.os }}
+    # Keep required names without queueing a macOS VM for prose/website edits.
+    runs-on: ${{ needs.scope.outputs.native == 'false' && 'ubuntu-latest' || matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
 
     steps:
-      - uses: actions/checkout@v5
+      - name: Require successful scope detection
+        env:
+          SCOPE_RESULT: ${{ needs.scope.result }}
+        run: test "$SCOPE_RESULT" = success
+      - uses: actions/checkout@v7
+        if: matrix.os == 'ubuntu-latest' || needs.scope.outputs.native == 'true'
+      - name: Install shell linter
+        if: matrix.os == 'ubuntu-latest'
+        run: sudo apt-get update && sudo apt-get install -y shellcheck
       - name: Install Linux dependencies
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libasound2-dev shellcheck
+        if: matrix.os == 'ubuntu-latest' && needs.scope.outputs.native == 'true'
+        run: sudo apt-get install -y libasound2-dev
       - name: Install Rust components
+        if: matrix.os == 'ubuntu-latest' || needs.scope.outputs.native == 'true'
         run: rustup component add clippy rustfmt
       - name: Check formatting
+        if: matrix.os == 'ubuntu-latest'
         run: cargo fmt --check
       - name: Check documentation
-        run: python3 scripts/check-docs.py
-      - name: Check shell scripts
-        if: runner.os == 'Linux'
+        if: matrix.os == 'ubuntu-latest'
         run: |
-          bash -n scripts/*.sh
-          shellcheck scripts/*.sh
+          python3 scripts/check-docs.py
+          python3 -B -m unittest scripts/test_check_docs.py scripts/test_ci_scope.py
+      - name: Check Linux installer lifecycle
+        if: matrix.os == 'ubuntu-latest'
+        run: python3 -B -m unittest scripts/test_install_lifecycle.py
+      - name: Check shell scripts
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          for script in scripts/*.sh packaging/omarchy-bar/*.sh src/update/*.sh; do bash -n "$script"; done
+          shellcheck scripts/*.sh packaging/omarchy-bar/*.sh src/update/*.sh
       - name: Check macOS menu bar helper
-        if: runner.os == 'macOS'
-        run: swiftc packaging/macos/KlickyMenu.swift -o /tmp/klicky-menu-check
+        if: matrix.os == 'macos-latest' && needs.scope.outputs.native == 'true'
+        run: |
+          swiftc packaging/macos/KlickyMenu.swift -o /tmp/klicky-menu-check
+          python3 -B scripts/test-macos-menu.py
       - name: Check GitHub Actions workflows
-        if: runner.os == 'Linux'
+        if: matrix.os == 'ubuntu-latest'
         run: |
           curl -fsSLo /tmp/actionlint.tar.gz \
             https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
@@ -45,16 +158,14 @@ jobs:
             '/tmp/actionlint.tar.gz' | sha256sum --check
           tar -xzf /tmp/actionlint.tar.gz -C /tmp actionlint
           /tmp/actionlint -ignore 'SC2016:'
-      - name: Check
-        run: cargo check --all-targets
       - name: Test
-        run: cargo test
+        if: needs.scope.outputs.native == 'true'
+        run: cargo test --locked
       - name: Lint
-        run: cargo clippy --all-targets --all-features -- -D warnings
-      - name: Build release
-        run: cargo build --release
+        if: needs.scope.outputs.native == 'true'
+        run: cargo clippy --locked --all-targets --all-features -- -D warnings
       - name: Check systemd unit
-        if: runner.os == 'Linux'
+        if: matrix.os == 'ubuntu-latest' && needs.scope.outputs.native == 'true'
         run: |
-          install -Dm755 target/release/klicky "$HOME/.local/bin/klicky"
+          install -Dm755 target/debug/klicky "$HOME/.local/bin/klicky"
           systemd-analyze --user verify packaging/systemd/klicky.service
