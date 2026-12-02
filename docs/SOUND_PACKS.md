@@ -12,12 +12,97 @@ my-pack/
 └── sound.ogg
 ```
 
-Install a pack by copying its directory into the Klicky sound directory:
+Install a pack by copying its directory into your user sound directory, then select it. The steps below use a pack folder named `my-pack` in the current directory.
+
+### Linux
+
+Klicky uses `$XDG_CONFIG_HOME/klicky/sounds`, normally `~/.config/klicky/sounds`:
 
 ```bash
-cp -R my-pack ~/.config/klicky/sounds/
-klicky switch my-pack
+sounds="${XDG_CONFIG_HOME:-$HOME/.config}/klicky/sounds"
+if [ -e "$sounds/my-pack" ] || [ -L "$sounds/my-pack" ]; then
+    printf '%s\n' 'my-pack already exists; follow "Update a custom pack" below.'
+else
+    mkdir -p "$sounds" && cp -R my-pack "$sounds/" && klicky switch my-pack
+fi
 ```
+
+### macOS
+
+```bash
+sounds="$HOME/Library/Application Support/klicky/sounds"
+if [ -e "$sounds/my-pack" ] || [ -L "$sounds/my-pack" ]; then
+    printf '%s\n' 'my-pack already exists; follow "Update a custom pack" below.'
+else
+    mkdir -p "$sounds" && cp -R my-pack "$sounds/" && klicky switch my-pack
+fi
+```
+
+### Windows (PowerShell)
+
+Choose the setup block for your installation before running the shared copy commands.
+
+**Standalone installer, portable or Scoop:** these use `%LOCALAPPDATA%\Klicky\sounds`. Set `$klicky` to the CLI for your install method:
+
+```powershell
+$klicky = Join-Path $env:LOCALAPPDATA 'Programs\Klicky\klicky.exe'  # standalone installer (works without PATH)
+# $klicky = 'klicky'                                              # Scoop
+# $klicky = '.\klicky.exe'                                        # portable copy, run from its folder
+$sounds = Join-Path $env:LOCALAPPDATA 'Klicky\sounds'
+```
+
+**Microsoft Store:** for a new Store installation, use this setup block instead:
+
+```powershell
+$klicky = 'klicky'
+$sounds = Join-Path $env:LOCALAPPDATA 'Packages\MuneerAlam.Klicky_zj8ab2whxa2g0\LocalCache\Local\Klicky\sounds'
+```
+
+Store Reset and uninstall delete this [package-private folder](WINDOWS.md#files-and-custom-sounds), so back up your custom packs first. Existing standalone data can remain in the shared folder when switching installation methods; see that guide before choosing the path.
+
+With `$klicky` and `$sounds` set by the matching block above, copy the pack and select it. This block keeps your chosen sounds path:
+
+```powershell
+$destination = Join-Path $sounds 'my-pack'
+if (Test-Path -LiteralPath $destination -ErrorAction Stop) {
+    Write-Warning 'my-pack already exists; follow "Update a custom pack" below.'
+} else {
+    New-Item -ItemType Directory -Force -Path $sounds -ErrorAction Stop | Out-Null
+    Copy-Item -Recurse -LiteralPath '.\my-pack' -Destination $sounds -ErrorAction Stop
+    & $klicky switch my-pack
+}
+```
+
+### Remove a custom pack
+
+Switch to another pack first, and delete your pack's folder only if the switch succeeds. `klicky list` shows the available names. Never delete bundled or package-managed packs.
+
+Linux:
+
+```bash
+klicky switch eg-oreo && rm -r -- "${XDG_CONFIG_HOME:-$HOME/.config}/klicky/sounds/my-pack"
+```
+
+macOS:
+
+```bash
+klicky switch eg-oreo && rm -r -- "$HOME/Library/Application Support/klicky/sounds/my-pack"
+```
+
+Windows, with `$klicky` and `$sounds` set as above:
+
+```powershell
+& $klicky switch eg-oreo
+if ($? -and $LASTEXITCODE -eq 0) {
+    Remove-Item -Recurse -LiteralPath (Join-Path $sounds 'my-pack')
+} else {
+    Write-Warning 'Switch failed; my-pack was not removed.'
+}
+```
+
+### Update a custom pack
+
+Back up the old custom pack, remove it using the steps above, then copy the new version and switch back to it. The installation examples refuse an existing `my-pack` destination so that copying cannot merge into it, overwrite its files or leave stale files behind.
 
 Linux distribution packages can install shared packs under `/usr/share/klicky/sounds`. User packs take precedence over system packs with the same directory name. This allows local customization without modifying package-managed files.
 
