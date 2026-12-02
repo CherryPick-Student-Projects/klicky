@@ -10,7 +10,7 @@ Klicky's product site, field guide and signed APT archive share GitHub Pages at 
 | [Field guide](../packaging/apt/guide.html) | On-site installation, CLI/configuration, architecture and troubleshooting |
 | [Privacy policy](../packaging/apt/privacy.html) | Input handling, local data, diagnostics and hosting |
 | [Styles](../assets/website/site.css) | Shared responsive light/dark design and reduced-motion behavior |
-| [Small enhancement script](../assets/website/site.js) | Copy buttons and one-preview-at-a-time audio |
+| [Small enhancement script](../assets/website/site.js) | Install tabs (including links such as `#windows-scoop`), copy buttons and one-preview-at-a-time audio |
 | [Website media](../assets/website) | Optimized illustrations, sound previews and locally hosted Nunito font/license |
 | [Brand assets](../assets/branding) | Final mascot art, platform marks and social poster |
 | [Archive builder](../scripts/build-apt-repository.py) | Signed archive, pages, media and install/remove endpoints |
