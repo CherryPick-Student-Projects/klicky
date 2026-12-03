@@ -70,7 +70,7 @@ Removal removes only unchanged files recorded by this installer from their activ
 
 KDE Plasma and LXQt provide compatible tray hosts. GNOME Shell needs a separately installed, compatible AppIndicator/StatusNotifier extension; GNOME setup is tracked in [#204](https://github.com/Muneer320/klicky/issues/204). This change does not ship an extension. Bare i3 or another bar needs an SNI host or a separate CLI-based adapter.
 
-Use `klicky-tray --help` for direct-run options. An absent tray host fails with guidance by default; `--wait-for-tray` stays available until a host appears. If a host disappears after registration, the helper waits for it to return while playback remains unchanged. A missing icon or unreadable menu can be desktop-theme specific: the installer supplies an absolute PNG path, while direct runs default to the `input-keyboard` theme icon.
+Use `klicky-tray --help` for direct-run options. An absent tray host fails with guidance by default; `--wait-for-tray` stays available until a host appears. If a host disappears after registration, the helper waits for it to return while playback remains unchanged. Direct runs include the Klicky logo as embedded pixmaps; the installer also supplies an absolute PNG path. `--icon NAME_OR_PATH` keeps an explicit theme-name or image-path override, with embedded artwork available to hosts as a fallback. Menu rendering and icon-name preference can vary by tray host.
 
 Native desktop, theme, keyboard-accessibility and hardware typing checks must be recorded separately from protocol tests. X11 virtual-display tests do not establish Wayland, GNOME, physical audio routing or input-to-audible latency support. Leave those qualifications visibly unfinished until performed.
 

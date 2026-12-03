@@ -21,6 +21,7 @@ local_binary="$HOME/.local/bin/klicky"
 remove_omarchy() {
   shell_config="$HOME/.config/omarchy/shell.json"
   module="$HOME/.config/omarchy/bar/modules/klicky.qml"
+  module_icon="$HOME/.config/omarchy/bar/modules/KlickyIcon.qml"
   plugin="$HOME/.config/omarchy/plugins/io.github.muneer320.klicky-bar"
   if [[ -e $plugin || -L $plugin ]]; then
     command -v omarchy >/dev/null 2>&1 || die 'Omarchy is needed to remove Klicky Bar. Remove that plugin before retrying.'
@@ -56,7 +57,7 @@ PY
       fi
     fi
   fi
-  rm -f -- "$module"
+  rm -f -- "$module" "$module_icon"
 }
 
 unload_agent() {

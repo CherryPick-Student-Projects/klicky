@@ -52,6 +52,7 @@ To remove only this toggle, remove the `klicky` entries from `bar.layout` in `~/
 
 ```bash
 rm -f ~/.config/omarchy/bar/modules/klicky.qml
+rm -f ~/.config/omarchy/bar/modules/KlickyIcon.qml
 omarchy restart shell
 ```
 
