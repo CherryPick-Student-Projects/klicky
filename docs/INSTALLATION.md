@@ -97,11 +97,13 @@ curl -fsSL https://klicky.muneer320.tech/install.sh | bash
 
 Setup downloads the source, prepares missing Rust and Apple build tools, installs Klicky and its menu bar control, and starts them. It enables login startup too. Approve Apple's build-tools dialog if shown; the installer waits for it to finish. First setup can take several minutes. Apple may request administrator approval for its tools; Klicky itself is installed for your user.
 
-macOS requires you to allow `~/.local/bin/klicky` in **System Settings → Privacy & Security → Accessibility**. If startup fails, the installer opens that pane and shows the installed file in Finder. Add it with **+**, leave Terminal open, and setup retries for up to ten minutes. If an error persists after permission is granted, consult [troubleshooting](TROUBLESHOOTING.md#macos); setup reports the error rather than claiming success.
+If ordinary keys are silent, check **System Settings → Privacy & Security → Input Monitoring** for `~/.local/bin/klicky`. A responsive service can open the audio stream while macOS blocks keyboard events. If macOS prompts for **Accessibility** (called **Device Control and Data Access** on some versions), use the same installed file. If startup fails, the installer shows the file in Finder and retries for up to ten minutes. See [macOS troubleshooting](TROUBLESHOOTING.md#macos) for permission and restart steps.
 
 The menu offers Pause/Resume, Volume, Sound Pack, Refresh Sound Packs, Start/Stop Klicky and Start Klicky at Login. Volume zero mutes without pausing. Quitting the menu helper leaves the daemon running. Changing login startup preserves current playback. Menu actions run asynchronously; failures appear in the menu. Refresh Status retries a failed check. The helper checks for CLI changes every two seconds and when reopened.
 
-Install the CLI and helper from the same revision. `KLICKY_MENU_CLI` and `KLICKY_MENU_ICON` launcher overrides remain supported. Output-device selection, unavailable-device recovery and Retry Audio depend on the separate output-routing backend and are not included in these playback controls. See [macOS menu checks](../CONTRIBUTING.md#macos-menu-checks).
+Source builds after v0.7.0 add **Audio Output**: follow the macOS default or remember a Core Audio output, inspect availability, and retry without clearing Pause. Output actions require a responsive running engine and its advertised capabilities. A disconnected remembered device stays selected and silent until it returns or you choose another output. Duplicate device names have separate entries; hover to inspect their stable IDs. **Refresh Audio Outputs** reloads the list, and reopening the menu refreshes it too.
+
+Install the CLI and helper from the same revision. An older or unavailable audio backend disables only the new audio controls; existing playback/service controls remain available when their status can be read. `KLICKY_MENU_CLI` and `KLICKY_MENU_ICON` launcher overrides remain supported. See [macOS menu checks](../CONTRIBUTING.md#macos-menu-checks).
 
 To skip the menu bar helper:
 

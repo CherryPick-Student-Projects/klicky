@@ -26,7 +26,7 @@ pub(crate) struct PcmSource {
 }
 
 impl PcmSource {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     pub(crate) fn cancel_with(&mut self, generation: Arc<AtomicU64>, expected: u64) {
         self.cancellation = Some((generation, expected));
     }

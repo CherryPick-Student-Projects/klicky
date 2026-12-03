@@ -89,6 +89,81 @@ extension KlickyMenu {
             RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.01))
         }
         precondition(!busy && lastError == nil, "Native menu action did not finish successfully")
+        let unavailableAudio = entry("Audio Output").submenu!
+        precondition(entry("Audio controls unavailable", in: unavailableAudio).isEnabled == false)
+        precondition(entry("Resume").isEnabled && entry("Stop Klicky").isEnabled)
+    }
+
+    func testAudioMenu(mode: URL, arguments: URL, queries: URL) throws {
+        item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        defer { NSStatusBar.system.removeStatusItem(item) }
+        menu.autoenablesItems = false
+        item.menu = menu
+
+        func settle() {
+            let deadline = ProcessInfo.processInfo.systemUptime + 5
+            while busy && ProcessInfo.processInfo.systemUptime < deadline {
+                RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.01))
+            }
+            precondition(!busy, "Audio menu did not finish its pending work")
+        }
+        func outputMenu() -> NSMenu { menu.item(withTitle: "Audio Output")!.submenu! }
+        func click(_ entry: NSMenuItem) {
+            let parent = entry.menu!
+            precondition(entry.isEnabled)
+            parent.performActionForItem(at: parent.index(of: entry))
+            settle()
+        }
+        func choices() -> [NSMenuItem] {
+            outputMenu().items.filter {
+                let args = $0.representedObject as? [String]
+                return args?.first == "audio" && args?.dropFirst().first == "select"
+            }
+        }
+
+        try "working".write(to: mode, atomically: true, encoding: .utf8)
+        request(nil, refreshOutputs: true)
+        settle()
+        let duplicateChoices = choices()
+        precondition(duplicateChoices.count == 2)
+        precondition(duplicateChoices[0].title != duplicateChoices[1].title)
+        let missing = outputMenu().item(withTitle: "missing-device (Unavailable)")!
+        precondition(missing.state == .on && !missing.isEnabled)
+        click(duplicateChoices[1])
+        let selection = try String(contentsOf: arguments, encoding: .utf8)
+        precondition(selection == "audio\nselect\n--backend\ncore-audio\n--id\nsecond device\n")
+        precondition(choices()[1].state == .on && choices()[0].state == .off)
+        click(outputMenu().item(withTitle: "Retry Audio")!)
+        let retry = try String(contentsOf: arguments, encoding: .utf8)
+        precondition(retry == "audio\nretry\n")
+        precondition(state?.paused == true && audio?.manual_paused == true)
+
+        try "".write(to: queries, atomically: true, encoding: .utf8)
+        request(nil, refreshOutputs: true)
+        request(["audio", "retry"])
+        request(["audio", "follow-default"])
+        request(nil, refreshOutputs: true)
+        request(nil, refreshOutputs: true)
+        precondition(menu.item(withTitle: "Quit Menu Bar App")!.isEnabled)
+        settle()
+        let queuedAction = try String(contentsOf: arguments, encoding: .utf8)
+        let refreshes = try String(contentsOf: queries, encoding: .utf8)
+        precondition(queuedAction == "audio\nretry\n")
+        precondition(refreshes == "outputs\noutputs\n")
+        precondition(state?.paused == true && audio?.manual_paused == true)
+
+        for failure in ["malformed", "oversized"] {
+            try failure.write(to: mode, atomically: true, encoding: .utf8)
+            click(outputMenu().item(withTitle: "Refresh Audio Outputs")!)
+            precondition(choices().isEmpty)
+            precondition(audioError != nil && outputMenu().items.contains { $0.title.hasPrefix("Error: ") })
+            if failure == "oversized" { precondition(audioError?.contains("too much output") == true) }
+            precondition(outputMenu().item(withTitle: "Retry Audio")!.isEnabled)
+            precondition(menu.item(withTitle: "Resume")!.isEnabled && menu.item(withTitle: "Quit Menu Bar App")!.isEnabled)
+        }
+        try "working".write(to: mode, atomically: true, encoding: .utf8)
+        click(outputMenu().item(withTitle: "Refresh Audio Outputs")!)
+        precondition(audioError == nil && choices().count == 2)
     }
 }
 
@@ -98,11 +173,36 @@ defer { try? FileManager.default.removeItem(at: fixtureDirectory) }
 let fixture = fixtureDirectory.appendingPathComponent("klicky")
 let argumentsFile = fixtureDirectory.appendingPathComponent("arguments")
 let statusFile = fixtureDirectory.appendingPathComponent("status.json")
+let modeFile = fixtureDirectory.appendingPathComponent("mode")
+let queriesFile = fixtureDirectory.appendingPathComponent("queries")
+let audioStateFile = fixtureDirectory.appendingPathComponent("audio.json")
+let outputListFile = fixtureDirectory.appendingPathComponent("outputs.json")
 try valid.write(to: statusFile)
+try Data(#"{"schema_version":1,"requested":{"mode":"device","backend":"core_audio","id":"missing-device"},"active":null,"availability":"unavailable","manual_paused":true,"can_select":true,"can_enumerate":true,"can_retry":true}"#.utf8).write(to: audioStateFile)
+try Data(#"{"schema_version":1,"devices":[{"backend":"core_audio","id":"first","name":"Speakers"},{"backend":"core_audio","id":"second device","name":"Speakers"}],"default_id":"first"}"#.utf8).write(to: outputListFile)
 let script = """
 #!/bin/sh
 if [ "$1" = status ]; then
     /bin/cat "\(statusFile.path)"
+elif [ "$1" = audio ]; then
+    if [ ! -f "\(modeFile.path)" ]; then
+        printf '%s\\n' 'Audio controls are unavailable in this legacy CLI fixture.' >&2
+        exit 2
+    fi
+    case "$2" in
+        status) /bin/cat "\(audioStateFile.path)" ;;
+        outputs)
+            printf '%s\\n' outputs >> "\(queriesFile.path)"
+            case "$(/bin/cat "\(modeFile.path)")" in
+                malformed) printf '%s\\n' 'not json' ;;
+                oversized) /usr/bin/head -c 40000 /dev/zero ;;
+                *) /bin/cat "\(outputListFile.path)" ;;
+            esac ;;
+        select)
+            printf '%s\\n' "$@" > "\(argumentsFile.path)"
+            /usr/bin/sed -i '' 's/missing-device/second device/' "\(audioStateFile.path)" ;;
+        *) printf '%s\\n' "$@" > "\(argumentsFile.path)" ;;
+    esac
 else
     printf '%s\\n' "$@" > "\(argumentsFile.path)"
 fi
@@ -122,3 +222,5 @@ try nativeMenu.testNativeMenu()
 let recordedArguments = try String(contentsOf: argumentsFile, encoding: .utf8)
 precondition(recordedArguments == "switch\n--\n--help\n")
 print("Native AppKit menu checks passed in Aqua and Dark Aqua; option-like pack action dispatched correctly")
+try nativeMenu.testAudioMenu(mode: modeFile, arguments: argumentsFile, queries: queriesFile)
+print("Native AppKit audio checks passed for selection, Pause, refresh coalescing and output errors")
