@@ -89,39 +89,53 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
 
     let mut playback = PlaybackControl::default();
     #[cfg(target_os = "macos")]
-    let mut audio_pending: Option<(
-        ipc::Request,
-        mpsc::Receiver<std::result::Result<crate::macos_audio::Reply, String>>,
-    )> = None;
+    let mut audio_pending: Option<(Option<ipc::Request>, crate::macos_audio::PendingReply)> = None;
 
     // Main event loop
     loop {
         #[cfg(target_os = "macos")]
         {
             refresh_audio(&mut player, &mut playback);
-            if let Some((_, response)) = &audio_pending {
+            if let Some((request, response)) = &mut audio_pending {
                 match response.try_recv() {
                     Ok(result) => {
                         refresh_audio(&mut player, &mut playback);
-                        let (mut request, _) = audio_pending.take().expect("pending audio request");
+                        let (request, _) = audio_pending.take().expect("pending audio request");
                         let response = match result {
-                            Ok(crate::macos_audio::Reply::Outputs(list)) => request.outputs(list),
+                            Ok(crate::macos_audio::Reply::Outputs(list)) => {
+                                request.map(|mut request| request.outputs(list))
+                            }
                             Ok(crate::macos_audio::Reply::Changed(next)) => {
                                 cfg = next;
-                                request.audio(player.status(playback.paused))
+                                request.map(|mut request| {
+                                    request.audio(player.status(playback.paused))
+                                })
                             }
-                            Ok(crate::macos_audio::Reply::Retrying) => {
-                                request.audio(player.status(playback.paused))
-                            }
-                            Err(error) => request.reject(error),
+                            Ok(crate::macos_audio::Reply::Retrying) => request
+                                .map(|mut request| request.audio(player.status(playback.paused))),
+                            Err(error) => request.map(|mut request| request.reject(error)),
                         };
-                        if let Err(error) = response {
+                        if let Some(Err(error)) = response {
                             eprintln!("Failed to respond to audio request: {error:#}");
                         }
                     }
                     Err(mpsc::TryRecvError::Disconnected) => {
-                        let (mut request, _) = audio_pending.take().expect("pending audio request");
-                        let _ = request.reject("Core Audio worker stopped");
+                        let (request, _) = audio_pending.take().expect("pending audio request");
+                        if let Some(mut request) = request {
+                            let _ = request.reject("Core Audio worker stopped");
+                        }
+                    }
+                    Err(mpsc::TryRecvError::Empty) if request.is_some() && response.expired() => {
+                        let cancelled = response.cancel();
+                        let mut request = request.take().expect("pending IPC request");
+                        if cancelled {
+                            audio_pending = None;
+                            let _ = request.reject("Core Audio request timed out");
+                        } else {
+                            // A settings write already started. Bound the IPC wait,
+                            // but serialize writes until the worker reports its result.
+                            let _ = request.reject("Core Audio request timed out while applying settings; check status");
+                        }
                     }
                     Err(mpsc::TryRecvError::Empty) => (),
                 }
@@ -215,7 +229,7 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
                             let _ = request.audio(player.status(playback.paused));
                         } else {
                             match player.submit(command, &cfg) {
-                                Ok(response) => audio_pending = Some((request, response)),
+                                Ok(response) => audio_pending = Some((Some(request), response)),
                                 Err(error) => {
                                     let _ = request.reject(format!("{error:#}"));
                                 }

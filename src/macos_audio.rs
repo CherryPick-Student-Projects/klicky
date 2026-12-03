@@ -2,7 +2,7 @@
 mod devices;
 
 use std::num::{NonZeroU16, NonZeroU32};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -56,10 +56,68 @@ pub(crate) enum Reply {
     Changed(Config),
     Retrying,
 }
+
+const WAITING: u8 = 0;
+const CANCELLED: u8 = 1;
+const COMMITTING: u8 = 2;
+const REQUEST_DEADLINE: Duration = Duration::from_secs(2);
+
+struct RequestDeadline {
+    deadline: Instant,
+    phase: AtomicU8,
+}
+
+impl RequestDeadline {
+    fn expired(&self) -> bool {
+        Instant::now() >= self.deadline || self.phase.load(Ordering::Acquire) == CANCELLED
+    }
+
+    fn cancel(&self) -> bool {
+        self.phase
+            .compare_exchange(WAITING, CANCELLED, Ordering::AcqRel, Ordering::Acquire)
+            .is_ok()
+            || self.phase.load(Ordering::Acquire) == CANCELLED
+    }
+
+    fn begin_commit(&self) -> Result<()> {
+        anyhow::ensure!(
+            !self.expired()
+                && self
+                    .phase
+                    .compare_exchange(WAITING, COMMITTING, Ordering::AcqRel, Ordering::Acquire)
+                    .is_ok(),
+            "Core Audio request expired"
+        );
+        Ok(())
+    }
+}
+
+pub(crate) struct PendingReply {
+    response: Receiver<std::result::Result<Reply, String>>,
+    deadline: Arc<RequestDeadline>,
+}
+
+impl PendingReply {
+    pub(crate) fn try_recv(
+        &self,
+    ) -> std::result::Result<std::result::Result<Reply, String>, mpsc::TryRecvError> {
+        self.response.try_recv()
+    }
+
+    pub(crate) fn expired(&self) -> bool {
+        self.deadline.expired()
+    }
+
+    pub(crate) fn cancel(&self) -> bool {
+        self.deadline.cancel()
+    }
+}
+
 struct Job {
     command: AudioCommand,
     config: Config,
     reply: SyncSender<std::result::Result<Reply, String>>,
+    deadline: Arc<RequestDeadline>,
 }
 
 pub(crate) struct Player {
@@ -141,21 +199,22 @@ impl Player {
         }
     }
 
-    pub(crate) fn submit(
-        &self,
-        command: AudioCommand,
-        config: &Config,
-    ) -> Result<Receiver<std::result::Result<Reply, String>>> {
+    pub(crate) fn submit(&self, command: AudioCommand, config: &Config) -> Result<PendingReply> {
         command.validate()?;
         let (reply, response) = mpsc::sync_channel(1);
+        let deadline = Arc::new(RequestDeadline {
+            deadline: Instant::now() + REQUEST_DEADLINE,
+            phase: AtomicU8::new(WAITING),
+        });
         self.jobs
             .try_send(Job {
                 command,
                 config: config.clone(),
                 reply,
+                deadline: Arc::clone(&deadline),
             })
             .context("Core Audio worker is busy or unavailable")?;
-        Ok(response)
+        Ok(PendingReply { response, deadline })
     }
 
     pub fn play(&mut self, samples: &Arc<Vec<i16>>, channels: u16, rate: u32) {
@@ -291,11 +350,18 @@ fn invalidate(shared: &Shared, state: &mut State) {
 }
 
 fn prepare(job: &Job) -> Result<Reply> {
+    anyhow::ensure!(!job.deadline.expired(), "Core Audio request expired");
     match &job.command {
         AudioCommand::Outputs => Ok(Reply::Outputs(outputs()?)),
-        AudioCommand::Retry => Ok(Reply::Retrying),
+        AudioCommand::Retry => {
+            job.deadline.begin_commit()?;
+            Ok(Reply::Retrying)
+        }
         command => {
             let preference = validate_selection(command)?.context("unexpected audio request")?;
+            // A late native result must never overwrite newer settings. After
+            // claiming the commit, there are no more native calls before the reply.
+            job.deadline.begin_commit()?;
             let mut next = job.config.clone();
             next.audio_output = preference;
             next.save()?;
