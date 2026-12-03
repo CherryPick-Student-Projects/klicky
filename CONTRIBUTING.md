@@ -108,6 +108,11 @@ Clippy includes compilation checks. Run `cargo build --release` when changing
 build behavior or preparing a package; package CI also builds release binaries.
 For prose-only edits, the documentation check is sufficient locally.
 
+When a change touches `Cargo.toml`, `Cargo.lock` or `.cargo/audit.toml`, CI also runs
+`cargo audit --deny warnings` against the RustSec advisory database, and runs it
+weekly on `master`. To check locally, install it with
+`cargo install cargo-audit --locked --version 0.23.0` and run `cargo audit --deny warnings`.
+
 `scripts/check-docs.py` checks the repository's own Markdown and SVG files. It
 has separate regression tests that run the checker against temporary fixtures.
 Run them as well when you change `scripts/check-docs.py`, so a fix for one link
