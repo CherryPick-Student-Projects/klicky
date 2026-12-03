@@ -1,4 +1,4 @@
-klicky (0.8.0-1) UNRELEASED; urgency=medium
+klicky (0.8.0-1) unstable; urgency=medium
 
   * Add remembered Linux/macOS outputs and matching desktop controls.
   * Add Linux tray/bar adapters, stable branded controls and Windows user PATH.

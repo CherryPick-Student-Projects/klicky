@@ -589,16 +589,16 @@
 
                     <div class="download-links">
                       <a
-                        href="https://github.com/Muneer320/klicky/releases/download/v0.7.0/klicky_0.7.0-1_amd64.deb"
+                        href="https://github.com/Muneer320/klicky/releases/download/v0.8.0/klicky_0.8.0-1_amd64.deb"
                         >Download .deb</a
                       ><a
-                        href="https://github.com/Muneer320/klicky/releases/download/v0.7.0/klicky-0.7.0-1-x86_64.pkg.tar.zst"
+                        href="https://github.com/Muneer320/klicky/releases/download/v0.8.0/klicky-0.8.0-1-x86_64.pkg.tar.zst"
                         >Download Arch package</a
                       >
                     </div>
                     <p>
                       For x86_64 desktops. The DEB needs glibc 2.39+,
-                      libasound2t64, systemd and udev (Ubuntu 24.04+ /
+                      libasound2t64, libpulse0, systemd and udev (Ubuntu 24.04+ /
                       compatible Debian). Choose the package for your
                       distribution, then follow the
                       <a href="guide.html#linux">package setup steps</a> to
@@ -606,7 +606,7 @@
                     </p>
                     <p>
                       <a
-                        href="https://github.com/Muneer320/klicky/releases/download/v0.7.0/SHA256SUMS"
+                        href="https://github.com/Muneer320/klicky/releases/download/v0.8.0/SHA256SUMS"
                         >SHA-256 checksums</a
                       >. The one-line installer handles verification and service
                       setup for you.
@@ -633,7 +633,7 @@
                     </p>
                     <div class="method-links">
                       <a
-                        href="https://github.com/Muneer320/klicky/releases/download/v0.7.0/klicky-0.7.0-source.tar.gz"
+                        href="https://github.com/Muneer320/klicky/releases/download/v0.8.0/klicky-0.8.0-source.tar.gz"
                         >Download source archive</a
                       ><a href="guide.html#linux-source"
                         >Manual build &amp; dependencies</a
@@ -672,11 +672,11 @@
                       startup. First setup can take several minutes.
                     </p>
                     <p>
-                      Approve Apple's tools dialog if shown, then grant
-                      Accessibility access to
-                      <code>~/.local/bin/klicky</code> when requested. Setup
-                      opens the permission pane and retries while you approve
-                      it.
+                      Approve Apple's tools dialog if shown. If ordinary keys
+                      are silent, check Input Monitoring for
+                      <code>~/.local/bin/klicky</code>. Follow any additional
+                      macOS permission prompt for that same installed file;
+                      setup shows it and retries startup.
                     </p>
                   </section>
                   <section id="macos-homebrew" data-tab-label="Homebrew">
@@ -686,7 +686,7 @@
                       <button class="copy" data-copy="install-homebrew" hidden aria-label="Copy Homebrew install command">Copy</button>
                     </div>
                     <p><strong>Apple Silicon Macs.</strong> For an existing Homebrew setup with Apple build tools. Builds Klicky from source with all sounds and its menu helper. Intel Macs use the one-line installer or source build.</p>
-                    <p>Grant Accessibility to the executable shown by <code>brew info klicky</code>, then run <code>klicky service start</code>. Remove a previous source installation before switching.</p>
+                    <p>Check Input Monitoring for the executable shown by <code>brew info klicky</code>, then run <code>klicky service start</code>. Remove a previous source installation before switching.</p>
                     <p><a href="guide.html#homebrew">Homebrew setup, updates &amp; removal</a></p>
                   </section>
                   <section id="macos-source" data-tab-label="From source">
@@ -694,7 +694,7 @@
 
                     <div class="download-links">
                       <a
-                        href="https://github.com/Muneer320/klicky/releases/download/v0.7.0/klicky-0.7.0-source.tar.gz"
+                        href="https://github.com/Muneer320/klicky/releases/download/v0.8.0/klicky-0.8.0-source.tar.gz"
                         >Download source archive</a
                       >
                     </div>
@@ -705,10 +705,11 @@
                     <pre><code>./scripts/install-macos.sh
 ./scripts/install-macos-menu-bar.sh</code></pre>
                     <p>
-                      Grant Accessibility access to
-                      <code>~/.local/bin/klicky</code>.
+                      Check Input Monitoring for
+                      <code>~/.local/bin/klicky</code> and follow any additional
+                      macOS permission prompt for that file.
                       <a
-                        href="https://github.com/Muneer320/klicky/releases/download/v0.7.0/SHA256SUMS"
+                        href="https://github.com/Muneer320/klicky/releases/download/v0.8.0/SHA256SUMS"
                         >SHA-256 checksums</a
                       >. There is no prebuilt macOS app download yet; the
                       one-line installer above prepares the tools and builds it
@@ -767,10 +768,10 @@
 
                     <div class="download-links">
                       <a
-                        href="https://github.com/Muneer320/klicky/releases/download/v0.7.0/klicky-0.7.0-windows-x64-setup.exe"
+                        href="https://github.com/Muneer320/klicky/releases/download/v0.8.0/klicky-0.8.0-windows-x64-setup.exe"
                         >Download setup .exe</a
                       ><a
-                        href="https://github.com/Muneer320/klicky/releases/download/v0.7.0/klicky-0.7.0-windows-x64.zip"
+                        href="https://github.com/Muneer320/klicky/releases/download/v0.8.0/klicky-0.8.0-windows-x64.zip"
                         >Download portable .zip</a
                       >
                     </div>
@@ -786,7 +787,7 @@
                     </p>
                     <p>
                       <a
-                        href="https://github.com/Muneer320/klicky/releases/download/v0.7.0/SHA256SUMS"
+                        href="https://github.com/Muneer320/klicky/releases/download/v0.8.0/SHA256SUMS"
                         >SHA-256 checksums</a
                       >. These standalone downloads are unsigned;
                       <a href="guide.html#windows-security"
@@ -810,7 +811,7 @@ klicky service start</code></pre>
 
                     <div class="download-links">
                       <a
-                        href="https://github.com/Muneer320/klicky/releases/download/v0.7.0/klicky-0.7.0-source.tar.gz"
+                        href="https://github.com/Muneer320/klicky/releases/download/v0.8.0/klicky-0.8.0-source.tar.gz"
                         >Download source archive</a
                       >
                     </div>
@@ -833,7 +834,7 @@ $env:KLICKY_SYSTEM_SOUNDS_DIR = (Resolve-Path .\sounds).Path
                     </p>
                     <p>
                       <a
-                        href="https://github.com/Muneer320/klicky/releases/download/v0.7.0/SHA256SUMS"
+                        href="https://github.com/Muneer320/klicky/releases/download/v0.8.0/SHA256SUMS"
                         >SHA-256 checksums</a
                       >. Use the installer or portable ZIP if you just want to
                       run Klicky.
@@ -929,8 +930,10 @@ $env:KLICKY_SYSTEM_SOUNDS_DIR = (Resolve-Path .\sounds).Path
           </li>
         </ol>
         <p class="small muted">
-          Linux/macOS use the Unix daemon and Rodio output; Windows has its own
-          event-driven coordinator and CPAL renderer. Output hardware matters:
+          Linux/macOS use a Unix daemon and Rodio mixing. Linux routes through
+          PulseAudio/PipeWire-Pulse with an ALSA-only default fallback; macOS
+          uses a Core Audio CPAL renderer. Windows has an event-driven
+          coordinator and CPAL renderer. Output hardware matters:
           requested buffer sizes and internal timings are not physical audible
           latency.
           <a href="guide.html#performance"
@@ -1011,6 +1014,17 @@ $env:KLICKY_SYSTEM_SOUNDS_DIR = (Resolve-Path .\sounds).Path
                 Yes. The evdev backend reads keyboard devices below Wayland and
                 X11. The installer sets up a keyboard-only udev rule; Klicky
                 itself runs as your user.
+              </p>
+            </details>
+            <details>
+              <summary>Can Klicky use a separate audio output?</summary>
+              <p>
+                Yes. In v0.8.0, choose an output for Klicky on Windows, macOS
+                or a PulseAudio/PipeWire-Pulse Linux desktop. Follow the system
+                default or remember a device without changing other apps.
+                Retry and reconnect keep manual Pause set. ALSA-only fallback
+                playback uses the system default.
+                <a href="guide.html#overview">Audio controls and platform guides.</a>
               </p>
             </details>
             <details>

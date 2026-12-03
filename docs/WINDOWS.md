@@ -14,7 +14,7 @@ For the standalone installer, run in PowerShell:
 irm https://klicky.muneer320.tech/install.ps1 | iex
 ```
 
-Or download the [published Windows installer](https://github.com/Muneer320/klicky/releases/download/v0.7.0/klicky-0.7.0-windows-x64-setup.exe). The helper verifies the download, opens the wizard and starts Klicky when it finishes.
+Or download the [published Windows installer](https://github.com/Muneer320/klicky/releases/download/v0.8.0/klicky-0.8.0-windows-x64-setup.exe). The helper verifies the download, opens the wizard and starts Klicky when it finishes.
 
 The wizard installs the app and all ten packs for your user. It needs no elevation, Rust or Visual Studio. Open Klicky from Start, then choose **Resume** from the tray. Login startup is optional. [Other installation methods](https://github.com/Muneer320/klicky/blob/master/docs/INSTALLATION.md#windows)
 
@@ -29,7 +29,7 @@ Extract the complete portable ZIP into a stable folder and open `klicky-desktop.
 
 The tray offers packs, volume in 10% steps, Audio output, Pause/Resume, Retry audio, Refresh sound packs, Check for updates and Quit. Update checks run only when selected and show the installed/latest version; a separate action opens the supported update route. **Start with Windows** manages the Store startup task or the standalone bundle's login shortcut. Windows may independently disable or defer startup; [startup help](https://github.com/Muneer320/klicky/blob/master/docs/TROUBLESHOOTING.md).
 
-The Store and Scoop expose the `klicky` command. Standalone installers built after v0.7.0 add `%LOCALAPPDATA%\Programs\Klicky` to your user PATH. Setup skips an existing entry and uninstall removes only the entry Setup added. Machine PATH is unaffected. For the published v0.7.0 installer, use `%LOCALAPPDATA%\Programs\Klicky\klicky.exe` directly.
+The Store and Scoop expose the `klicky` command. Standalone v0.8.0 installers add `%LOCALAPPDATA%\Programs\Klicky` to your user PATH. Setup skips an existing entry and uninstall removes only the entry Setup added. Machine PATH is unaffected. For the older v0.7.0 installer, use `%LOCALAPPDATA%\Programs\Klicky\klicky.exe` directly.
 
 After standalone Setup exits, close all terminal windows and launch PowerShell from Start. Windows can give a new process the PATH of its launcher, so a new tab or window opened by an older terminal or Explorer process can still use the old PATH. If PowerShell cannot find `klicky`, sign out of Windows and sign back in, then open PowerShell from Start again. You can use the full path in the meantime. [How Windows processes get their environment](https://learn.microsoft.com/en-us/windows/win32/procthread/environment-variables)
 
@@ -68,7 +68,7 @@ The installer rechecks the user PATH before writing or deleting it. If the text,
 
 ## Choose where Klicky plays
 
-The output picker is available in source builds after v0.7.0.
+The output picker is available from v0.8.0.
 
 Open **Audio output** in the tray and choose your speakers or headphones. Klicky remembers the choice across restarts, even when Windows changes its default. For example, leave Windows/media on Bluetooth headphones and select laptop speakers for Klicky. Choose **Follow system default** to return to normal routing.
 
