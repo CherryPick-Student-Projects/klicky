@@ -40,7 +40,6 @@ windows = { version = "=0.62.2", features = ["ApplicationModel", "Win32_Foundati
 
 [target.'cfg(target_os = "macos")'.dependencies]
 cpal-native = { package = "cpal", version = "=0.18.2", default-features = false }
-cocoa = "0.27"
 objc = "0.2"
 rdev = "0.5"
 
