@@ -194,6 +194,9 @@ jobs:
 
   deploy:
     needs: build
+    # Release events use a tag ref; Pages permits master/gh-pages only.
+    # Validate the archive on the event, then dispatch master to promote it.
+    if: github.event_name != 'release'
     runs-on: ubuntu-latest
     permissions:
       pages: write
