@@ -32,4 +32,9 @@ jobs:
       - name: Audit
         run: |
           cargo audit --deny warnings
-          cargo audit --deny warnings --file packaging/linux-tray/Cargo.lock
+          # Owner-accepted maintenance notices: these crates moved into zbus 6,
+          # while ksni 0.3.x still uses zbus 5. Keep all other warnings fatal.
+          # https://rustsec.org/advisories/RUSTSEC-2026-0370.html
+          # https://rustsec.org/advisories/RUSTSEC-2026-0371.html
+          # https://rustsec.org/advisories/RUSTSEC-2026-0372.html
+          cargo audit --deny warnings --file packaging/linux-tray/Cargo.lock --ignore RUSTSEC-2026-0370 --ignore RUSTSEC-2026-0371 --ignore RUSTSEC-2026-0372
