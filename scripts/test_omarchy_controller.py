@@ -24,7 +24,9 @@ class ControllerTests(unittest.TestCase):
             cli.write_text(f"#!{sys.executable}\n" + (ROOT / "scripts/fixtures/omarchy-cli.py").read_text())
             cli.chmod(0o700)
             (root / "state.json").write_text(json.dumps(dict(schema_version=1, running=True, process_exists=True, paused=False, autostart=True, volume=0.1, sound_pack="eg-oreo", packs=["eg-oreo", "eg-crystal-purple"])))
-            env = dict(os.environ, QT_QPA_PLATFORM="offscreen", KLICKY_TEST_CLI=str(cli), KLICKY_TEST_FIXTURE_DIR=str(root))
+            runtime = root / "runtime"
+            runtime.mkdir(mode=0o700)
+            env = dict(os.environ, XDG_RUNTIME_DIR=str(runtime), QT_QPA_PLATFORMTHEME="", QT_STYLE_OVERRIDE="Fusion", QT_QPA_PLATFORM="offscreen", KLICKY_TEST_CLI=str(cli), KLICKY_TEST_FIXTURE_DIR=str(root))
             result = subprocess.run(["quickshell", "--no-color", "-p", str(root / "shell.qml")], env=env, text=True, capture_output=True, timeout=25)
             output = result.stdout + result.stderr
             self.assertIn("KLICKY-TEST-PASS", output, output)
