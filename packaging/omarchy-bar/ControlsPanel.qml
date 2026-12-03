@@ -27,7 +27,7 @@ Ui.Panel {
   onDefaultAudioLabelChanged: updateAudioOptions()
 
   function updateAudioOptions() {
-    if (!engine) return
+    if (!engine || audioSelect.popupOpen) return
     const next = Audio.options(engine.audioState, engine.audioList, defaultAudioLabel)
     if (JSON.stringify(next) !== JSON.stringify(audioOptions)) audioOptions = next
   }
@@ -311,6 +311,7 @@ Ui.Panel {
             Accessible.name: strings.t("audio.title")
             Binding { target: audioSelect; property: "value"; value: root.audioValue; when: !audioSelect.popupOpen && !root.engine.isPending("audio") }
             onChanged: function(value) { root.engine.chooseAudio(value) }
+            onPopupOpenChanged: if (!popupOpen) Qt.callLater(root.updateAudioOptions)
           }
           PanelText {
             Layout.fillWidth: true

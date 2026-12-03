@@ -129,6 +129,23 @@ pub(super) struct Device {
     pub output: OutputDevice,
     rate: u32,
     channels: u8,
+    channel_map: pa::pa_channel_map,
+}
+
+fn stream_spec(device: &Device) -> Result<pa::pa_sample_spec> {
+    let spec = pa::pa_sample_spec {
+        format: pa::PA_SAMPLE_FLOAT32NE,
+        channels: device.channels,
+        rate: device.rate,
+    };
+    // SAFETY: both structures are initialized copies of the sink metadata.
+    anyhow::ensure!(
+        unsafe { pa::pa_sample_spec_valid(&spec) } != 0
+            && unsafe { pa::pa_channel_map_valid(&device.channel_map) } != 0
+            && device.channel_map.channels == device.channels,
+        "invalid audio sample specification or channel map"
+    );
+    Ok(spec)
 }
 pub(super) struct Connection {
     context: NonNull<pa::pa_context>,
@@ -338,14 +355,7 @@ impl Connection {
         let channels = NonZeroU16::new(u16::from(device.channels))
             .context("audio output has zero channels")?;
         let rate = NonZeroU32::new(device.rate).context("audio output has zero rate")?;
-        let spec = pa::pa_sample_spec {
-            format: pa::PA_SAMPLE_FLOAT32NE,
-            channels: device.channels,
-            rate: device.rate,
-        };
-        if unsafe { pa::pa_sample_spec_valid(&spec) } == 0 {
-            bail!("invalid audio sample specification");
-        }
+        let spec = stream_spec(&device)?;
         let (mixer, samples) = mixer(channels, rate);
         let id = CString::new(device.output.id.as_bytes())?;
         let mut output = {
@@ -356,7 +366,7 @@ impl Connection {
                     self.context.as_ptr(),
                     c"Keyboard sounds".as_ptr(),
                     &spec,
-                    ptr::null(),
+                    &device.channel_map,
                 )
             })
             .context("create desktop playback stream")?;
@@ -412,6 +422,11 @@ impl Connection {
                     bail!("desktop playback stream failed")
                 }
                 _ if Instant::now() >= deadline => {
+                    // A creating stream has no channel to disconnect yet. Retire
+                    // its context so a late server reply cannot leave a second
+                    // stream alive when the owner retries. READY teardown below
+                    // remains stream-only.
+                    unsafe { pa::pa_context_disconnect(self.context.as_ptr()) };
                     bail!("desktop playback stream initialization timed out")
                 }
                 _ => (),
@@ -508,12 +523,30 @@ extern "C" fn sink_info(
         },
         channels: info.sample_spec.channels,
         rate: info.sample_spec.rate,
+        channel_map: info.channel_map,
     });
 }
 struct Render {
     samples: MixerSource,
     failed: bool,
     frame_bytes: usize,
+}
+
+fn fill_pcm(
+    samples: &mut impl Iterator<Item = f32>,
+    bytes: &mut [std::mem::MaybeUninit<u8>],
+    frame_bytes: usize,
+) -> usize {
+    let length = bytes.len() / frame_bytes * frame_bytes;
+    for chunk in bytes[..length].chunks_exact_mut(4) {
+        for (destination, value) in chunk
+            .iter_mut()
+            .zip(samples.next().unwrap_or(0.0).to_ne_bytes())
+        {
+            destination.write(value);
+        }
+    }
+    length
 }
 extern "C" fn write_samples(stream: *mut pa::pa_stream, requested: usize, data: *mut c_void) {
     let render = unsafe { &mut *data.cast::<Render>() };
@@ -534,11 +567,10 @@ extern "C" fn write_samples(stream: *mut pa::pa_stream, requested: usize, data: 
             pa::pa_stream_cancel_write(stream);
             return false;
         }
-        length = length / render.frame_bytes * render.frame_bytes;
-        let bytes = std::slice::from_raw_parts_mut(buffer.cast::<u8>(), length);
-        for chunk in bytes.chunks_exact_mut(4) {
-            chunk.copy_from_slice(&render.samples.next().unwrap_or(0.0).to_ne_bytes());
-        }
+        // begin_write may return uninitialized storage. A MaybeUninit slice is
+        // valid before initialization; publish only complete initialized frames.
+        let bytes = std::slice::from_raw_parts_mut(buffer.cast(), length);
+        length = fill_pcm(&mut render.samples, bytes, render.frame_bytes);
         pa::pa_stream_write(stream, buffer, length, None, 0, pa::PA_SEEK_RELATIVE) == 0
     }));
     if !matches!(result, Ok(true)) {
@@ -575,5 +607,79 @@ impl Drop for Output {
             pa::pa_stream_disconnect(self.stream.as_ptr());
             pa::pa_stream_unref(self.stream.as_ptr());
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::mem::MaybeUninit;
+
+    fn device(channels: u8, map: pa::pa_channel_map_def_t) -> Device {
+        let mut channel_map = MaybeUninit::uninit();
+        // SAFETY: libpulse initializes the complete map; check success first.
+        assert!(!unsafe {
+            pa::pa_channel_map_init_auto(channel_map.as_mut_ptr(), u32::from(channels), map)
+        }
+        .is_null());
+        Device {
+            output: OutputDevice {
+                backend: Backend::PulseAudio,
+                id: "fixture".into(),
+                name: None,
+            },
+            rate: 48000,
+            channels,
+            channel_map: unsafe { channel_map.assume_init() },
+        }
+    }
+
+    #[test]
+    fn explicit_stereo_and_eight_channel_maps_are_valid() {
+        for channels in [2, 8] {
+            let sink = device(channels, pa::PA_CHANNEL_MAP_WAVEEX);
+            let spec = stream_spec(&sink).unwrap();
+            assert_eq!(spec.channels, channels);
+            assert_eq!(sink.channel_map.channels, channels);
+        }
+        let mut sink = device(8, pa::PA_CHANNEL_MAP_WAVEEX);
+        sink.channels = 2;
+        assert!(stream_spec(&sink).is_err());
+    }
+
+    #[test]
+    fn pcm_initializes_only_complete_frames() {
+        let mut bytes = [MaybeUninit::uninit(); 19];
+        for byte in &mut bytes[16..] {
+            byte.write(0xaa);
+        }
+        let values = [0.25_f32, -0.5, 1.0, 0.0];
+        let written = fill_pcm(&mut values.into_iter(), &mut bytes, 8);
+        assert_eq!(written, 16);
+        // SAFETY: fill_pcm initialized the returned prefix; the tail was
+        // initialized separately above and must remain untouched.
+        let actual: Vec<u8> = bytes
+            .iter()
+            .map(|byte| unsafe { byte.assume_init() })
+            .collect();
+        let expected: Vec<u8> = values.into_iter().flat_map(f32::to_ne_bytes).collect();
+        assert_eq!(&actual[..written], expected);
+        assert_eq!(&actual[written..], &[0xaa; 3]);
+    }
+
+    #[test]
+    fn exhausted_pcm_is_initialized_silence() {
+        let mut bytes = [MaybeUninit::uninit(); 8];
+        assert_eq!(fill_pcm(&mut [0.75_f32].into_iter(), &mut bytes, 8), 8);
+        // SAFETY: the complete buffer was initialized by fill_pcm.
+        let actual: Vec<u8> = bytes
+            .iter()
+            .map(|byte| unsafe { byte.assume_init() })
+            .collect();
+        let expected: Vec<u8> = [0.75_f32, 0.0]
+            .into_iter()
+            .flat_map(f32::to_ne_bytes)
+            .collect();
+        assert_eq!(actual, expected);
     }
 }

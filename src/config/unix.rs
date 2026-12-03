@@ -22,10 +22,18 @@ impl Config {
             config.validate()?;
             Ok(config)
         } else {
-            let config = Config::default();
-            config.save_to(path)?;
-            Ok(config)
+            // Read-only CLI queries must not race a locked settings writer by
+            // publishing a stale default after that writer saves its change.
+            Ok(Config::default())
         }
+    }
+
+    /// Only call while holding the lifecycle/settings owner lock.
+    pub(crate) fn initialize_if_missing(&self) -> Result<()> {
+        if !config_path().exists() {
+            self.save()?;
+        }
+        Ok(())
     }
 
     pub fn save(&self) -> Result<()> {

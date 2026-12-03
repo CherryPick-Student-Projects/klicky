@@ -61,7 +61,8 @@ Linux desktop selection uses the PulseAudio protocol, including on PipeWire.
 Remember one Linux desktop sink for Klicky alone. Copy its ID from audio outputs;
 display names can repeat. A missing remembered sink stays selected and silent
 until it returns. Native PipeWire node IDs and raw ALSA selection are unsupported.
-An initially absent local desktop server can use ALSA system-default playback,
+Until a desktop-server connection has succeeded, an absent local desktop server
+can use ALSA system-default playback when PULSE_SERVER is not explicitly set,
 without enumeration or selection. No fallback occurs around a missing selected
 output, a failed previously connected server, or an explicit PULSE_SERVER.
 .TP

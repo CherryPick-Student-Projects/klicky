@@ -5,6 +5,36 @@ use std::time::Instant;
 
 use anyhow::Result;
 
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub(crate) struct PendingReply<T> {
+    response: std::sync::mpsc::Receiver<std::result::Result<T, String>>,
+    deadline: std::sync::Arc<RequestDeadline>,
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+impl<T> PendingReply<T> {
+    pub(crate) fn new(
+        response: std::sync::mpsc::Receiver<std::result::Result<T, String>>,
+        deadline: std::sync::Arc<RequestDeadline>,
+    ) -> Self {
+        Self { response, deadline }
+    }
+
+    pub(crate) fn try_recv(
+        &self,
+    ) -> std::result::Result<std::result::Result<T, String>, std::sync::mpsc::TryRecvError> {
+        self.response.try_recv()
+    }
+
+    pub(crate) fn expired(&self) -> bool {
+        self.deadline.expired()
+    }
+
+    pub(crate) fn cancel(&self) -> bool {
+        self.deadline.cancel()
+    }
+}
+
 const WAITING: u8 = 0;
 const CANCELLED: u8 = 1;
 const COMMITTING: u8 = 2;
@@ -44,7 +74,7 @@ impl RequestDeadline {
                     .phase
                     .compare_exchange(WAITING, COMMITTING, Ordering::AcqRel, Ordering::Acquire)
                     .is_ok(),
-            "Core Audio request expired"
+            "Audio request expired"
         );
         Ok(())
     }

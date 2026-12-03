@@ -60,26 +60,7 @@ pub(crate) enum Reply {
 
 const REQUEST_DEADLINE: Duration = Duration::from_secs(2);
 
-pub(crate) struct PendingReply {
-    response: Receiver<std::result::Result<Reply, String>>,
-    deadline: Arc<RequestDeadline>,
-}
-
-impl PendingReply {
-    pub(crate) fn try_recv(
-        &self,
-    ) -> std::result::Result<std::result::Result<Reply, String>, mpsc::TryRecvError> {
-        self.response.try_recv()
-    }
-
-    pub(crate) fn expired(&self) -> bool {
-        self.deadline.expired()
-    }
-
-    pub(crate) fn cancel(&self) -> bool {
-        self.deadline.cancel()
-    }
-}
+pub(crate) type PendingReply = crate::audio_request::PendingReply<Reply>;
 
 struct Job {
     command: AudioCommand,
@@ -179,7 +160,7 @@ impl Player {
                 deadline: Arc::clone(&deadline),
             })
             .context("Core Audio worker is busy or unavailable")?;
-        Ok(PendingReply { response, deadline })
+        Ok(PendingReply::new(response, deadline))
     }
 
     pub fn play(&mut self, samples: &Arc<Vec<i16>>, channels: u16, rate: u32) {

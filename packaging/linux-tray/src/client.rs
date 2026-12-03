@@ -47,7 +47,11 @@ impl Client {
         let stderr = child.stderr.take().context("CLI stderr is unavailable")?;
         let operation = async {
             let (_, out, err) = tokio::try_join!(
-                wait_unreaped(pid),
+                async {
+                    wait_unreaped(pid).await?;
+                    group.kill();
+                    Ok::<(), std::io::Error>(())
+                },
                 bounded_read(stdout),
                 bounded_read(stderr)
             )?;
@@ -99,4 +103,23 @@ async fn bounded_read(stream: impl tokio::io::AsyncRead + Unpin) -> std::io::Res
         return Err(std::io::Error::other("CLI output exceeded 64 KiB"));
     }
     Ok(bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[tokio::test]
+    async fn exited_cli_does_not_wait_for_descendants_pipe() {
+        let client = Client {
+            binary: "/bin/sh".into(),
+        };
+        let output = client
+            .invoke(
+                &["-c".into(), "sleep 20 >&2 & printf completed".into()],
+                Duration::from_secs(2),
+            )
+            .await
+            .unwrap();
+        assert_eq!(output, "completed");
+    }
 }

@@ -6,7 +6,7 @@
 
 ## Build and install
 
-Use Linux, Rust 1.87 or newer, Python 3, `/usr/bin/env`, an existing Klicky engine installation, and a graphical user session with a compatible tray host and session D-Bus. Use the CLI from this checkout: it includes Linux service-child cleanup when the helper cancels a request. An older packaged CLI can provide the menu contract but cannot gain that cleanup from the helper alone; a hung, independently grouped `systemctl` may survive cancellation. The helper uses `ksni` 0.3.7 with Tokio/zbus and has its own lockfile. It does not add GTK, Qt or tray libraries to the default engine build. Your desktop supplies the native menu renderer.
+Use Linux, Rust 1.87 or newer, Python 3, `/bin/sh`, an existing Klicky engine installation, and a graphical user session with a compatible tray host and session D-Bus. Use the CLI from this checkout: it includes Linux service-child cleanup when the helper cancels a request. An older packaged CLI can provide the menu contract but cannot gain that cleanup from the helper alone; a hung, independently grouped `systemctl` may survive cancellation. The helper uses `ksni` 0.3.7 with Tokio/zbus and has its own lockfile. It does not add GTK, Qt or tray libraries to the default engine build. Your desktop supplies the native menu renderer.
 
 From a checkout containing this helper, with the engine's [source build prerequisites](INSTALLATION.md) installed:
 
@@ -31,7 +31,7 @@ Unusable sound-pack directory names are omitted from the choices without disabli
 - **Quit tray helper (keep playback)** removes only the controller. It neither stops the engine nor changes startup.
 - **Check for updates** runs only `klicky update --check` after an explicit click. Results appear in the menu. It never installs updates, changes files or runs automatic checks.
 
-Audio-output choices appear only when the running engine advertises support. Default-only Linux engines retain the basic controls without an output picker. Device identity comes from the backend and opaque ID, not the display name. A missing remembered device is retained, and **Retry audio (keep Pause)** does not send Resume. This helper does not implement or qualify PipeWire, PulseAudio, ALSA or macOS audio routing.
+Audio-output choices appear only when the running engine advertises support. Default-only Linux engines retain the basic controls without an output picker. An audio status query that fails or times out shows a refreshable error while keeping the confirmed playback controls. Device identity comes from the backend and opaque ID, not the display name. A missing remembered device is retained, and **Retry audio (keep Pause)** does not send Resume. This helper does not implement or qualify PipeWire, PulseAudio, ALSA or macOS audio routing.
 
 CLI work runs outside menu callbacks. Each command has a deadline (status/audio queries: 5 seconds; controls: 10 seconds; explicit update check: 25 seconds) and bounded stdout/stderr (64 KiB each). Refresh is every 10 seconds and on opening the menu; unchanged snapshots do not republish menus. An explicit action cancels a pending background query. Quitting cancels active work and terminates that CLI process group. `--refresh-seconds 2..60` adjusts the interval for diagnosis.
 
@@ -95,5 +95,6 @@ Ordinary installer upgrades retain this layout choice, including in the helper
 login entry. Use `--submenus` on a later installer run to restore nested menus.
 This option does not change another desktop controller or the audio engine.
 
-The helper remains a development candidate. Native layout, physical typing/audio
-and session recovery qualification must still be recorded before merging.
+The helper is opt-in. Omarchy layout, keyboard navigation, typing/audio and host
+recovery were qualified in [#247](https://github.com/Muneer320/klicky/pull/247).
+Other desktop renderers still need their own native qualification.

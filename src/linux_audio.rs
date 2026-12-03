@@ -15,11 +15,13 @@ use rodio::Source;
 use crate::audio::{
     AudioCommand, AudioStatus, Availability, Backend, OutputDevice, OutputList, OutputPreference,
 };
+use crate::audio_request::RequestDeadline;
 use crate::config::Config;
 use crate::player::PcmSource;
 
 const HEALTH: Duration = Duration::from_millis(250);
 const RETRY: Duration = Duration::from_secs(1);
+const REQUEST_DEADLINE: Duration = Duration::from_secs(2);
 
 pub(crate) fn validate_preference(preference: &OutputPreference) -> Result<()> {
     preference.validate()?;
@@ -79,10 +81,12 @@ pub(crate) enum Reply {
     Changed(Config),
     Retrying,
 }
+pub(crate) type PendingReply = crate::audio_request::PendingReply<Reply>;
 struct Job {
     command: AudioCommand,
     config: Config,
     reply: SyncSender<std::result::Result<Reply, String>>,
+    deadline: Arc<RequestDeadline>,
 }
 
 pub(crate) struct Player {
@@ -162,21 +166,19 @@ impl Player {
             can_retry: true,
         }
     }
-    pub(crate) fn submit(
-        &self,
-        command: AudioCommand,
-        config: &Config,
-    ) -> Result<Receiver<std::result::Result<Reply, String>>> {
+    pub(crate) fn submit(&self, command: AudioCommand, config: &Config) -> Result<PendingReply> {
         command.validate()?;
         let (reply, response) = mpsc::sync_channel(1);
+        let deadline = Arc::new(RequestDeadline::new(Instant::now() + REQUEST_DEADLINE));
         self.jobs
             .try_send(Job {
                 command,
                 config: config.clone(),
                 reply,
+                deadline: Arc::clone(&deadline),
             })
             .context("Linux audio worker is busy or unavailable")?;
-        Ok(response)
+        Ok(PendingReply::new(response, deadline))
     }
     pub fn play(&mut self, samples: &Arc<Vec<i16>>, channels: u16, rate: u32) {
         self.play_with_volume(samples, channels, rate, self.volume);
@@ -317,9 +319,13 @@ impl Host {
         Ok(playing)
     }
     fn prepare(&mut self, job: &Job) -> Result<Reply> {
+        anyhow::ensure!(!job.deadline.expired(), "Audio request expired");
         match &job.command {
             AudioCommand::Outputs => Ok(Reply::Outputs(self.desktop()?.outputs()?)),
-            AudioCommand::Retry => Ok(Reply::Retrying),
+            AudioCommand::Retry => {
+                job.deadline.begin_commit()?;
+                Ok(Reply::Retrying)
+            }
             command => {
                 let preference = match command {
                     AudioCommand::Select { backend, id } => OutputPreference::Device {
@@ -333,10 +339,12 @@ impl Host {
                 if !preference.is_default() {
                     self.desktop()?.resolve(&preference)?;
                 }
-                let mut next = job.config.clone();
-                next.audio_output = preference;
-                next.save()?;
-                Ok(Reply::Changed(next))
+                job.deadline.commit(|| {
+                    let mut next = job.config.clone();
+                    next.audio_output = preference;
+                    next.save()?;
+                    Ok(Reply::Changed(next))
+                })
             }
         }
     }
@@ -458,7 +466,8 @@ fn run(shared: &Shared, jobs: Receiver<Job>, mut state: State) {
             if !stream.announced && (stream.heartbeat.is_none() || stream.last_tick != 0) {
                 state.active = stream.device();
                 state.mixer = Some(stream.mixer_format().0);
-                state.selectable = matches!(stream.output, Output::Desktop(_));
+                state.selectable =
+                    host.connected_once || matches!(stream.output, Output::Desktop(_));
                 state.availability = Availability::Available;
                 shared.publish(&state);
                 stream.announced = true;
@@ -475,6 +484,12 @@ fn run(shared: &Shared, jobs: Receiver<Job>, mut state: State) {
                     retry_at = Instant::now() + RETRY;
                 }
             }
+        }
+        // Capabilities belong to the connected adapter, not stream availability.
+        // A failed default stream must not hide other selectable desktop sinks.
+        if host.connected_once && !state.selectable {
+            state.selectable = true;
+            shared.publish(&state);
         }
     }
     invalidate(shared, &mut state);

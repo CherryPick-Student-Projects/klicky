@@ -82,12 +82,12 @@ async fn read_snapshot(client: &Client) -> Snapshot {
         return snapshot;
     }
     // Older engines and default-only Linux backends retain all basic controls.
-    if let Ok(audio) = client
+    match client
         .invoke(&["audio".into(), "status".into()], Duration::from_secs(5))
         .await
         .and_then(|text| Audio::parse(&text))
     {
-        if audio.supported() {
+        Ok(audio) if audio.supported() => {
             if audio.can_enumerate && audio.can_select {
                 match client
                     .invoke(&["audio".into(), "outputs".into()], Duration::from_secs(5))
@@ -100,6 +100,8 @@ async fn read_snapshot(client: &Client) -> Snapshot {
             }
             snapshot.audio = Some(audio);
         }
+        Ok(_) => {}
+        Err(error) => snapshot.audio_error = error.to_string(),
     }
     snapshot
 }
@@ -166,25 +168,14 @@ impl App {
                 confirmed,
                 Action::FollowDefault,
             ));
+            let titles = output_labels(&self.snapshot.outputs);
             for (index, device) in self.snapshot.outputs.iter().enumerate() {
                 let selected = audio.requested
                     == Some(Preference::Device {
                         backend: device.backend.clone(),
                         id: device.id.clone(),
                     });
-                let name = device.name.as_deref().unwrap_or("Unnamed output");
-                let duplicate = self
-                    .snapshot
-                    .outputs
-                    .iter()
-                    .filter(|d| d.name == device.name)
-                    .count()
-                    > 1;
-                let title = if duplicate {
-                    format!("{} ({})", label(name), index + 1)
-                } else {
-                    label(name)
-                };
+                let title = titles[index].clone();
                 items.push(self.choice(title, selected, confirmed, Action::Select(device.clone())));
             }
             if let Some(Preference::Device { backend, id }) = &audio.requested {
@@ -221,6 +212,35 @@ impl App {
         }
         .into()
     }
+}
+
+// Compare rendered labels, including fallback names and truncation. Reserve
+// every plain name before suffixing, so a device named "Output (1)" cannot
+// collide with an ordinal added to another device.
+fn output_labels(devices: &[Device]) -> Vec<String> {
+    let plain: Vec<String> = devices
+        .iter()
+        .map(|d| label(d.name.as_deref().unwrap_or("Unnamed output")))
+        .collect();
+    let mut used = plain.clone();
+    plain
+        .iter()
+        .enumerate()
+        .map(|(index, name)| {
+            if plain.iter().filter(|other| *other == name).count() == 1 {
+                return name.clone();
+            }
+            let mut ordinal = index + 1;
+            loop {
+                let candidate = format!("{name} ({ordinal})");
+                if !used.contains(&candidate) {
+                    used.push(candidate.clone());
+                    break candidate;
+                }
+                ordinal += 1;
+            }
+        })
+        .collect()
 }
 
 fn info<T>(text: &str) -> MenuItem<T> {
@@ -378,6 +398,19 @@ impl ksni::Tray for App {
         );
         if let Some(audio) = &self.snapshot.audio {
             menu.push(self.audio_menu(audio));
+        } else if !self.snapshot.audio_error.is_empty() {
+            menu.push(info(&format!(
+                "Audio output: {}",
+                self.snapshot.audio_error
+            )));
+            menu.push(
+                StandardItem {
+                    label: "Refresh audio output".into(),
+                    activate: Box::new(|app: &mut Self| app.refresh.notify_one()),
+                    ..Default::default()
+                }
+                .into(),
+            );
         }
         menu.extend([
             MenuItem::Separator,
@@ -648,4 +681,59 @@ async fn main() -> Result<()> {
     };
     handle.shutdown().await;
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rendered_output_names_are_distinct_without_changing_identity() {
+        let names = [
+            None,
+            Some("Unnamed output".into()),
+            Some("Unnamed output (1)".into()),
+            Some("x".repeat(161)),
+            Some(format!("{}y", "x".repeat(160))),
+        ];
+        let devices: Vec<Device> = names
+            .into_iter()
+            .enumerate()
+            .map(|(i, name)| Device {
+                backend: "pulse_audio".into(),
+                id: format!("opaque:{i}"),
+                name,
+            })
+            .collect();
+        let titles = output_labels(&devices);
+        assert_eq!(
+            titles
+                .iter()
+                .collect::<std::collections::HashSet<_>>()
+                .len(),
+            devices.len()
+        );
+        for (i, device) in devices.iter().enumerate() {
+            assert_eq!(
+                Action::Select(device.clone()).arguments().last().unwrap(),
+                &format!("--id=opaque:{i}")
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn audio_status_failure_keeps_playback_and_a_refreshable_error() {
+        // /bin/sh is only a stand-in CLI; no daemon or audio engine is started.
+        let root = std::env::temp_dir().join(format!("klicky-tray-test-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let cli = root.join("cli");
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::write(&cli, "#!/bin/sh\nif [ \"$1\" = status ]; then\nprintf '%s' '{\"schema_version\":1,\"running\":true,\"process_exists\":true,\"paused\":false,\"sound_pack\":\"oreo\",\"volume\":0.5,\"packs\":[\"oreo\"],\"autostart\":false}'\nelse\necho audio-query-failed >&2\nexit 1\nfi\n").unwrap();
+        std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let snapshot = read_snapshot(&Client { binary: cli }).await;
+        assert!(snapshot.playback.unwrap().running);
+        assert!(snapshot.audio.is_none());
+        assert!(snapshot.audio_error.contains("audio-query-failed"));
+        std::fs::remove_dir_all(root).unwrap();
+    }
 }

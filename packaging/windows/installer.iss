@@ -135,6 +135,10 @@ function RegQueryValueExW(Key: NativeUInt; Name: String; Reserved: LongWord; var
 function RegCloseKey(Key: NativeUInt): LongInt;
   external 'RegCloseKey@advapi32.dll stdcall';
 
+function SendMessageTimeoutW(Window: NativeUInt; Message: LongWord; WParam: NativeUInt;
+  LParam: String; Flags, Timeout: LongWord; var Response: NativeUInt): NativeUInt;
+  external 'SendMessageTimeoutW@user32.dll stdcall';
+
 function AttributesIfPresent(const Path: String): LongWord;
 var
   Error: Integer;
@@ -567,7 +571,7 @@ end;
 { User PATH. Only HKCU\Environment is touched, never the machine PATH. PathEntry under
   PathStateKey records the one entry this installer appended, so uninstall removes that
   entry and nothing else. An entry the user already had is never recorded or removed. }
-function NormalizePathEntry(Entry: String): String;
+function NormalizePathEntry(Entry: String; Kind: LongWord): String;
 var
   Local: String;
 begin
@@ -575,7 +579,7 @@ begin
   if (Length(Result) >= 2) and (Result[1] = '"') and (Result[Length(Result)] = '"') then
     Result := Trim(Copy(Result, 2, Length(Result) - 2));
   Local := '%LOCALAPPDATA%';
-  if CompareText(Copy(Result, 1, Length(Local)), Local) = 0 then
+  if (Kind = RegExpandSz) and (CompareText(Copy(Result, 1, Length(Local)), Local) = 0) then
     Result := ExpandConstant('{localappdata}') + Copy(Result, Length(Local) + 1, MaxInt);
   while (Length(Result) > 3) and (Result[Length(Result)] = '\') do
     Delete(Result, Length(Result), 1);
@@ -589,13 +593,13 @@ begin
     Result := RegQueryStringValue(HKCU, EnvironmentKey, PathValueName, Value);
 end;
 
-function PathEntryIndex(const Path, Entry: String; Last, Exact: Boolean): Integer;
+function PathEntryIndex(const Path, Entry: String; Last, Exact: Boolean; Kind: LongWord): Integer;
 var
   Rest, Part, Wanted: String;
   Index, Cut: Integer;
 begin
   Result := -1;
-  Wanted := NormalizePathEntry(Entry);
+  Wanted := NormalizePathEntry(Entry, RegSz);
   if Exact then Wanted := Trim(Entry);
   Rest := Path;
   Index := 0;
@@ -603,7 +607,7 @@ begin
     Cut := Pos(';', Rest);
     if Cut = 0 then Part := Rest else Part := Copy(Rest, 1, Cut - 1);
     if (Part <> '') and (Exact and (CompareText(Trim(Part), Wanted) = 0) or
-       not Exact and (CompareText(NormalizePathEntry(Part), Wanted) = 0)) then begin
+       not Exact and (CompareText(NormalizePathEntry(Part, Kind), Wanted) = 0)) then begin
       Result := Index;
       if not Last then Exit;
     end;
@@ -685,7 +689,7 @@ begin
   if (Kind <> 0) and (Kind <> RegSz) and (Kind <> RegExpandSz) then
     RaiseException('The user PATH has an unsupported registry type; it was left unchanged.');
   if not ReadUserPath(Path) then RaiseException('The user PATH could not be read; it was left unchanged.');
-  if PathEntryIndex(Path, Directory, False, False) >= 0 then begin
+  if PathEntryIndex(Path, Directory, False, False, Kind) >= 0 then begin
     Log('The Klicky folder is already on the user PATH; leaving it as it is.');
     Exit;
   end;
@@ -732,6 +736,7 @@ var
   Added, Separator, OriginalState, Path, Before, After, Updated: String;
   Index, I, Cut: Integer;
   Kind: LongWord;
+  Response: NativeUInt;
 begin
   if not RegQueryStringValue(HKCU, PathStateKey, PathStateValue, Added) then Exit;
   if not RegQueryStringValue(HKCU, PathStateKey, PathSeparatorValue, Separator) then Separator := '0';
@@ -740,7 +745,7 @@ begin
   if (Kind <> 0) and (Kind <> RegSz) and (Kind <> RegExpandSz) then
     RaiseException('The user PATH has an unsupported registry type; it was left unchanged.');
   if not ReadUserPath(Path) then RaiseException('The user PATH could not be read; it was left unchanged.');
-  Index := PathEntryIndex(Path, Added, True, True);
+  Index := PathEntryIndex(Path, Added, True, True, Kind);
   if Index >= 0 then begin
     Before := '';
     After := Path;
@@ -766,6 +771,9 @@ begin
       if RegValueExists(HKCU, EnvironmentKey, PathValueName) then RaiseException('The user PATH could not be updated.');
     end else if not UserPathIs(Updated, Kind) then
       RaiseException('The user PATH could not be updated.');
+    { Inno broadcasts before usPostUninstall. Notify launchers after our later
+      mutation as well; a hung receiver must not block uninstall indefinitely. }
+    SendMessageTimeoutW($FFFF, $001A, 0, 'Environment', $0002, 1000, Response);
   end;
   ClearPathReceipt;
 end;

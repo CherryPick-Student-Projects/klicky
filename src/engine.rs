@@ -3,6 +3,10 @@ use std::thread;
 
 use anyhow::{bail, Context, Result};
 
+#[cfg(target_os = "linux")]
+use crate::linux_audio as audio_backend;
+#[cfg(target_os = "macos")]
+use crate::macos_audio as audio_backend;
 #[cfg(target_os = "macos")]
 use crate::media_keys;
 use crate::playback::{is_function_key, key_playback_volume};
@@ -43,6 +47,9 @@ pub fn run(benchmark: bool) -> Result<()> {
         cfg.save()?;
     }
 
+    // The daemon owns the lifecycle lock, so only it initializes missing settings.
+    cfg.initialize_if_missing()?;
+
     run_daemon(cfg, benchmark)?;
 
     Ok(())
@@ -57,10 +64,7 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
     let mut pack = soundpack::SoundPack::load(&pack_path)?;
     #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     let mut player = player::Player::new()?;
-    #[cfg(target_os = "linux")]
-    let mut player = crate::linux_audio::Player::with_config(&cfg)?;
-    #[cfg(target_os = "macos")]
-    let mut player = crate::macos_audio::Player::with_config(&cfg)?;
+    let mut player = audio_backend::Player::with_config(&cfg)?;
     player.set_volume(cfg.volume);
 
     // IPC channel
@@ -90,18 +94,10 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
     );
 
     let mut playback = PlaybackControl::default();
-    #[cfg(target_os = "macos")]
-    let mut audio_pending: Option<(Option<ipc::Request>, crate::macos_audio::PendingReply)> = None;
-
-    #[cfg(target_os = "linux")]
-    let mut audio_pending: Option<(
-        ipc::Request,
-        mpsc::Receiver<std::result::Result<crate::linux_audio::Reply, String>>,
-    )> = None;
+    let mut audio_pending: Option<(Option<ipc::Request>, audio_backend::PendingReply)> = None;
 
     // Main event loop
     loop {
-        #[cfg(target_os = "macos")]
         {
             refresh_audio(&mut player, &mut playback);
             if let Some((request, response)) = &mut audio_pending {
@@ -110,16 +106,16 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
                         refresh_audio(&mut player, &mut playback);
                         let (request, _) = audio_pending.take().expect("pending audio request");
                         let response = match result {
-                            Ok(crate::macos_audio::Reply::Outputs(list)) => {
+                            Ok(audio_backend::Reply::Outputs(list)) => {
                                 request.map(|mut request| request.outputs(list))
                             }
-                            Ok(crate::macos_audio::Reply::Changed(next)) => {
+                            Ok(audio_backend::Reply::Changed(next)) => {
                                 cfg = next;
                                 request.map(|mut request| {
                                     request.audio(player.status(playback.paused))
                                 })
                             }
-                            Ok(crate::macos_audio::Reply::Retrying) => request
+                            Ok(audio_backend::Reply::Retrying) => request
                                 .map(|mut request| request.audio(player.status(playback.paused))),
                             Err(error) => request.map(|mut request| request.reject(error)),
                         };
@@ -130,7 +126,7 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
                     Err(mpsc::TryRecvError::Disconnected) => {
                         let (request, _) = audio_pending.take().expect("pending audio request");
                         if let Some(mut request) = request {
-                            let _ = request.reject("Core Audio worker stopped");
+                            let _ = request.reject("Audio worker stopped");
                         }
                     }
                     Err(mpsc::TryRecvError::Empty) if request.is_some() && response.expired() => {
@@ -138,43 +134,14 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
                         let mut request = request.take().expect("pending IPC request");
                         if cancelled {
                             audio_pending = None;
-                            let _ = request.reject("Core Audio request timed out");
+                            let _ = request.reject("Audio request timed out");
                         } else {
                             // A settings write already started. Bound the IPC wait,
                             // but serialize writes until the worker reports its result.
-                            let _ = request.reject("Core Audio request timed out while applying settings; check status");
+                            let _ = request.reject(
+                                "Audio request timed out while applying settings; check status",
+                            );
                         }
-                    }
-                    Err(mpsc::TryRecvError::Empty) => (),
-                }
-            }
-        }
-        #[cfg(target_os = "linux")]
-        {
-            refresh_audio(&mut player, &mut playback);
-            if let Some((_, response)) = &audio_pending {
-                match response.try_recv() {
-                    Ok(result) => {
-                        refresh_audio(&mut player, &mut playback);
-                        let (mut request, _) = audio_pending.take().expect("pending audio request");
-                        let response = match result {
-                            Ok(crate::linux_audio::Reply::Outputs(list)) => request.outputs(list),
-                            Ok(crate::linux_audio::Reply::Changed(next)) => {
-                                cfg = next;
-                                request.audio(player.status(playback.paused))
-                            }
-                            Ok(crate::linux_audio::Reply::Retrying) => {
-                                request.audio(player.status(playback.paused))
-                            }
-                            Err(error) => request.reject(error),
-                        };
-                        if let Err(error) = response {
-                            eprintln!("Failed to respond to audio request: {error:#}");
-                        }
-                    }
-                    Err(mpsc::TryRecvError::Disconnected) => {
-                        let (mut request, _) = audio_pending.take().expect("pending audio request");
-                        let _ = request.reject("Linux audio worker stopped");
                     }
                     Err(mpsc::TryRecvError::Empty) => (),
                 }
@@ -261,21 +228,6 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
                     });
                 }
                 ipc::Command::Audio { command } => {
-                    #[cfg(target_os = "linux")]
-                    {
-                        if command == crate::audio::AudioCommand::Status {
-                            refresh_audio(&mut player, &mut playback);
-                            let _ = request.audio(player.status(playback.paused));
-                        } else {
-                            match player.submit(command, &cfg) {
-                                Ok(response) => audio_pending = Some((request, response)),
-                                Err(error) => {
-                                    let _ = request.reject(format!("{error:#}"));
-                                }
-                            }
-                        }
-                    }
-                    #[cfg(target_os = "macos")]
                     {
                         if command == crate::audio::AudioCommand::Status {
                             refresh_audio(&mut player, &mut playback);
@@ -368,15 +320,7 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
     }
 }
 
-#[cfg(target_os = "macos")]
-fn refresh_audio(player: &mut crate::macos_audio::Player, playback: &mut PlaybackControl) {
-    if player.poll() {
-        playback.accept_events_since = std::time::Instant::now();
-    }
-}
-
-#[cfg(target_os = "linux")]
-fn refresh_audio(player: &mut crate::linux_audio::Player, playback: &mut PlaybackControl) {
+fn refresh_audio(player: &mut audio_backend::Player, playback: &mut PlaybackControl) {
     if player.poll() {
         playback.accept_events_since = std::time::Instant::now();
     }

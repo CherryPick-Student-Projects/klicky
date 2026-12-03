@@ -121,6 +121,7 @@ class FileChange:
             self.directory.rmdir()
         else:
             print(f'Preserved tray recovery files in: {self.directory}', file=sys.stderr)
+            print('Retention: keep these links until other editors/writers are closed; inspect and copy any wanted versions before removing this exact recovery directory manually.', file=sys.stderr)
 
 
 class FileTransaction:
@@ -271,11 +272,13 @@ def install(args, paths, manifest, ownership):
         if len(executables) != 1:
             raise ValueError('Cargo did not report exactly one tray-helper executable')
         binary = Path(executables[0])
-    # Gio checks Exec's first token before expanding %% field escapes. Use env
-    # as the fixed executable so a literal percent in HOME still launches.
-    launcher = Path('/usr/bin/env')
+    # Gio checks Exec's first token before expanding %% field escapes. Use sh
+    # as the fixed executable so a literal percent in HOME still launches. A
+    # literal shell trampoline also handles '=' in HOME without env treating
+    # the helper path as an assignment. All user paths remain separate argv.
+    launcher = Path('/bin/sh')
     if not launcher.is_file():
-        raise ValueError('Desktop launchers require /usr/bin/env')
+        raise ValueError('Desktop launchers require /bin/sh')
     # Retain the layout from our unchanged owned launcher on ordinary upgrades.
     flat_menu = args.flat_menu
     if flat_menu is None:
@@ -284,7 +287,7 @@ def install(args, paths, manifest, ownership):
             for name in ('desktop', 'autostart') if old[name] is not None
             for line in old[name][0].splitlines()
         )
-    command_args = [launcher, '--', paths['binary'], '--cli', cli, '--icon', paths['icon']]
+    command_args = [launcher, '-c', 'exec "$@"', 'klicky-tray-launch', paths['binary'], '--cli', cli, '--icon', paths['icon']]
     if flat_menu:
         command_args.append('--flat-menu')
     command = ' '.join(desktop_arg(arg) for arg in command_args)
@@ -313,7 +316,7 @@ def install(args, paths, manifest, ownership):
             transaction.unchanged.append((paths['autostart'], None))
         for name, (data, mode) in payloads.items():
             transaction.replace(paths[name], old[name], (data, mode))
-        if 'autostart' in previous and not enabled and paths['autostart'].exists():
+        if old['autostart'] is not None and not enabled:
             transaction.replace(paths['autostart'], old['autostart'], None)
         record = {'schema': 1, 'files': {name: digest(data) for name, (data, _) in payloads.items()}}
         transaction.replace(manifest, original_record, ((json.dumps(record, indent=2) + '\n').encode(), 0o600))

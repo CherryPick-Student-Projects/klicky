@@ -15,7 +15,9 @@ $id = [guid]::NewGuid().ToString('N')
 $key = "Software\KlickyPathTest-$id"
 $temp = Join-Path ([IO.Path]::GetTempPath()) "KlickyPathTest-$id"
 $constants = $constants.Replace("'Environment'", "'$key\Environment'").Replace("'Software\Klicky\Installer'", "'$key\Receipt'")
-$helpers = $helpers.Replace("ExpandConstant('{app}')", "'C:\Private\Klicky'").Replace("RegDeleteKeyIfEmpty(HKCU, 'Software\Klicky');", '')
+$helpers = $helpers.Replace("ExpandConstant('{localappdata}')", "'C:\Private'").Replace("ExpandConstant('{app}')", "'C:\Private\Klicky'").Replace("RegDeleteKeyIfEmpty(HKCU, 'Software\Klicky');", '')
+# Observe notification ordering without broadcasting a private fixture's PATH.
+$helpers = $helpers.Replace("SendMessageTimeoutW(`$FFFF, `$001A, 0, 'Environment', `$0002, 1000, Response);", 'RecordPathNotification;')
 $guard = 'CheckUserPathSnapshot(Path, Kind);'
 if ([regex]::Matches($helpers, [regex]::Escape($guard)).Count -ne 2) {
     throw 'Expected snapshot checks immediately before install and removal mutations.'
@@ -41,6 +43,9 @@ var
   PathAddedNow: Boolean;
   EditText: String;
   EditKind: LongWord;
+  Notifications: Integer;
+  NotifiedPath: String;
+  NotifiedKind: LongWord;
 
 __NATIVE__
 
@@ -53,7 +58,16 @@ begin
   EditKind := 0;
 end;
 
+procedure RecordPathNotification; forward;
+
 __HELPERS__
+
+procedure RecordPathNotification;
+begin
+  Notifications := Notifications + 1;
+  ReadUserPath(NotifiedPath);
+  NotifiedKind := UserPathKind;
+end;
 
 procedure AssertTrue(Condition: Boolean; const Message: String);
 begin
@@ -94,10 +108,12 @@ begin
   ExpectPath('', 0);
   AddUserPath;
   ExpectPath(TestEntry, RegExpandSz);
+  AssertTrue(Notifications = 0, 'Install must retain Inno notification timing.');
   AddUserPath;
   ExpectPath(TestEntry, RegExpandSz);
   RemoveUserPath;
   ExpectPath('', 0);
+  AssertTrue((Notifications = 1) and (NotifiedKind = 0) and (NotifiedPath = ''), 'Removal notification must follow the PATH mutation.');
   ExpectReceipt(False);
 
   WriteUserPath('A;' + Lowercase(TestEntry) + '\', RegSz);
@@ -105,6 +121,17 @@ begin
   ExpectReceipt(False);
   RemoveUserPath;
   ExpectPath('A;' + Lowercase(TestEntry) + '\', RegSz);
+
+  WriteUserPath('%LOCALAPPDATA%\Klicky', RegSz);
+  AddUserPath;
+  ExpectPath('%LOCALAPPDATA%\Klicky;' + TestEntry, RegSz);
+  ExpectReceipt(True);
+  RemoveUserPath;
+  ExpectPath('%LOCALAPPDATA%\Klicky', RegSz);
+  WriteUserPath('%LOCALAPPDATA%\Klicky', RegExpandSz);
+  AddUserPath;
+  ExpectPath('%LOCALAPPDATA%\Klicky', RegExpandSz);
+  ExpectReceipt(False);
 
   WriteUserPath('A;;', RegExpandSz);
   AddUserPath;
