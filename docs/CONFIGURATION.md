@@ -22,7 +22,7 @@ Pause is a session control and is not persisted in configuration. Startup is man
 
 ## Audio-output preference
 
-This table is available in source builds after v0.7.0; see [which build you have](CLI.md#which-build-do-you-have). Release v0.7.0 ignores an `[audio_output]` table and leaves it out the next time it saves settings.
+This table is available from v0.8.0; see [which build you have](CLI.md#which-build-do-you-have). Release v0.7.0 ignores an `[audio_output]` table and leaves it out the next time it saves settings.
 
 An optional `[audio_output]` table stores the routing policy. Omitting it means system default and keeps existing configuration files compatible:
 
@@ -31,7 +31,7 @@ An optional `[audio_output]` table stores the routing policy. Omitting it means 
 mode = "system_default"
 ```
 
-In source builds after v0.7.0, Windows supports `mode = "device"` with `backend = "wasapi"`; macOS supports `backend = "core_audio"`; Linux supports `backend = "pulse_audio"` with either PulseAudio or PipeWire's PulseAudio server. The opaque `id` comes from `klicky audio outputs`. Use the CLI to select it rather than guessing or editing a running engine's configuration. Other schema backends (`pipe_wire`, `alsa`) are reserved and rejected by these adapters.
+In v0.8.0, Windows supports `mode = "device"` with `backend = "wasapi"`; macOS supports `backend = "core_audio"`; Linux supports `backend = "pulse_audio"` with either PulseAudio or PipeWire's PulseAudio server. The opaque `id` comes from `klicky audio outputs`. Use the CLI to select it rather than guessing or editing a running engine's configuration. Other schema backends (`pipe_wire`, `alsa`) are reserved and rejected by these adapters.
 
 A missing remembered output is retained and retried without playing through a different device. A new unavailable selection is rejected without changing the saved preference. `klicky audio follow-default` restores system routing while retaining pack and volume. Driver reinstallations, re-pairing or renamed Linux sinks can change IDs, requiring a new selection. Linux's ALSA-only fallback supports system default, not remembered device selection. See the [CLI routing guide](CLI.md#audio-output-controls) for the fallback boundaries.
 
