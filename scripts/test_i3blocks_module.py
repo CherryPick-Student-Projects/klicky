@@ -280,6 +280,46 @@ class Updates(FakeKlicky):
             self.assertEqual(block.toggle(self.klicky), 0)
         self.assertEqual(self.calls(), ["status --json", "pause", "status --json"])
 
+    def test_check_waits_for_a_reader_without_accepting_another_check(self):
+        self.set(update_summary=self.summary)
+        waiting = threading.Event()
+        done = threading.Event()
+        results = []
+        open_lock = block._open_control_lock
+
+        def observe_lock(name):
+            if name == block.UPDATE_STATUS_FILE:
+                waiting.set()
+            return open_lock(name)
+
+        def check():
+            try:
+                results.append(block.check_update(self.klicky))
+            finally:
+                done.set()
+
+        worker = threading.Thread(target=check)
+        with block._locked(0, block.UPDATE_STATUS_FILE, shared=True):
+            with mock.patch.object(block, "_open_control_lock", side_effect=observe_lock):
+                worker.start()
+                self.addCleanup(worker.join)
+                self.assertTrue(waiting.wait(5))
+                self.assertFalse(done.wait(0.25))
+                self.assertEqual(block.check_update(self.klicky), 0)
+                self.assertEqual(self.calls(), [])
+        self.assertTrue(done.wait(5))
+        self.assertEqual(results, [0])
+        self.assertEqual(self.calls(), ["update --check"])
+
+    def test_stuck_reader_is_reported_as_a_failure(self):
+        self.set(update_summary=self.summary)
+        with block._locked(0, block.UPDATE_STATUS_FILE, shared=True):
+            with mock.patch.object(block, "UPDATE_CACHE_WAIT", 0):
+                code, _, error = self.run_main("check-update")
+        self.assertEqual(code, 1)
+        self.assertIn("timed out waiting for update status", error)
+        self.assertEqual(self.calls(), [])
+
     def test_buttons_launch_the_worker_or_the_configured_terminal(self):
         script = [sys.executable, str(MODULE)]
         with mock.patch.object(block, "_launch_detached") as launch:
