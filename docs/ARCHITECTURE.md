@@ -205,7 +205,7 @@ Windows EXE/ZIP installations store configuration/custom packs under `%LOCALAPPD
 ## Known constraints
 
 - Linux input devices are discovered at daemon startup. A newly added keyboard requires a daemon restart, while a lost reader causes a systemd-managed process to restart and rediscover devices.
-- Linux desktop routing has separate server/stream supervision; macOS retains its existing Rodio output. Physical device, suspend/resume and audible-latency qualification remain separate from virtual-server and build checks.
+- Linux desktop routing supervises its server connection and stream; macOS uses the shared native CPAL renderer with its own output worker. Physical device, suspend/resume and audible-latency qualification remain separate from virtual-server and build checks.
 - Benchmark mode measures input callback to mixer dispatch, not microphone-observed audible latency.
 - Windows support targets Windows 11 x64 interactive desktops. Windows 10, ARM64, remote sessions and secure desktops are outside the supported desktop scope. See the [measurement guide](BENCHMARKS.md) for the distinction between internal timing and audible latency.
 

@@ -2,7 +2,7 @@
 mod devices;
 
 use std::num::{NonZeroU16, NonZeroU32};
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -17,6 +17,7 @@ use rodio::Source;
 use crate::audio::{
     AudioCommand, AudioStatus, Availability, OutputDevice, OutputList, OutputPreference,
 };
+use crate::audio_request::RequestDeadline;
 use crate::config::Config;
 use crate::native_sink::Sink;
 use crate::player::PcmSource;
@@ -57,40 +58,7 @@ pub(crate) enum Reply {
     Retrying,
 }
 
-const WAITING: u8 = 0;
-const CANCELLED: u8 = 1;
-const COMMITTING: u8 = 2;
 const REQUEST_DEADLINE: Duration = Duration::from_secs(2);
-
-struct RequestDeadline {
-    deadline: Instant,
-    phase: AtomicU8,
-}
-
-impl RequestDeadline {
-    fn expired(&self) -> bool {
-        Instant::now() >= self.deadline || self.phase.load(Ordering::Acquire) == CANCELLED
-    }
-
-    fn cancel(&self) -> bool {
-        self.phase
-            .compare_exchange(WAITING, CANCELLED, Ordering::AcqRel, Ordering::Acquire)
-            .is_ok()
-            || self.phase.load(Ordering::Acquire) == CANCELLED
-    }
-
-    fn begin_commit(&self) -> Result<()> {
-        anyhow::ensure!(
-            !self.expired()
-                && self
-                    .phase
-                    .compare_exchange(WAITING, COMMITTING, Ordering::AcqRel, Ordering::Acquire)
-                    .is_ok(),
-            "Core Audio request expired"
-        );
-        Ok(())
-    }
-}
 
 pub(crate) struct PendingReply {
     response: Receiver<std::result::Result<Reply, String>>,
@@ -202,10 +170,7 @@ impl Player {
     pub(crate) fn submit(&self, command: AudioCommand, config: &Config) -> Result<PendingReply> {
         command.validate()?;
         let (reply, response) = mpsc::sync_channel(1);
-        let deadline = Arc::new(RequestDeadline {
-            deadline: Instant::now() + REQUEST_DEADLINE,
-            phase: AtomicU8::new(WAITING),
-        });
+        let deadline = Arc::new(RequestDeadline::new(Instant::now() + REQUEST_DEADLINE));
         self.jobs
             .try_send(Job {
                 command,
@@ -361,11 +326,12 @@ fn prepare(job: &Job) -> Result<Reply> {
             let preference = validate_selection(command)?.context("unexpected audio request")?;
             // A late native result must never overwrite newer settings. After
             // claiming the commit, there are no more native calls before the reply.
-            job.deadline.begin_commit()?;
-            let mut next = job.config.clone();
-            next.audio_output = preference;
-            next.save()?;
-            Ok(Reply::Changed(next))
+            job.deadline.commit(|| {
+                let mut next = job.config.clone();
+                next.audio_output = preference;
+                next.save()?;
+                Ok(Reply::Changed(next))
+            })
         }
     }
 }
