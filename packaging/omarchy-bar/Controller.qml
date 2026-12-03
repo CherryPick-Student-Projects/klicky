@@ -18,7 +18,11 @@ Item {
   property string actionError: ""
   property bool actionInFlight: false
   property bool statusInFlight: false
+  property bool awaitingConfirmation: false
+  property bool needsConfirmation: false
+  property bool audioOutcomePending: false
   readonly property bool busy: actionInFlight
+  readonly property bool canEdit: known && !needsConfirmation
   property var pendingActions: []
   property var activeArgs: []
   signal statusAccepted()
@@ -89,6 +93,9 @@ Item {
       soundPack = value.sound_pack
       if (JSON.stringify(packs) !== JSON.stringify(value.packs)) packs = value.packs
       known = true
+      awaitingConfirmation = false
+      needsConfirmation = false
+      activeArgs = []
       error = ""
       if (running) refreshAudio()
       else clearAudio()
@@ -103,8 +110,8 @@ Item {
   }
 
   function execute(args) {
-    if (!known) return false
-    if (busy || statusInFlight || pendingActions.length) {
+    if (!canEdit) return false
+    if (busy || awaitingConfirmation || statusInFlight || pendingActions.length) {
       // Keep the newest edit for each setting without overlapping CLI actions.
       const key = args[0] === "pause" || args[0] === "resume" ? "pause-state"
           : args[0] === "audio" ? (args[1] === "select" || args[1] === "follow-default" ? "audio-output" : "audio:" + args[1])
@@ -123,7 +130,7 @@ Item {
   }
 
   function runNextAction() {
-    if (busy || statusInFlight || !known || !pendingActions.length) return
+    if (busy || awaitingConfirmation || statusInFlight || !canEdit || !pendingActions.length) return
     const next = pendingActions[0]
     pendingActions = pendingActions.slice(1)
     startAction(next.args)
@@ -131,6 +138,8 @@ Item {
 
   function startAction(args) {
     actionInFlight = true
+    awaitingConfirmation = true
+    if (args[0] === "audio") audioOutcomePending = true
     epoch += 1
     if (audioQuery.running) audioQuery.running = false
     actionError = ""
@@ -140,10 +149,13 @@ Item {
   }
 
   function isPending(command) {
-    return busy && activeArgs[0] === command || pendingActions.some(function(item) { return item.args[0] === command })
+    return (busy || awaitingConfirmation) && activeArgs[0] === command
+        || command === "audio" && audioOutcomePending
+        || pendingActions.some(function(item) { return item.args[0] === command })
   }
 
   function clearAudio() {
+    audioOutcomePending = false
     audioKnown = false
     audioState = null
     audioList = null
@@ -163,6 +175,7 @@ Item {
   function acceptAudio(text, code) {
     if (audioEpoch !== epoch || busy || !known || !running) return
     if (code !== 0 || audioOverflow) {
+      audioOutcomePending = false
       if (audioKind === "status") { audioKnown = false; audioState = null }
       audioList = null
       audioError = "Audio controls could not refresh. Update the engine or try Refresh."
@@ -173,6 +186,7 @@ Item {
         const next = Audio.status(text)
         const changed = !audioState || JSON.stringify(next) !== JSON.stringify(audioState)
         if (changed) audioState = next
+        audioOutcomePending = false
         audioKnown = true
         audioError = ""
         if (next.can_enumerate && (forceOutputs || changed || !audioList)) {
@@ -188,6 +202,7 @@ Item {
         audioError = ""
       }
     } catch (_) {
+      audioOutcomePending = false
       if (audioKind === "status") { audioKnown = false; audioState = null }
       audioList = null
       audioError = "Audio controls need a compatible engine and valid audio status."
@@ -245,11 +260,12 @@ Item {
     stdout: StdioCollector {}
     stderr: StdioCollector {}
     onExited: function(code) {
-      root.actionInFlight = false
       if (code !== 0) {
+        root.needsConfirmation = true
         root.pendingActions = []
         root.actionError = "The command failed or timed out. Refresh to check Klicky before retrying."
       }
+      root.actionInFlight = false
       afterAction.restart()
     }
   }

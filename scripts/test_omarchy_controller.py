@@ -17,7 +17,7 @@ class ControllerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="klicky-qml-") as directory:
             root = Path(directory)
             (root / "controller").mkdir()
-            for name in ("Controller.qml", "Audio.js"):
+            for name in ("Controller.qml", "Audio.js", "VolumeDraft.qml"):
                 shutil.copy2(ROOT / "packaging/omarchy-bar" / name, root / "controller" / name)
             shutil.copy2(ROOT / "scripts/fixtures/omarchy-controller.qml", root / "shell.qml")
             cli = root / "fixture-cli"
@@ -29,6 +29,8 @@ class ControllerTests(unittest.TestCase):
             output = result.stdout + result.stderr
             self.assertIn("KLICKY-TEST-PASS", output, output)
             self.assertNotIn("KLICKY-TEST-FAIL", output, output)
+            self.assertNotIn("TypeError", output, output)
+            self.assertNotIn("ReferenceError", output, output)
             actions = [json.loads(line) for line in (root / "actions.jsonl").read_text().splitlines()]
             self.assertEqual(actions, [["volume", "0.2"], ["volume", "0.25"], ["switch", "--", "eg-crystal-purple"], ["volume", "0.3"]])
 
