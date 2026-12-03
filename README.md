@@ -15,7 +15,8 @@ The app runs quietly in the background. Pick a pack, set the volume and carry on
 [Ask a question or share your setup](https://github.com/Muneer320/klicky/discussions) · [Browse the wiki](https://github.com/Muneer320/klicky/wiki) · [Support development](https://github.com/sponsors/Muneer320)
 
 - **Find your sound.** Ten included packs: Cherry MX Black, Blue, Brown and Red in PBT/ABS variants, plus EG Oreo and EG Crystal Purple. You can add your own recordings too.
-- **Control it from your desktop.** Windows tray, macOS menu bar, or Linux terminal with Klicky Bar on supported Omarchy desktops.
+- **Control it from your desktop.** Windows tray, macOS menu bar, Klicky Bar on Omarchy, or the optional Linux tray and Waybar/i3blocks adapters.
+- **Choose where Klicky plays.** Follow the system default or remember a separate output, with recovery that keeps Pause set. [New in v0.8.0](https://github.com/Muneer320/klicky/releases/tag/v0.8.0).
 - **Keep it local.** No account or subscription. Normal playback stores no typed text and makes no network requests.
 - **Built in Rust for responsive playback.** Sounds are decoded when a pack loads and reused while you type.
 
@@ -67,7 +68,7 @@ curl -fsSL https://klicky.muneer320.tech/install.sh | bash
 
 Builds Klicky from source, prepares missing Rust and Apple build tools, includes the menu bar control and enables login startup. First setup can take several minutes; approve Apple's tools dialog if shown.
 
-Allow **`~/.local/bin/klicky`** in **System Settings → Privacy & Security → Accessibility**. Setup opens the pane and retries while you approve it. To skip the menu helper, use `bash -s -- --no-menu` at the end of the command.
+If ordinary keys are silent, allow **`~/.local/bin/klicky`** in **System Settings → Privacy & Security → Input Monitoring**. If macOS asks for Accessibility or Device Control and Data Access, use the same installed file. Setup shows the file and retries startup while you approve access. To skip the menu helper, use `bash -s -- --no-menu` at the end of the command.
 
 **Already use Homebrew on Apple Silicon?** With Homebrew and Apple's build tools installed:
 
@@ -75,7 +76,7 @@ Allow **`~/.local/bin/klicky`** in **System Settings → Privacy & Security → 
 brew install muneer320/tap/klicky && brew services start muneer320/tap/klicky && klicky service enable
 ```
 
-This also builds from source. Grant Accessibility to the executable shown by `brew info klicky`, then run `klicky service start`. Use one installation method; Intel Macs use the installer above.
+This also builds from source. Use Input Monitoring for the executable shown by `brew info klicky` when ordinary keys are silent; follow any additional macOS permission prompt for that same file, then run `klicky service start`. Use one installation method; Intel Macs use the installer above.
 
 [macOS setup](docs/INSTALLATION.md#macos) · [Homebrew setup, updates and removal](docs/INSTALLATION.md#homebrew)
 
@@ -99,7 +100,7 @@ irm https://klicky.muneer320.tech/install.ps1 | iex
 
 Downloads the installer, verifies its SHA-256 and opens setup for your user. Choose whether to start at login; the helper starts Klicky after setup. No Rust, Visual Studio or administrator terminal needed.
 
-Prefer to click a download? Get the [Windows installer](https://github.com/Muneer320/klicky/releases/download/v0.7.0/klicky-0.7.0-windows-x64-setup.exe) or [portable ZIP](https://github.com/Muneer320/klicky/releases/download/v0.7.0/klicky-0.7.0-windows-x64.zip). For the ZIP, extract the whole folder and open `klicky-desktop.exe`.
+Prefer to click a download? Get the [Windows installer](https://github.com/Muneer320/klicky/releases/download/v0.8.0/klicky-0.8.0-windows-x64-setup.exe) or [portable ZIP](https://github.com/Muneer320/klicky/releases/download/v0.8.0/klicky-0.8.0-windows-x64.zip). For the ZIP, extract the whole folder and open `klicky-desktop.exe`.
 
 Already use Scoop? Follow the [Scoop setup guide](docs/INSTALLATION.md#scoop).
 
@@ -176,7 +177,7 @@ Normal playback stores no typed text, logs no key names and sends no network req
 <details>
 <summary><strong>No sound, missing sounds or a delay?</strong></summary>
 
-Check that Klicky is running, isn't paused, and has a nonzero volume. On macOS, check Accessibility permission. Try laptop speakers or wired output to compare: Bluetooth can add noticeable delay.
+Check that Klicky is running, isn't paused, and has a nonzero volume. On macOS, check Input Monitoring for the installed binary and any additional permission macOS requests. Try laptop speakers or wired output to compare: Bluetooth can add noticeable delay.
 
 The [troubleshooting guide](docs/TROUBLESHOOTING.md) covers permissions, startup and audio recovery. If sounds still drop out, [report a bug](https://github.com/Muneer320/klicky/issues/new/choose) with your OS, output device and what happened.
 

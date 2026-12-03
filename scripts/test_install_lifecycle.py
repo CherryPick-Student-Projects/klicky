@@ -78,24 +78,34 @@ class InstallLifecycleTests(unittest.TestCase):
         )
         return project / "scripts/install-linux.sh"
 
-    def test_release_source_bootstrap_accepts_alsa_without_pulse_headers(self):
-        # The bootstrap downloads v0.7.0, whose payload needs ALSA only. Current
-        # checkout source prerequisites are tested independently.
+    def run_release_bootstrap_fixture(self, root: Path, pulse_headers: bool):
         source = (ROOT / "scripts/install.sh").read_text()
         function = source.split("build_source() {", 1)[1].split("\n}\n", 1)[0]
+        env = self.make_shell_environment(root)
+        fake_bin = Path(env["PATH"].split(os.pathsep)[0])
+        self.make_executable(fake_bin / "pkg-config", '#!/bin/sh\n[ "$*" = "--exists alsa libpulse" ] && [ "$TEST_PULSE_HEADERS" = 1 ]\n')
+        env["TEST_PULSE_HEADERS"] = "1" if pulse_headers else "0"
+        self.make_executable(fake_bin / "cc", '#!/bin/sh\nexit 0\n')
+        self.make_executable(fake_bin / "apt-get", '#!/bin/sh\nexit 0\n')
+        self.make_executable(fake_bin / "sudo", '#!/bin/sh\nprintf "%s\\n" "$*" >> "$EVENT_LOG"\n')
+        self.make_executable(Path(env["HOME"]) / ".local/bin/klicky", '#!/bin/sh\n[ "$*" = "service start" ]\n')
+        self.make_executable(root / "source/scripts/install-linux.sh", '#!/bin/sh\nexit 0\n')
+        script = root / "fixture.sh"
+        script.write_text('set -euo pipefail\nplatform=Linux\nwork_dir="$1"\nneed() { command -v "$1" >/dev/null; }\nprepare_rust() { :; }\nfetch_source() { :; }\nbuild_source() {' + function + '\n}\nbuild_source\n')
+        result = self.run_script(script, env, str(root))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        log = Path(env["EVENT_LOG"])
+        return log.read_text() if log.exists() else ""
+
+    def test_release_source_bootstrap_uses_existing_alsa_and_pulse_headers(self):
         with tempfile.TemporaryDirectory(prefix="klicky-bootstrap-") as directory:
-            root = Path(directory)
-            env = self.make_shell_environment(root)
-            fake_bin = Path(env["PATH"].split(os.pathsep)[0])
-            self.make_executable(fake_bin / "pkg-config", '#!/bin/sh\n[ "$*" = "--exists alsa" ]\n')
-            self.make_executable(fake_bin / "cc", '#!/bin/sh\nexit 0\n')
-            self.make_executable(fake_bin / "sudo", '#!/bin/sh\nexit 91\n')
-            self.make_executable(Path(env["HOME"]) / ".local/bin/klicky", '#!/bin/sh\n[ "$*" = "service start" ]\n')
-            self.make_executable(root / "source/scripts/install-linux.sh", '#!/bin/sh\nexit 0\n')
-            script = root / "fixture.sh"
-            script.write_text('set -euo pipefail\nplatform=Linux\nwork_dir="$1"\nneed() { return 1; }\nprepare_rust() { :; }\nfetch_source() { :; }\nbuild_source() {' + function + '\n}\nbuild_source\n')
-            result = self.run_script(script, env, str(root))
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(self.run_release_bootstrap_fixture(Path(directory), True), "")
+
+    def test_release_source_bootstrap_installs_pulse_headers_for_v080(self):
+        with tempfile.TemporaryDirectory(prefix="klicky-bootstrap-") as directory:
+            events = self.run_release_bootstrap_fixture(Path(directory), False)
+            self.assertIn("apt-get update", events)
+            self.assertIn("libasound2-dev libpulse-dev", events)
 
     def test_source_install_stops_old_binary_before_replacing_and_preserves_user_files(self):
         with tempfile.TemporaryDirectory(prefix="klicky-source-upgrade-") as directory:

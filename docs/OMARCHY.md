@@ -29,7 +29,7 @@ omarchy plugin remove io.github.muneer320.klicky-bar
 
 Removing the plugin keeps the engine and your sound settings. See [complete uninstallation](INSTALLATION.md#uninstall) to remove Klicky itself.
 
-### Audio output (source builds after v0.7.0)
+### Audio output (v0.8.0 and later)
 
 With the matching running engine, the popup's **Audio output** selector can follow the system default or remember a PulseAudio/PipeWire-Pulse sink for Klicky alone. Duplicate names get separate entries. A missing remembered output stays selected and silent; choose an available output, reconnect the device, or use **Retry audio**. Retry preserves manual Pause. The bar reports confirmed output unavailability separately from a stopped engine.
 

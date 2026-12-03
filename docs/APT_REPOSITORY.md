@@ -15,7 +15,7 @@ sudo apt install --only-upgrade klicky
 systemctl --user start klicky.service
 ```
 
-Other signed-in users must stop their packaged Klicky processes too. The package refuses to replace a running binary. The current package needs glibc 2.39+, `libasound2t64`, systemd and udev. On older systems or other architectures, [build from source](INSTALLATION.md#linux-from-source). The repository's `stable` channel is a Klicky channel, not a Debian release codename.
+Other signed-in users must stop their packaged Klicky processes too. The package refuses to replace a running binary. The current package needs glibc 2.39+, `libasound2t64`, `libpulse0`, systemd and udev. On older systems or other architectures, [build from source](INSTALLATION.md#linux-from-source). The repository's `stable` channel is a Klicky channel, not a Debian release codename.
 
 <details>
 <summary><strong>Set up the repository manually</strong></summary>

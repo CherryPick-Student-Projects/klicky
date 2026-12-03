@@ -2,7 +2,7 @@
 
 [Installation](INSTALLATION.md) · [CLI contract](CLI.md) · [Architecture](ARCHITECTURE.md)
 
-`klicky-tray` adds a native menu to desktops with StatusNotifierItem and D-BusMenu support. It is a separate controller for an existing Klicky engine, not another audio engine. It is not bundled with the v0.7.0 release or enabled by the normal installer.
+`klicky-tray` adds a native menu to desktops with StatusNotifierItem and D-BusMenu support. It is a separate controller for an existing Klicky engine, not another audio engine. The v0.8.0 source archive includes it; normal engine packages and installers do not install or enable it automatically.
 
 ## Build and install
 

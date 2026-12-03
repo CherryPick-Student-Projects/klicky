@@ -1,6 +1,6 @@
 # Klicky Bar
 
-Klicky's sound controls in the Omarchy bar: pause and resume, sound packs, volume, engine start/stop and start at login. Left-click or right-click the keyboard icon to open the controls. Escape or a click outside closes them. The popup supports keyboard focus with Tab and follows your Omarchy theme.
+Klicky's sound controls in the Omarchy bar: pause and resume, sound packs, volume, engine start/stop and start at login. Left-click or right-click the Klicky icon to open the controls. Escape or a click outside closes them. The popup supports keyboard focus with Tab and follows your Omarchy theme.
 
 On first setup, choose **Left side**, **Right side**, **Left of clock** or **Right of clock**. Left side places Klicky after the existing left-side widgets, such as workspaces; Right side places it before the existing right-side widgets. On a vertical bar these are **Upper side** and **Lower side**. Klicky remembers the choice in your normal bar configuration. **Move in bar** opens the choices again later. The positions beside the clock use Omarchy's adjacent sections so the clock stays centered. Changing position preserves the other widgets and Klicky's executable setting; it never starts or stops playback.
 
@@ -24,7 +24,7 @@ Check that `klicky status --json` works, then add the new bar controls:
 omarchy plugin add https://github.com/Muneer320/klicky-omarchy-bar --enable
 ```
 
-Choose a position when prompted. Open the keyboard icon to start the engine, pick a sound pack, change volume or pause playback. **Start at login** is optional and independent of whether the engine is running now.
+Choose a position when prompted. Open the Klicky icon to start the engine, pick a sound pack, change volume or pause playback. **Start at login** is optional and independent of whether the engine is running now.
 
 Update the plugin with:
 
@@ -44,7 +44,7 @@ Removal keeps Klicky itself, its service and your sound settings. See [Klicky's 
 
 Pause preserves the running engine; Stop engine shuts it down. Start at login changes only the user service's login setting and does not start or stop playback. Volume and pack changes apply through Klicky's CLI. Settings refresh from the engine after each command; unavailable or incompatible engines disable controls instead of displaying saved preferences as live state.
 
-Source builds after v0.7.0 add **Audio output**, **Retry audio** and **Refresh outputs** with the matching running engine. Follow the system default or pin a listed PulseAudio sink, including on PipeWire-Pulse. Labels can repeat; entries remain separate and selection uses durable sink IDs. A missing selected output stays selected and silent, and Retry never clears manual Pause. Reconnect the device or choose another output. Older engines retain the basic playback controls; audio actions require valid live state and advertised capabilities. ALSA-only playback cannot enumerate or select outputs. This widget never changes the system-wide audio device, card profiles or ports.
+Klicky v0.8.0 adds **Audio output**, **Retry audio** and **Refresh outputs** with the matching running engine. Follow the system default or pin a listed PulseAudio sink, including on PipeWire-Pulse. Labels can repeat; entries remain separate and selection uses durable sink IDs. A missing selected output stays selected and silent, and Retry never clears manual Pause. Reconnect the device or choose another output. Older engines retain the basic playback controls; audio actions require valid live state and advertised capabilities. ALSA-only playback cannot enumerate or select outputs. This widget never changes the system-wide audio device, card profiles or ports.
 
 The widget launches no shell command strings, captures no keyboard events and makes no network requests. Commands run asynchronously with deadlines. Status refreshes every ten seconds, or every two seconds while the popup is open. Audio queries have a five-second deadline and capped responses; output lists are cached until an explicit refresh or a state change. Actions invalidate older audio responses. Reopening the popup refreshes the list, and metadata failures do not overwrite playback settings.
 

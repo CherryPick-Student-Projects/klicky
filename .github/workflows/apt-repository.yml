@@ -21,7 +21,7 @@ on:
       tag:
         description: Published Klicky release tag
         required: true
-        default: v0.7.0
+        default: v0.8.0
 
 concurrency:
   group: apt-repository
@@ -194,6 +194,9 @@ jobs:
 
   deploy:
     needs: build
+    # Release events use a tag ref; Pages permits master/gh-pages only.
+    # Validate the archive on the event, then dispatch master to promote it.
+    if: github.event_name != 'release'
     runs-on: ubuntu-latest
     permissions:
       pages: write

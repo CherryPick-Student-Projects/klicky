@@ -6,15 +6,15 @@ Use `klicky --help` or `klicky help COMMAND` to inspect the build you installed.
 
 ## Which build do you have?
 
-The examples describe the latest stable release, v0.7.0, except where a section says it needs a source build newer than v0.7.0. Those are the [audio-output controls](#audio-output-controls) and the changed `retry-audio` behavior. (Checked on 2026-12-03 against release v0.7.0 and master `55236ed`.)
+The examples describe [v0.8.0](https://github.com/Muneer320/klicky/releases/tag/v0.8.0), including the [audio-output controls](#audio-output-controls). Older releases can expose fewer commands or capabilities; check the installed version and help before using a command. Release and platform qualification limits are recorded in the release notes.
 
-The published release reports `klicky 0.7.0`; current source prepares `klicky 0.8.0` and includes the audio controls. Earlier unreleased builds also reported 0.7.0, so use `klicky audio --help` when checking those builds. v0.7.0 rejects `audio` as an unrecognized subcommand; a build with the audio controls lists `status`, `outputs`, `select`, `follow-default` and `retry`.
+Release v0.8.0 reports `klicky 0.8.0` and includes the audio controls. Earlier unreleased builds also reported 0.7.0, so use `klicky audio --help` when checking those builds. v0.7.0 rejects `audio` as an unrecognized subcommand; a build with the audio controls lists `status`, `outputs`, `select`, `follow-default` and `retry`.
 
 ## Find the executable
 
 - Linux package: `/usr/bin/klicky`.
 - Linux/macOS source installer: `~/.local/bin/klicky`; add `~/.local/bin` to your shell PATH if desired.
-- Windows installer: `%LOCALAPPDATA%\Programs\Klicky\klicky.exe`. Installers built after v0.7.0 add that folder to your user PATH. Use the full path with the published v0.7.0 installer. If a new PowerShell window still uses the old PATH, see [Windows terminal setup](WINDOWS.md#everyday-controls).
+- Windows installer: `%LOCALAPPDATA%\Programs\Klicky\klicky.exe`. v0.8.0 installers add that folder to your user PATH. Use the full path with the older v0.7.0 installer. If a new PowerShell window still uses the old PATH, see [Windows terminal setup](WINDOWS.md#everyday-controls).
 - Windows portable: `klicky.exe` inside the extracted bundle, alongside `klicky-desktop.exe` and `sounds`.
 - Microsoft Store or Scoop: `klicky` in a new terminal. For a missing Store alias, check **Settings → Apps → Advanced app settings → App execution aliases**.
 
@@ -70,7 +70,7 @@ Service commands manage systemd user units on Linux, LaunchAgents on macOS and a
 
 ## Audio-output controls
 
-The audio command group and Windows output picker are not in the stable release v0.7.0. Source candidates after v0.7.0 support Windows WASAPI, macOS Core Audio and Linux PulseAudio/PipeWire-Pulse output selection. These candidates remain subject to their platform qualification and are not a published stable release.
+Release v0.8.0 supports Windows WASAPI, macOS Core Audio and Linux PulseAudio/PipeWire-Pulse output selection. The running adapter advertises its supported operations. ALSA-only fallback playback remains system-default-only; it cannot enumerate or select devices.
 
 `klicky audio status` prints the running engine's confirmed audio state as JSON. It reports the requested policy, active endpoint when identifiable, output availability, manual pause and supported operations. It never substitutes saved settings for a live response. Existing `status`, `status --json` and Windows diagnostics retain their formats.
 
@@ -100,7 +100,7 @@ If no local PulseAudio-compatible server exists at first startup, Linux retains 
 
 Linux output enumeration is limited to 64 devices and a 12-KiB JSON list. An oversized list makes `audio outputs` fail, but playback and selection of a known sink ID query that sink directly and remain independent of those list limits.
 
-macOS source builds after v0.7.0 also support `audio outputs`, `audio select --backend core-audio --id "ID"`, `audio follow-default` and `audio retry`. IDs come from Core Audio's stable device UID, not the displayed name. Enumeration and selection work while stopped; retry requires a running engine. A selected device is pinned even if it was the system default when selected. If it disappears, Klicky waits silently and reconnects to that same ID. Pause, volume and sound pack remain separate from output availability. Device work runs on a background worker; an accepted selection confirms saved preferences, not that the stream is already available. Use `audio status` to inspect recovery. The matching macOS helper exposes these controls in **Audio Output** while the engine is running; the CLI also supports stopped-engine enumeration and selection.
+macOS v0.8.0 also supports `audio outputs`, `audio select --backend core-audio --id "ID"`, `audio follow-default` and `audio retry`. IDs come from Core Audio's stable device UID, not the displayed name. Enumeration and selection work while stopped; retry requires a running engine. A selected device is pinned even if it was the system default when selected. If it disappears, Klicky waits silently and reconnects to that same ID. Pause, volume and sound pack remain separate from output availability. Device work runs on a background worker; an accepted selection confirms saved preferences, not that the stream is already available. Use `audio status` to inspect recovery. The matching macOS helper exposes these controls in **Audio Output** while the engine is running; the CLI also supports stopped-engine enumeration and selection.
 
 Audio JSON schema version 1 contains `requested` (`mode: system_default` or `mode: device` with `backend` and `id`), `active`, `availability`, `manual_paused`, `can_select`, `can_enumerate` and `can_retry`. `requested` is null while preferences have not yet loaded. Availability is `initializing`, `available`, `unavailable`, `recovering` or `inactive`; it is independent of manual pause. `active` is null when no endpoint can be confirmed, including Unix backends that cannot identify their desktop-server route. An open Unix stream is not a measured end-to-end audio-health check. Windows reports the confirmed WASAPI endpoint ID and its display name when available.
 
@@ -118,7 +118,7 @@ Pause is independent of volume and login startup, and resets on a daemon restart
 
 | Command | What it does |
 |---|---|
-| `retry-audio` | v0.7.0 reopens the default multimedia output. Source builds after v0.7.0 reopen the requested output, preserving its selection and manual pause. |
+| `retry-audio` | v0.7.0 reopens the default multimedia output. v0.8.0 reopens the requested output, preserving its selection and manual pause. |
 | `diagnostics` | Read aggregate input/playback counters. No typed text or microphone recording. |
 | `service start --paused` | Launch a new background desktop instance paused. Does not pause an existing one. |
 
