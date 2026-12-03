@@ -96,7 +96,7 @@ start_macos() {
   cat "$work_dir/start.log" >&2
   printf '\nCheck %s in System Settings > Privacy & Security > Input Monitoring. If macOS prompts for Accessibility or Device Control and Data Access, use the same file.\n' "$binary"
   printf 'Use + to add the installed file shown in Finder. Keep this Terminal open; setup retries for up to 10 minutes.\n'
-  open 'x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility' || true
+  open 'x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent' || true
   open -R "$binary" || true
   deadline=$((SECONDS + 600))
   until "$binary" service start > "$work_dir/start.log" 2>&1; do

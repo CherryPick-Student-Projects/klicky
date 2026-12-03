@@ -82,7 +82,9 @@ Use `klicky audio outputs` to list current Core Audio IDs and `klicky audio sele
 <details>
 <summary><strong>No key sounds</strong></summary>
 
-For silent ordinary keys, check **System Settings → Privacy & Security → Input Monitoring**. If needed, use **+** to add the actual executable: `~/.local/bin/klicky` for a source install, or the executable reported by `brew info klicky`. A development copy under `target/release` has its own permission. If macOS prompts for **Accessibility** or **Device Control and Data Access**, use the same installed file. Restart after changing permission:
+For silent ordinary keys, check **System Settings → Privacy & Security → Input Monitoring**. If needed, use **+** to add the actual executable: `~/.local/bin/klicky` for a source install, or the executable reported by `brew info klicky`. A development copy under `target/release` has its own permission. If macOS prompts for **Accessibility** or **Device Control and Data Access**, use the same installed file.
+
+Restart after changing permission. The commands below are for a source install. If you installed through Homebrew, run the same commands with Homebrew’s `klicky` launcher on your `PATH`.
 
 ```bash
 ~/.local/bin/klicky service stop
