@@ -82,13 +82,15 @@ Use `klicky audio outputs` to list current Core Audio IDs and `klicky audio sele
 <details>
 <summary><strong>No key sounds</strong></summary>
 
-Allow **`~/.local/bin/klicky`** in **System Settings → Privacy & Security → Accessibility**. Permission for a development copy under `target/release` is separate. After changing permission:
+For silent ordinary keys, check **System Settings → Privacy & Security → Input Monitoring**. If needed, use **+** to add the actual executable: `~/.local/bin/klicky` for a source install, or the executable reported by `brew info klicky`. A development copy under `target/release` has its own permission. If macOS prompts for **Accessibility** or **Device Control and Data Access**, use the same installed file. Restart after changing permission:
 
 ```bash
 ~/.local/bin/klicky service stop
 ~/.local/bin/klicky service start
 ~/.local/bin/klicky status
 ```
+
+A responsive service and an available stream confirm process and audio state. Check ordinary typing separately to verify keyboard access. Apple documents how [Input Monitoring controls keyboard access](https://support.apple.com/guide/mac-help/mchl4cedafb6/mac).
 
 Check pack, volume and the files under `~/Library/Application Support/klicky/sounds`. [Media and function keys](ARCHITECTURE.md#macos) use a separate input path.
 

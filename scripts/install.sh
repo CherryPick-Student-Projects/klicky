@@ -94,7 +94,7 @@ start_macos() {
     return
   fi
   cat "$work_dir/start.log" >&2
-  printf '\nAllow %s in System Settings > Privacy & Security > Accessibility.\n' "$binary"
+  printf '\nCheck %s in System Settings > Privacy & Security > Input Monitoring. If macOS prompts for Accessibility or Device Control and Data Access, use the same file.\n' "$binary"
   printf 'Use + to add the installed file shown in Finder. Keep this Terminal open; setup retries for up to 10 minutes.\n'
   open 'x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility' || true
   open -R "$binary" || true

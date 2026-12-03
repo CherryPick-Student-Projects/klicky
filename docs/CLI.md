@@ -78,7 +78,7 @@ The audio command group and Windows output picker are not in the stable release 
 |---|---|
 | `audio status` | Query audio state without opening a new stream or changing settings. |
 | `audio follow-default` | Save system-default output policy, preserving pack, volume, pause and startup. Works offline for the next start too. |
-| `audio retry` | Request recovery on Windows; check status afterward for actual availability. Does not resume a manually paused session. |
+| `audio retry` | Request recovery on a running Windows or macOS engine. Check `audio status` for availability afterward. Retry preserves manual Pause. |
 | `audio outputs` | Enumerate outputs when the platform adapter advertises `can_enumerate`. |
 | `audio select --backend BACKEND --id ID` | Request a backend-scoped opaque device ID when `can_select` is true. |
 

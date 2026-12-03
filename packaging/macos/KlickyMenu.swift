@@ -376,12 +376,14 @@ final class KlickyMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         actionInFlight = arguments != nil
         if actionInFlight { render() }
         let client = self.client
+        let audioClient = CLIClient(binary: client.binary, timeout: 4, outputLimit: 32 * 1024)
         let oldAudio = audio
         let oldOutputs = outputs
         worker.async { [weak self] in
             var actionError: String?
             if let arguments = arguments {
-                do { _ = try client.invoke(arguments) }
+                let actionClient = arguments.first == "audio" ? audioClient : client
+                do { _ = try actionClient.invoke(arguments) }
                 catch { actionError = error.localizedDescription }
             }
             var nextState: PlaybackState?
@@ -392,9 +394,6 @@ final class KlickyMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
             var nextOutputs: AudioOutputs?
             var nextAudioError: String?
             if nextState?.running == true {
-                var audioClient = client
-                audioClient.timeout = 4
-                audioClient.outputLimit = 32768
                 do {
                     let confirmed = try AudioState.decode(audioClient.invoke(["audio", "status"]))
                     nextAudio = confirmed
