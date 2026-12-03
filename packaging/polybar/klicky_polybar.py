@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Show Klicky state in Polybar or toggle Pause on a responsive engine."""
+"""Show Klicky playback state and offer opt-in update controls in Polybar."""
 
 import contextlib
 import enum
 import fcntl
 import json
 import os
+import re
 import selectors
+import signal
 import stat
 import subprocess
 import sys
@@ -14,6 +16,7 @@ import time
 from pathlib import Path
 
 TIMEOUT = 5
+UPDATE_TIMEOUT = 25
 MAX_OUTPUT = 64 * 1024
 
 
@@ -132,11 +135,72 @@ def toggle(klicky, timeout=TIMEOUT):
             raise Unavailable("could not confirm the change")
 
 
+def update_label(klicky, timeout=UPDATE_TIMEOUT):
+    try:
+        lines = run(klicky, ["update", "--check"], timeout).decode("utf-8").splitlines()
+    except UnicodeError:
+        raise Unavailable("Klicky printed an invalid update summary") from None
+    if len(lines) < 4:
+        raise Unavailable("Klicky printed an invalid update summary")
+    version = r"[0-9]{1,20}(?:\.[0-9]{1,20}){2}"
+    installed = re.fullmatch(rf"Installed: ({version})", lines[0])
+    latest = re.fullmatch(rf"Latest stable: ({version})", lines[1])
+    if not installed or not latest or not lines[2].startswith("Installation: "):
+        raise Unavailable("Klicky printed an invalid update summary")
+    if lines[3] == "A newer stable release is available.":
+        result = f"GitHub {latest[1]} available"
+    elif lines[3] == "This build is at or ahead of the latest stable release.":
+        result = "current"
+    else:
+        raise Unavailable("Klicky printed an invalid update summary")
+    # Display only validated version numbers and built-in labels, never CLI markup.
+    guidance = {
+        "Installation: APT": "check APT availability",
+        "Installation: pacman": "check pacman availability",
+        "Installation: source, portable or unrecognized installation": "update manually",
+    }.get(lines[2], "see update terminal")
+    return f"Klicky {installed[1]}: {result} ({guidance})"
+
+
+def watch_updates(klicky):
+    # Polybar signals this tail process only when its update module is clicked.
+    trigger = {signal.SIGUSR1}
+    mask = signal.pthread_sigmask(signal.SIG_BLOCK, trigger)
+    try:
+        print("Klicky updates: check", flush=True)
+        while True:
+            signal.sigwait(trigger)
+            print("Klicky updates: checking", flush=True)
+            try:
+                label = update_label(klicky)
+            except Unavailable:
+                label = "Klicky updates: check failed"
+            # Standard signals coalesce; ignore clicks received during this check.
+            signal.sigtimedwait(trigger, 0)
+            print(label, flush=True)
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, mask)
+
+
+def open_update(klicky):
+    if not sys.stdin.isatty() or not sys.stdout.isatty():
+        raise Unavailable("open Klicky update in an interactive terminal")
+    try:
+        os.execvp(klicky[0], [*klicky, "update"])
+    except OSError:
+        raise Unavailable("Klicky could not be run") from None
+
+
 def main(args):
     klicky = [os.environ.get("KLICKY_BIN") or "klicky"]
-    if args == ["toggle"]:
+    if args == ["updates"]:
+        watch_updates(klicky)
+    elif args in (["toggle"], ["update"]):
         try:
-            toggle(klicky)
+            if args == ["toggle"]:
+                toggle(klicky)
+            else:
+                open_update(klicky)
         except Unavailable as error:
             print(f"klicky-polybar: {error}", file=sys.stderr)
             return 1
@@ -148,7 +212,7 @@ def main(args):
         # Fixed labels keep CLI text, including Polybar's %{...} tags, off the bar.
         print(state.value)
     else:
-        print("Usage: klicky_polybar.py [toggle]", file=sys.stderr)
+        print("Usage: klicky_polybar.py [toggle|updates|update]", file=sys.stderr)
         return 2
     return 0
 

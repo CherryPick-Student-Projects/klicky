@@ -5,9 +5,13 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import pty
+import select
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -56,6 +60,15 @@ elif args in (["pause"], ["resume"]):
     updated = path.with_suffix(".next")
     updated.write_text(json.dumps(state))
     updated.replace(path)
+elif args == ["update", "--check"]:
+    time.sleep(state.get("update_delay", 0))
+    if mode == "update-failure":
+        sys.exit(7)
+    print(state["update_summary"])
+elif args == ["update"] and sys.stdin.isatty() and sys.stdout.isatty():
+    if input("Continue with this update route? [y/N] ").strip().lower() == "y":
+        sys.exit(8)
+    print("Cancelled; nothing was changed.")
 else:
     sys.exit(9)
 """
@@ -70,6 +83,16 @@ def status(**overrides):
         "sound_pack": "eg-oreo",
         "volume": 0.8,
     } | overrides
+
+
+CURRENT_SUMMARY = (
+    "Installed: 0.8.0\nLatest stable: 0.8.0\nInstallation: APT\n"
+    "This build is at or ahead of the latest stable release."
+)
+NEWER_SUMMARY = (
+    "Installed: 0.8.0\nLatest stable: 0.9.0\nInstallation: pacman\n"
+    "A newer stable release is available."
+)
 
 
 class TestPolybar(unittest.TestCase):
@@ -229,6 +252,94 @@ class TestPolybar(unittest.TestCase):
             self.configure()
             self.assertEqual(self.invoke("toggle").returncode, 1)
             self.assertEqual(self.calls(), [])
+
+    def test_update_labels_use_only_validated_versions_and_fixed_guidance(self):
+        for summary, label in [
+            (CURRENT_SUMMARY, "Klicky 0.8.0: current (check APT availability)"),
+            (NEWER_SUMMARY, "Klicky 0.8.0: GitHub 0.9.0 available (check pacman availability)"),
+            (NEWER_SUMMARY.replace("pacman", "source, portable or unrecognized installation"),
+             "Klicky 0.8.0: GitHub 0.9.0 available (update manually)"),
+            (NEWER_SUMMARY.replace("pacman", "%{A1:untrusted:}"),
+             "Klicky 0.8.0: GitHub 0.9.0 available (see update terminal)"),
+        ]:
+            with self.subTest(label=label):
+                self.configure(update_summary=summary)
+                self.assertEqual(adapter.update_label([str(self.fake)]), label)
+                self.assertEqual(self.calls(), ["update --check"])
+
+    def test_malformed_update_summary_and_timeout(self):
+        for summary in ("", NEWER_SUMMARY.replace("0.9.0", "%{A1:untrusted:}"),
+                        NEWER_SUMMARY.replace("A newer stable release is available.", "Unexpected")):
+            self.configure(update_summary=summary)
+            with self.assertRaisesRegex(adapter.Unavailable, "invalid update summary"):
+                adapter.update_label([str(self.fake)])
+        self.configure(update_summary=NEWER_SUMMARY, update_delay=30)
+        with self.assertRaisesRegex(adapter.Unavailable, "did not answer"):
+            adapter.update_label([str(self.fake)], timeout=0.5)
+
+    def test_update_watcher_is_idle_until_clicked_and_ignores_busy_clicks(self):
+        self.configure(status(paused=True), update_summary=CURRENT_SUMMARY, update_delay=0.35)
+        with subprocess.Popen(
+            [sys.executable, "-B", MODULE, "updates"], stdout=subprocess.PIPE, bufsize=0,
+        ) as watcher:
+            def label():
+                self.assertTrue(select.select([watcher.stdout], [], [], 4)[0], "update label timed out")
+                return watcher.stdout.readline().decode().strip()
+
+            try:
+                self.assertEqual(label(), "Klicky updates: check")
+                self.assertFalse(select.select([watcher.stdout], [], [], 0.15)[0])
+                self.assertEqual(self.calls(), [])
+
+                watcher.send_signal(signal.SIGUSR1)
+                self.assertEqual(label(), "Klicky updates: checking")
+                watcher.send_signal(signal.SIGUSR1)
+                self.assertEqual(label(), "Klicky 0.8.0: current (check APT availability)")
+                self.assertFalse(select.select([watcher.stdout], [], [], 0.15)[0])
+                self.assertEqual(self.calls(), ["update --check"])
+
+                self.configure(status(paused=True), mode="update-failure")
+                watcher.send_signal(signal.SIGUSR1)
+                self.assertEqual(label(), "Klicky updates: checking")
+                self.assertEqual(label(), "Klicky updates: check failed")
+                self.assertEqual(self.calls(), ["update --check"])
+                self.assertTrue(json.loads(self.state.read_text())["status"]["paused"])
+            finally:
+                watcher.terminate()
+                watcher.wait(timeout=5)
+
+    def test_update_requires_a_visible_terminal_and_keeps_cli_confirmation(self):
+        result = self.invoke("update")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("interactive terminal", result.stderr)
+        self.assertEqual(self.calls(), [])
+
+        master, slave = pty.openpty()
+        try:
+            with subprocess.Popen(
+                [sys.executable, "-B", MODULE, "update"], stdin=slave, stdout=slave, stderr=slave,
+            ) as updater:
+                def read_until(marker):
+                    output = bytearray()
+                    deadline = time.monotonic() + 4
+                    while marker not in output:
+                        remaining = deadline - time.monotonic()
+                        self.assertGreater(remaining, 0, output)
+                        self.assertTrue(select.select([master], [], [], remaining)[0], output)
+                        output.extend(os.read(master, 4096))
+
+                try:
+                    read_until(b"[y/N]")
+                    os.write(master, b"n\n")
+                    read_until(b"Cancelled; nothing was changed.")
+                    self.assertEqual(updater.wait(timeout=4), 0)
+                finally:
+                    if updater.poll() is None:
+                        updater.kill()
+            self.assertEqual(self.calls(), ["update"])
+        finally:
+            os.close(master)
+            os.close(slave)
 
 
 if __name__ == "__main__":
