@@ -2,6 +2,23 @@
 
 [Back to README](../README.md) · [Visual field guide](https://klicky.muneer320.tech/guide.html#installation) · [Troubleshooting](TROUBLESHOOTING.md)
 
+## Installation channels
+
+[v0.7.0](https://github.com/Muneer320/klicky/releases/tag/v0.7.0) is the latest stable GitHub release. An existing checkout builds the revision you checked out. [Current source](https://github.com/Muneer320/klicky/tree/48fd8ea41eed0f7fca6ebd35d26c1e5c74658a4d) prepares v0.8.0. Checked on 2026-12-03.
+
+| Platform and channel | What is available |
+| --- | --- |
+| Windows 11 x64 · Microsoft Store | The [Store listing](https://apps.microsoft.com/detail/9NLVFX7T2X6Q) is live. Microsoft Store determines which version you receive. See [Store setup](#microsoft-store). |
+| Windows 11 x64 · standalone | The [stable release](https://github.com/Muneer320/klicky/releases/tag/v0.7.0) publishes an unsigned installer and portable ZIP. See [standalone setup](#standalone-installer-and-portable-zip). |
+| Windows 11 x64 · Scoop | The [project bucket](https://github.com/Muneer320/scoop-bucket) installs the stable portable ZIP. See [Scoop setup](#scoop). |
+| macOS · Apple Silicon | The [project Homebrew tap](https://github.com/Muneer320/homebrew-tap) builds v0.7.0 from source. The [macOS source installer](#macos) is also available. |
+| macOS · Intel | Use the [macOS source installer](#macos), which builds from the stable source archive. |
+| Ubuntu 24.04+ or compatible Debian · amd64 | The [signed APT repository](APT_REPOSITORY.md) publishes `0.7.0-1`. |
+| Arch or Omarchy · x86_64 | Install the [published Arch package](https://github.com/Muneer320/klicky/releases/download/v0.7.0/klicky-0.7.0-1-x86_64.pkg.tar.zst) with the [Linux instructions](#linux). |
+| Other Linux setups | See [Linux source builds](#linux-from-source). The download helper builds the stable source archive. |
+
+Publication is still pending for [WinGet (#93)](https://github.com/Muneer320/klicky/issues/93) and the [official Omarchy engine package (#143)](https://github.com/Muneer320/klicky/issues/143). [AUR publication](AUR_SUBMISSION.md) is deferred. Klicky Bar has its own [published marketplace listing](https://plugins.omarchy.org/plugin.html?id=io.github.muneer320.klicky-bar) and requires a separate engine install. Follow the [distribution rollout (#149)](https://github.com/Muneer320/klicky/issues/149) for status changes.
+
 ## Centralized update command
 
 Available from v0.7.0. On v0.6.1 or earlier, use your original installer or package manager once to get the updater.
