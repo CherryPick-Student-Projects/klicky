@@ -23,7 +23,7 @@ klicky update
 - **pacman:** offers a full `pacman -Syu` system upgrade for packages available in configured repositories. It does not download newer GitHub release packages. If you installed Klicky with `pacman -U`, download the newer release package and install it with `sudo pacman -U` again. Review pacman's transaction before accepting it.
 - **Source, portable, global Scoop or unknown copies:** shows manual guidance instead of guessing an installation method or replacing files.
 
-Package-manager versions can arrive later than the GitHub release. A successful check is not proof that your manager already offers that version, and a Windows terminal handoff is not confirmation that installation completed. Use `klicky --version` in a new terminal afterward. The standalone Windows CLI currently requires its full path unless you have added it to PATH.
+Package-manager versions can arrive later than the GitHub release. A successful check is not proof that your manager already offers that version, and a Windows terminal handoff is not confirmation that installation completed. Use `klicky --version` after installation. Standalone Windows installers built after v0.7.0 add Klicky to your user PATH. See [Windows terminal setup](WINDOWS.md#everyday-controls) if a new terminal still uses the old PATH. For the published v0.7.0 installer, use the full path `%LOCALAPPDATA%\Programs\Klicky\klicky.exe`.
 
 ## Windows
 
@@ -291,7 +291,7 @@ macOS removal unloads the daemon and menu helper, removes their LaunchAgents and
 irm https://klicky.muneer320.tech/uninstall.ps1 | iex
 ```
 
-This opens the registered Klicky uninstaller, which stops the app and removes its installed tray app, Start shortcut and owned login shortcut. Complete the wizard; no second command is needed.
+This opens the registered Klicky uninstaller, which stops the app and removes its installed tray app, Start shortcut, owned login shortcut and, for installers built after v0.7.0, the user PATH entry the installer added. A PATH entry you added yourself is left alone. Complete the wizard; no second command is needed.
 
 To also remove settings, custom sounds and Klicky installer data:
 
