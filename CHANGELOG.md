@@ -4,6 +4,19 @@ All notable changes to Klicky are documented here.
 
 The project follows [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- Optional Polybar playback controls with confirmed pause/resume actions and status reporting ([#261](https://github.com/Muneer320/klicky/pull/261))
+- Opt-in update controls for Polybar, Waybar and i3blocks: explicit checks, progress/results and a terminal handoff to the existing update confirmation ([#262](https://github.com/Muneer320/klicky/pull/262), [#263](https://github.com/Muneer320/klicky/pull/263), [#265](https://github.com/Muneer320/klicky/pull/265), integrated through [#267](https://github.com/Muneer320/klicky/pull/267))
+
+### Changed
+
+- Remove the unused direct macOS Cocoa dependency and scope direct libc to Linux/macOS ([#264](https://github.com/Muneer320/klicky/pull/264), [#266](https://github.com/Muneer320/klicky/pull/266), integrated through [#267](https://github.com/Muneer320/klicky/pull/267))
+- Select CI components and CodeQL languages from changed paths, reuse trusted Rust/tool caches and retain full scheduled/manual coverage, both Mac architectures and clean release builds ([#269](https://github.com/Muneer320/klicky/pull/269))
+- Validate stable releases before protected APT promotion, audit the independent Windows qualification lockfile and refresh its yanked development dependency ([#269](https://github.com/Muneer320/klicky/pull/269))
+
 ## 0.8.0 - 2026-12-03
 
 ### Added
