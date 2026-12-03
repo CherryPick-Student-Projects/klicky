@@ -5,11 +5,13 @@
     klicky_i3blocks.py toggle   pause or resume a confirmed, responsive engine
     klicky_i3blocks.py up       raise the volume by 0.05
     klicky_i3blocks.py down     lower the volume by 0.05
+    klicky_i3blocks.py updates  show the optional update block and handle its clicks
 
 With no argument it also handles a click: i3blocks 1.5 sets `button` (older versions set
 BLOCK_BUTTON) and runs the block again. Left click toggles pause; wheel up and down change
 the volume. It talks to the engine only through `klicky status --json`, `pause`, `resume`
-and `volume`, and never starts it. Set KLICKY_BIN to use a klicky that is not on PATH.
+and `volume`, and never starts it. The update block uses `klicky update`.
+Set KLICKY_BIN to use a klicky that is not on PATH.
 """
 from __future__ import annotations
 
@@ -17,6 +19,8 @@ import contextlib
 import json
 import os
 import queue
+import re
+import shlex
 import stat
 import subprocess
 import sys
@@ -31,12 +35,18 @@ except ImportError:  # i3blocks does not run on Windows; this keeps the tests ru
     import msvcrt
 
 TIMEOUT = 5  # seconds per CLI call; the engine's own request deadline is 3 s
+UPDATE_TIMEOUT = 25
+UPDATE_STATUS_FILE = "klicky-i3blocks-update.status"
 MAX_OUTPUT = 64 * 1024
 STEP = 0.05
 
 
 class Unavailable(Exception):
     """The CLI could not be run, or its answer cannot be trusted."""
+
+
+class Busy(Unavailable):
+    """Another action holds the lock."""
 
 
 class Status:
@@ -142,11 +152,12 @@ def render(klicky, timeout=TIMEOUT):
     return full, short, COLORS.get(status.state)
 
 
-def _open_control_lock():
+def _open_control_lock(name):
     if not fcntl:
         # Windows is only used to run the adapter tests.
         directory = os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()
-        return open(os.path.join(directory, "klicky-i3blocks.lock"), "a+b")
+        fd = os.open(os.path.join(directory, name), os.O_RDWR | os.O_CREAT | os.O_BINARY)
+        return os.fdopen(fd, "r+b")
 
     uid = os.geteuid()
     directory = os.environ.get("XDG_RUNTIME_DIR")
@@ -166,7 +177,7 @@ def _open_control_lock():
         if info.st_uid != uid or info.st_mode & 0o077:
             raise OSError("control lock directory is not private")
         flags = os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK
-        lock_fd = os.open("klicky-i3blocks.lock", flags, 0o600, dir_fd=directory_fd)
+        lock_fd = os.open(name, flags, 0o600, dir_fd=directory_fd)
     finally:
         os.close(directory_fd)
     try:
@@ -180,10 +191,10 @@ def _open_control_lock():
 
 
 @contextlib.contextmanager
-def _exclusive(wait):
-    """One control action at a time per user, so overlapping scrolls and clicks queue."""
+def _locked(wait, name="klicky-i3blocks.lock", shared=False):
+    """Serialize actions and allow concurrent reads of the update status."""
     try:
-        handle = _open_control_lock()
+        handle = _open_control_lock(name)
     except OSError:
         raise Unavailable("could not open the control lock") from None
     try:
@@ -191,17 +202,18 @@ def _exclusive(wait):
         while True:
             try:
                 if fcntl:
-                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    mode = fcntl.LOCK_SH if shared else fcntl.LOCK_EX
+                    fcntl.flock(handle, mode | fcntl.LOCK_NB)
                 else:
                     handle.seek(0)
                     msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
                 break
             except OSError:
                 if time.monotonic() >= deadline:
-                    raise Unavailable("another Klicky action is still running") from None
+                    raise Busy("another Klicky action is still running") from None
                 time.sleep(0.02)
         try:
-            yield
+            yield handle
         finally:
             if not fcntl:
                 handle.seek(0)
@@ -213,7 +225,7 @@ def _exclusive(wait):
 def _act(klicky, decide, timeout=TIMEOUT):
     """Re-read the state, run one command, then confirm it took effect."""
     try:
-        with _exclusive(timeout * 4):
+        with _locked(timeout * 4):
             return _act_locked(klicky, decide, timeout)
     except Unavailable as error:
         print(f"klicky-i3blocks: {error}", file=sys.stderr)
@@ -271,16 +283,121 @@ def show(klicky):
         print(color)
 
 
+def _update_label(klicky, timeout):
+    try:
+        lines = run(klicky, ["update", "--check"], timeout).decode("utf-8").splitlines()
+    except UnicodeError:
+        raise Unavailable("invalid update summary") from None
+    if len(lines) < 4:
+        raise Unavailable("invalid update summary")
+    version = r"[0-9]{1,20}(?:\.[0-9]{1,20}){2}"
+    installed = re.fullmatch(rf"Installed: ({version})", lines[0])
+    latest = re.fullmatch(rf"Latest stable: ({version})", lines[1])
+    if not installed or not latest or not lines[2].startswith("Installation: "):
+        raise Unavailable("invalid update summary")
+    guidance = {
+        "Installation: APT": "check APT availability",
+        "Installation: pacman": "check pacman availability",
+        "Installation: source, portable or unrecognized installation": "update manually",
+    }.get(lines[2], "see update terminal")
+    if lines[3] == "A newer stable release is available.":
+        return f"Klicky {installed[1]}: GitHub {latest[1]} available ({guidance})"
+    if lines[3] == "This build is at or ahead of the latest stable release.":
+        return f"Klicky {installed[1]}: current ({guidance})"
+    raise Unavailable("invalid update summary")
+
+
+def check_update(klicky, timeout=UPDATE_TIMEOUT):
+    try:
+        # Give polling readers a moment to finish without queuing another check.
+        with _locked(0.1, UPDATE_STATUS_FILE) as handle:
+            try:
+                label = _update_label(klicky, timeout)
+                code = 0
+            except Unavailable:
+                label = "Klicky update check failed"
+                code = 1
+            handle.seek(0)
+            handle.truncate()
+            handle.write(f"{label}\n".encode("ascii"))
+            handle.flush()
+            return code
+    except Busy:
+        return 0
+    except (Unavailable, OSError) as error:
+        print(f"klicky-i3blocks: {error}", file=sys.stderr)
+        return 1
+
+
+def render_updates():
+    try:
+        with _locked(0, UPDATE_STATUS_FILE, shared=True) as handle:
+            handle.seek(0)
+            saved = handle.read(258)
+        if not saved:
+            return "Klicky updates: check"
+        label = re.fullmatch(rb"([A-Za-z0-9 .:()_-]{1,256})\n", saved)
+        if label:
+            return label[1].decode("ascii")
+    except Busy:
+        return "Klicky updates: checking"
+    except (Unavailable, OSError, ValueError):
+        pass
+    return "Klicky updates unavailable"
+
+
+def _launch_detached(command):
+    subprocess.Popen(
+        command,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+
+
+def show_updates(button):
+    script = [sys.executable, __file__]
+    try:
+        if button == "1":
+            _launch_detached([*script, "check-update"])
+        elif button == "3":
+            terminal = shlex.split(os.environ.get("KLICKY_UPDATE_TERMINAL", ""))
+            if not terminal:
+                raise ValueError("set KLICKY_UPDATE_TERMINAL to open the update prompt")
+            _launch_detached([*terminal, *script, "update"])
+    except (OSError, ValueError) as error:
+        print(f"klicky-i3blocks: {error}", file=sys.stderr)
+    print(render_updates())
+    return 0
+
+
+def open_update(klicky):
+    if sys.stdin.isatty() and sys.stdout.isatty():
+        try:
+            os.execvp(klicky[0], [*klicky, "update"])
+        except OSError:
+            print("klicky-i3blocks: could not run Klicky", file=sys.stderr)
+    else:
+        print("klicky-i3blocks: open the update in an interactive terminal", file=sys.stderr)
+    return 1
+
+
 def main(argv, klicky=None):
     klicky = klicky or [os.environ.get("KLICKY_BIN") or "klicky"]
+    button = os.environ.get("button") or os.environ.get("BLOCK_BUTTON") or ""
+    if argv == ["updates"]:
+        return show_updates(button)
+    if argv == ["check-update"]:
+        return check_update(klicky)
+    if argv == ["update"]:
+        return open_update(klicky)
     if argv in (["toggle"], ["up"], ["down"]):
         action = argv[0]
     elif not argv:
-        action = {"1": "toggle", "4": "up", "5": "down"}.get(
-            os.environ.get("button") or os.environ.get("BLOCK_BUTTON") or ""
-        )
+        action = {"1": "toggle", "4": "up", "5": "down"}.get(button)
     else:
-        print("usage: klicky_i3blocks.py [toggle|up|down]", file=sys.stderr)
+        print("usage: klicky_i3blocks.py [toggle|up|down|updates|check-update|update]", file=sys.stderr)
         return 2
     if action:
         # A failed action reports on stderr; the block is still refreshed below.

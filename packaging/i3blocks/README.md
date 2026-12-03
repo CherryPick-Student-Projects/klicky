@@ -49,9 +49,25 @@ command=KLICKY_BIN="/path/to/klicky" "$HOME/.config/i3blocks/klicky_i3blocks.py"
 
 If your i3bar sends wheel events as buttons 4 and 5 (the default), no extra configuration is needed.
 
+## Optional update block
+
+The update block requires Klicky 0.7.0 or later. Add it alongside the playback block or use it on its own:
+
+```ini
+[klicky-update]
+command=KLICKY_UPDATE_TERMINAL='foot --hold' "$HOME/.config/i3blocks/klicky_i3blocks.py" updates
+interval=1
+```
+
+Left-click to run `klicky update --check` in the background. The block shows when the check is running, whether your build is current or a newer GitHub release exists, or whether the check failed. The one-second interval refreshes the display from local state. A check only starts on a click, and clicks during a check are ignored.
+
+A newer GitHub release may reach your package manager later. For APT and pacman installs, check your package source for availability.
+
+Right-click opens the normal `klicky update` confirmation in your terminal. The example uses Foot on Wayland. On X11 you can use `KLICKY_UPDATE_TERMINAL='xterm -hold -e'`. Set the terminal command and any arguments needed to keep the window open and run a program. Omit `KLICKY_UPDATE_TERMINAL` if you only want to check for updates.
+
 ## Remove
 
-Delete the `[klicky]` block from your i3blocks configuration and delete `~/.config/i3blocks/klicky_i3blocks.py`. Klicky itself and its settings are untouched.
+Delete the `[klicky]` and `[klicky-update]` blocks you added to your i3blocks configuration, then delete `~/.config/i3blocks/klicky_i3blocks.py`.
 
 ## Start the engine
 
@@ -59,6 +75,6 @@ The block is a display and a pair of controls, not a launcher. When it shows `Kl
 
 ## Testing
 
-`python3 -B -m unittest scripts/test_i3blocks_module.py` runs the script against a fake `klicky` that returns scripted status and records every call. The tests cover each state, malformed or unsupported status output, timeouts, the rule that a refresh only reads status, both click variables, the wheel and clamping rules, and overlapping actions.
+`python3 -B -m unittest scripts/test_i3blocks_module.py` runs the script against a fake `klicky` that returns scripted status and records every call. The tests cover playback state and controls, update results and timeouts, both click variables, overlapping actions, and the terminal requirement for updates.
 
-These tests use controlled CLI responses only. The block has not been run inside a live i3blocks session, so check clicks, the wheel and engine restart on your own setup.
+The tests use controlled CLI responses. Check the playback controls and terminal command on your desktop after adding the blocks.
