@@ -280,8 +280,10 @@ systemctl --user enable --now klicky.service</code></pre>
 cd klicky
 ./scripts/install-linux.sh</code></pre>
           <p>
-            Checkouts need Rust 1.87+, Git, a compiler, pkg-config and ALSA
-            headers (libasound2-dev on Ubuntu/Debian; alsa-lib-devel on Fedora).
+            Checkouts need Rust 1.87+, Git, a compiler, pkg-config, ALSA
+            headers (libasound2-dev on Ubuntu/Debian; alsa-lib-devel on Fedora),
+            and PulseAudio client development files (libpulse-dev on
+            Ubuntu/Debian; pulseaudio-libs-devel on Fedora).
             For non-systemd setup or source-to-package migration, see
             <a
               href="https://github.com/Muneer320/klicky/blob/master/docs/INSTALLATION.md#linux-from-source"
@@ -482,9 +484,10 @@ klicky volume 0.5</code></pre>
           <h2>CLI reference.</h2>
           <p>
             Common commands below work on Unix and Windows. Microsoft Store and
-            Scoop expose <code>klicky</code> in a new terminal. For the standalone
-            installer, use the path above; portable copies use <code>.\klicky.exe</code>
-            from their folder. Standalone setup does not add the CLI to PATH.
+            Scoop expose <code>klicky</code> in a new terminal. The v0.8.0 standalone
+            installer adds the CLI to your user PATH; open a new terminal or use
+            the full path above. Older v0.7.0 installers do not add it to PATH.
+            Portable copies use <code>.\klicky.exe</code> from their folder.
           </p>
           <div
             class="table-scroll"
