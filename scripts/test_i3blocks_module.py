@@ -36,6 +36,16 @@ if cmd == ["status", "--json"]:
         sys.exit(3)
     sys.stdout.write(state["raw"] if "raw" in state else json.dumps(state["status"]))
     sys.exit(0)
+if cmd == ["update", "--check"]:
+    time.sleep(state.get("delay", 0))
+    if mode == "update-failure":
+        sys.exit(4)
+    print(state.get("update_summary", ""))
+    sys.exit(0)
+if cmd == ["update"]:
+    if input("Continue with this update route? [y/N] ").strip().lower() == "n":
+        print("Update cancelled. Nothing was changed.")
+    sys.exit(0)
 if mode == "action_fails":
     sys.exit(4)
 if mode == "engine_exits" and cmd[0] == "volume":
@@ -87,7 +97,7 @@ class FakeKlicky(unittest.TestCase):
         for name, value in (("FAKE_STATE", str(self.state_path)), ("XDG_RUNTIME_DIR", self.dir.name)):
             os.environ[name] = value
             self.addCleanup(os.environ.pop, name, None)
-        for name in ("button", "BLOCK_BUTTON"):
+        for name in ("button", "BLOCK_BUTTON", "KLICKY_UPDATE_TERMINAL"):
             os.environ.pop(name, None)
 
     def set(self, current=None, **extra):
@@ -176,12 +186,12 @@ class Rendering(FakeKlicky):
         probe = """
 import runpy, sys
 module = runpy.run_path(sys.argv[1])
-with module["_exclusive"](0):
+with module["_locked"](0):
     pass
 """
         command = [sys.executable, "-c", probe, str(MODULE)]
         with mock.patch.dict(os.environ, env, clear=True):
-            with block._exclusive(0):
+            with block._locked(0):
                 blocked = subprocess.run(command, capture_output=True, env=env, timeout=5)
                 self.assertNotEqual(blocked.returncode, 0)
                 self.assertIn(b"another Klicky action is still running", blocked.stderr)
@@ -193,7 +203,7 @@ with module["_exclusive"](0):
         (private / "klicky-i3blocks.lock").symlink_to(old_lock)
         with mock.patch.dict(os.environ, env, clear=True):
             with self.assertRaisesRegex(block.Unavailable, "could not open"):
-                with block._exclusive(0):
+                with block._locked(0):
                     self.fail("opened a symlink")
 
     def test_timeout_is_an_error(self):
@@ -217,6 +227,120 @@ with module["_exclusive"](0):
         code, out, err = self.run_main("explode")
         self.assertEqual((code, out), (2, []))
         self.assertIn("usage", err)
+
+
+class Updates(FakeKlicky):
+    summary = (
+        "Installed: 0.8.0\nLatest stable: 0.9.0\nInstallation: APT\n"
+        "A newer stable release is available.\n\nReview APT availability."
+    )
+
+    def test_update_poll_only_reads_the_cached_result(self):
+        self.set(PAUSED, update_summary=self.summary)
+        self.assertEqual(self.run_main("updates"), (0, ["Klicky updates: check"], ""))
+        self.assertEqual(self.calls(), [])
+        self.assertEqual(block.check_update(self.klicky), 0)
+        self.assertEqual(
+            self.run_main("updates"),
+            (0, ["Klicky 0.8.0: GitHub 0.9.0 available (check APT availability)"], ""),
+        )
+        self.assertEqual(self.calls(), ["update --check"])
+        self.assertTrue(self.current()["paused"])
+
+    def test_current_error_and_corrupt_cache_are_distinct(self):
+        current = self.summary.replace("0.9.0", "0.8.0").replace(
+            "A newer stable release is available.",
+            "This build is at or ahead of the latest stable release.",
+        )
+        self.set(update_summary=current)
+        self.assertEqual(block.check_update(self.klicky), 0)
+        self.assertEqual(block.render_updates(), "Klicky 0.8.0: current (check APT availability)")
+        for options in (
+            {"update_summary": "<b>malformed</b>"},
+            {"mode": "update-failure"},
+            {"delay": 30, "update_summary": current},
+        ):
+            with self.subTest(options=options):
+                self.set(**options)
+                self.assertEqual(block.check_update(self.klicky, timeout=0.3), 1)
+                self.assertEqual(block.render_updates(), "Klicky update check failed")
+        cache = Path(self.dir.name) / block.UPDATE_STATUS_FILE
+        for data in (b"<b>invalid</b>\n", b"x" * 257 + b"\n", b"\xff\n", b"Klicky par"):
+            cache.write_bytes(data)
+            self.assertEqual(block.render_updates(), "Klicky updates unavailable")
+
+    def test_busy_update_does_not_repeat_the_check_or_block_playback(self):
+        self.set(update_summary=self.summary)
+        with block._locked(0, block.UPDATE_CHECK_LOCK):
+            # The first worker may be waiting for a reader before it locks the cache.
+            self.assertEqual(block.check_update(self.klicky), 0)
+            self.assertEqual(self.calls(), [])
+            with block._locked(0, block.UPDATE_STATUS_FILE):
+                self.assertEqual(block.render_updates(), "Klicky updates: checking")
+            self.assertEqual(block.toggle(self.klicky), 0)
+        self.assertEqual(self.calls(), ["status --json", "pause", "status --json"])
+
+    def test_check_waits_for_a_reader_without_accepting_another_check(self):
+        self.set(update_summary=self.summary)
+        waiting = threading.Event()
+        done = threading.Event()
+        results = []
+        open_lock = block._open_control_lock
+
+        def observe_lock(name):
+            if name == block.UPDATE_STATUS_FILE:
+                waiting.set()
+            return open_lock(name)
+
+        def check():
+            try:
+                results.append(block.check_update(self.klicky))
+            finally:
+                done.set()
+
+        worker = threading.Thread(target=check)
+        with block._locked(0, block.UPDATE_STATUS_FILE, shared=True):
+            with mock.patch.object(block, "_open_control_lock", side_effect=observe_lock):
+                worker.start()
+                self.addCleanup(worker.join)
+                self.assertTrue(waiting.wait(5))
+                self.assertFalse(done.wait(0.25))
+                self.assertEqual(block.check_update(self.klicky), 0)
+                self.assertEqual(self.calls(), [])
+        self.assertTrue(done.wait(5))
+        self.assertEqual(results, [0])
+        self.assertEqual(self.calls(), ["update --check"])
+
+    def test_stuck_reader_is_reported_as_a_failure(self):
+        self.set(update_summary=self.summary)
+        with block._locked(0, block.UPDATE_STATUS_FILE, shared=True):
+            with mock.patch.object(block, "UPDATE_CACHE_WAIT", 0):
+                code, _, error = self.run_main("check-update")
+        self.assertEqual(code, 1)
+        self.assertIn("timed out waiting for update status", error)
+        self.assertEqual(self.calls(), [])
+
+    def test_buttons_launch_the_worker_or_the_configured_terminal(self):
+        script = [sys.executable, str(MODULE)]
+        with mock.patch.object(block, "_launch_detached") as launch:
+            self.assertEqual(self.run_main("updates", BLOCK_BUTTON="1")[0], 0)
+            launch.assert_called_once_with([*script, "check-update"])
+            launch.reset_mock()
+            with mock.patch.dict(os.environ, button="3", KLICKY_UPDATE_TERMINAL='foot --hold'):
+                self.assertEqual(self.run_main("updates")[0], 0)
+            launch.assert_called_once_with(["foot", "--hold", *script, "update"])
+            launch.reset_mock()
+            self.assertIn("set KLICKY_UPDATE_TERMINAL", self.run_main("updates", button="3")[2])
+            self.assertEqual(self.run_main("updates", button="4")[0], 0)
+            launch.assert_not_called()
+
+    def test_update_requires_an_interactive_terminal(self):
+        with mock.patch.object(block.os, "execvp") as execute:
+            code, _, error = self.run_main("update")
+            self.assertEqual(code, 1)
+            self.assertIn("interactive terminal", error)
+            execute.assert_not_called()
+        self.assertEqual(self.calls(), [])
 
 
 class RefreshIsReadOnly(FakeKlicky):

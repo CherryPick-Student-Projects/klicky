@@ -29,6 +29,16 @@ with open(path + ".log", "a") as log:
     log.write(" ".join(sys.argv[1:]) + "\n")
 cmd = sys.argv[1:]
 mode = state.get("mode", "ok")
+if cmd == ["update", "--check"]:
+    time.sleep(state.get("delay", 0))
+    if mode in ("fail", "update-failure"):
+        sys.exit(3)
+    print(state["update_summary"])
+    sys.exit(0)
+if cmd == ["update"]:
+    input("Continue with this update route? [y/N] ")
+    print("Cancelled; nothing was changed.")
+    sys.exit(0)
 if mode == "sleep":
     time.sleep(30)
 if cmd == ["status", "--json"]:
@@ -112,6 +122,101 @@ class FakeKlicky(unittest.TestCase):
         return code, out.getvalue(), err.getvalue()
 
 
+class Updates(FakeKlicky):
+    summary = (
+        "Installed: 0.8.0\nLatest stable: 0.9.0\nInstallation: APT\n"
+        "A newer stable release is available."
+    )
+
+    def test_polling_is_local_and_update_states_persist(self):
+        self.set(PAUSED, update_summary=self.summary)
+        self.assertEqual(waybar.render_updates()["class"], "idle")
+        self.assertEqual(self.calls(), [])
+        self.assertEqual(self.run_main("check-update")[0], 0)
+        for _ in range(2):
+            self.assertEqual(waybar.render_updates()["text"],
+                             "Klicky 0.8.0: GitHub 0.9.0 available (check APT availability)")
+        self.assertTrue(self.current()["paused"])
+        self.assertEqual(self.calls(), ["update --check"])
+
+    def test_current_and_invalid_results(self):
+        current = self.summary.replace("0.9.0", "0.8.0").replace(
+            "A newer stable release is available.",
+            "This build is at or ahead of the latest stable release.",
+        )
+        self.set(update_summary=current)
+        self.assertEqual(waybar.check_update(self.klicky), 0)
+        self.assertEqual(waybar.render_updates()["class"], "current")
+        for options in ({"update_summary": self.summary.replace("0.9.0", "<b>bad</b>")},
+                        {"update_summary": self.summary, "mode": "fail"},
+                        {"update_summary": self.summary, "delay": 30}):
+            with self.subTest(options=options):
+                self.set(**options)
+                self.assertEqual(waybar.check_update(self.klicky, timeout=0.5), 1)
+                self.assertEqual(waybar.render_updates()["class"], "error")
+
+    def test_busy_check_leaves_playback_lock_available(self):
+        with waybar._locked(0, waybar.UPDATE_CHECK_LOCK):
+            self.assertEqual(waybar.check_update(self.klicky), 0)
+            with waybar._locked(0, waybar.UPDATE_STATUS_FILE):
+                self.assertEqual(waybar.render_updates()["class"], "checking")
+            with waybar._locked(0):
+                pass
+        self.assertEqual(self.calls(), [])
+        self.assertEqual(waybar.render_updates()["class"], "idle")
+
+    def test_check_waits_for_a_reader_without_accepting_another_check(self):
+        self.set(update_summary=self.summary)
+        waiting = threading.Event()
+        done = threading.Event()
+        results = []
+        open_lock = waybar._open_control_lock
+
+        def observe_lock(name):
+            if name == waybar.UPDATE_STATUS_FILE:
+                waiting.set()
+            return open_lock(name)
+
+        def check():
+            try:
+                results.append(waybar.check_update(self.klicky))
+            finally:
+                done.set()
+
+        worker = threading.Thread(target=check)
+        with waybar._locked(0, waybar.UPDATE_STATUS_FILE, shared=True):
+            with mock.patch.object(waybar, "_open_control_lock", side_effect=observe_lock):
+                worker.start()
+                self.addCleanup(worker.join)
+                self.assertTrue(waiting.wait(5))
+                self.assertFalse(done.wait(0.25))
+                self.assertEqual(waybar.check_update(self.klicky), 0)
+                self.assertEqual(self.calls(), [])
+        self.assertTrue(done.wait(5))
+        self.assertEqual(results, [0])
+        self.assertEqual(self.calls(), ["update --check"])
+
+    def test_stuck_reader_is_reported_as_a_failure(self):
+        self.set(update_summary=self.summary)
+        with waybar._locked(0, waybar.UPDATE_STATUS_FILE, shared=True):
+            with mock.patch.object(waybar, "UPDATE_CACHE_WAIT", 0):
+                code, _, error = self.run_main("check-update")
+        self.assertEqual(code, 1)
+        self.assertIn("timed out waiting for update status", error)
+        self.assertEqual(self.calls(), [])
+
+    def test_terminal_handoff_requires_tty_and_uses_plain_update(self):
+        with mock.patch.object(sys.stdin, "isatty", return_value=False):
+            self.assertEqual(self.run_main("update")[0], 1)
+        self.assertEqual(self.calls(), [])
+        with mock.patch.object(sys.stdin, "isatty", return_value=True), \
+             mock.patch.object(sys.stdout, "isatty", return_value=True), \
+             mock.patch.object(os, "execvp", side_effect=OSError) as launch:
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(waybar.open_update(self.klicky), 1)
+        launch.assert_called_once_with(self.klicky[0], [*self.klicky, "update"])
+
+
 class Rendering(FakeKlicky):
     def test_states_are_distinct(self):
         seen = {}
@@ -186,12 +291,12 @@ class Rendering(FakeKlicky):
         probe = """
 import runpy, sys
 module = runpy.run_path(sys.argv[1])
-with module["_exclusive"](0):
+with module["_locked"](0):
     pass
 """
         command = [sys.executable, "-c", probe, str(MODULE)]
         with mock.patch.dict(os.environ, env, clear=True):
-            with waybar._exclusive(0):
+            with waybar._locked(0):
                 blocked = subprocess.run(command, capture_output=True, env=env, timeout=5)
                 self.assertNotEqual(blocked.returncode, 0)
                 self.assertIn(b"another Klicky action is still running", blocked.stderr)
@@ -203,7 +308,7 @@ with module["_exclusive"](0):
         (private / "klicky-waybar.lock").symlink_to(old_lock)
         with mock.patch.dict(os.environ, env, clear=True):
             with self.assertRaisesRegex(waybar.Unavailable, "could not open"):
-                with waybar._exclusive(0):
+                with waybar._locked(0):
                     self.fail("opened a symlink")
 
     def test_timeout_is_an_error(self):
