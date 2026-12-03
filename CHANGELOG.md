@@ -4,7 +4,28 @@ All notable changes to Klicky are documented here.
 
 The project follows [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.8.0 - Unreleased
+
+### Added
+
+- Remember Klicky's own audio output on Linux and macOS, with output enumeration, availability, system-default selection and Pause-preserving recovery
+- Audio-output selection and retry controls in the macOS menu and Omarchy bar
+- Optional Linux tray controls and Waybar/i3blocks adapters
+- Windows standalone installer support for the current user's PATH
+
+### Fixed
+
+- Keep Omarchy controls steady during polling, volume dragging and other menu interactions; preserve an open output picker's selected row during refresh
+- Use canonical Klicky artwork in desktop bars and menu helpers
+- Bound Unix IPC and audio requests, serialize settings writes and preserve manual Pause across output recovery
+- Preserve native sink channel maps and initialize complete PCM frames before playback
+- Recover installer edits safely, handle special characters in launcher paths and notify terminals after Windows PATH removal
+
+### Changed
+
+- Refresh clap, TOML and the optional tray dependency while retaining the Rust 1.87 baseline
+- Audit the optional tray lockfile with three specifically accepted maintenance notices; all other warnings and vulnerabilities remain fatal
+
 
 ## 0.7.0 - 2026-11-21
 

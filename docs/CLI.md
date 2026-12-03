@@ -8,7 +8,7 @@ Use `klicky --help` or `klicky help COMMAND` to inspect the build you installed.
 
 The examples describe the latest stable release, v0.7.0, except where a section says it needs a source build newer than v0.7.0. Those are the [audio-output controls](#audio-output-controls) and the changed `retry-audio` behavior. (Checked on 2026-12-03 against release v0.7.0 and master `55236ed`.)
 
-`klicky --version` prints `klicky 0.7.0` for both the release and current source builds, so it cannot tell them apart. Run `klicky audio --help` instead. v0.7.0 rejects `audio` as an unrecognized subcommand; a build with the audio controls lists `status`, `outputs`, `select`, `follow-default` and `retry`.
+The published release reports `klicky 0.7.0`; current source prepares `klicky 0.8.0` and includes the audio controls. Earlier unreleased builds also reported 0.7.0, so use `klicky audio --help` when checking those builds. v0.7.0 rejects `audio` as an unrecognized subcommand; a build with the audio controls lists `status`, `outputs`, `select`, `follow-default` and `retry`.
 
 ## Find the executable
 

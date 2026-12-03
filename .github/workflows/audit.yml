@@ -32,7 +32,7 @@ jobs:
       - name: Audit
         run: |
           cargo audit --deny warnings
-          # Owner-accepted maintenance notices: these crates moved into zbus 6,
+          # I accepted these maintenance notices: these crates moved into zbus 6,
           # while ksni 0.3.x still uses zbus 5. Keep all other warnings fatal.
           # https://rustsec.org/advisories/RUSTSEC-2026-0370.html
           # https://rustsec.org/advisories/RUSTSEC-2026-0371.html

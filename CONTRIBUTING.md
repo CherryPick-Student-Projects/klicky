@@ -117,7 +117,7 @@ started manually. To reproduce it, install the pinned tool with
 `cargo audit --deny warnings --file packaging/linux-tray/Cargo.lock --ignore RUSTSEC-2026-0370 --ignore RUSTSEC-2026-0371 --ignore RUSTSEC-2026-0372`.
 Only the optional tray allows those three informational maintenance notices:
 zvariant, zbus_names and zvariant_derive moved into zbus 6, while the tested
-ksni 0.3.x helper still uses zbus 5. The owner accepted these exact notices;
+ksni 0.3.x helper still uses zbus 5. I accepted these exact notices;
 vulnerabilities and every other warning remain fatal. The root audit has no
 additional exceptions.
 
