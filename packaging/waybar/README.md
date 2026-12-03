@@ -61,6 +61,27 @@ The classes are `running`, `paused`, `stopped`, `starting` and `error`.
 
 Delete the `custom/klicky` block and its entry in the module list, then delete `~/.config/waybar/klicky_waybar.py`. Klicky itself and its settings are untouched.
 
+## Optional update controls
+
+Add `custom/klicky-update` to a module list and add this separate block. The example uses Foot for the right-click terminal. Change the command for your terminal's syntax or omit `on-click-right` to keep only the check.
+
+```jsonc
+"custom/klicky-update": {
+  "exec": "\"$HOME/.config/waybar/klicky_waybar.py\" updates",
+  "return-type": "json",
+  "interval": 1,
+  "exec-on-event": false,
+  "on-click": "\"$HOME/.config/waybar/klicky_waybar.py\" check-update",
+  "on-click-right": "foot --hold \"$HOME/.config/waybar/klicky_waybar.py\" update"
+}
+```
+
+Left-click to check for updates. The label shows the progress and last result, including the installation-channel guidance. Waybar reads the local result once per second. Only an explicit click contacts GitHub. Checks have a 25-second deadline and extra clicks during a check are ignored.
+
+Right-click opens the existing `klicky update` flow in a terminal. The CLI handles confirmation and the [installation-specific handoff](../../docs/INSTALLATION.md#centralized-update-command). A release on GitHub can appear before your package manager offers it.
+
+To remove the update controls, remove their block and module-list entry.
+
 ## Start the engine
 
 The module is a display and a pair of controls, not a launcher. When it shows `Klicky off`, start Klicky yourself, for example with `klicky service start`.

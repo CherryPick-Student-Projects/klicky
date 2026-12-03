@@ -16,6 +16,7 @@ import html
 import json
 import os
 import queue
+import re
 import stat
 import subprocess
 import sys
@@ -32,10 +33,16 @@ except ImportError:  # Waybar is Linux-only; this keeps the tests runnable elsew
 TIMEOUT = 5  # seconds per CLI call; the engine's own request deadline is 3 s
 MAX_OUTPUT = 64 * 1024
 STEP = 0.05
+UPDATE_TIMEOUT = 25
+UPDATE_STATUS_FILE = "klicky-waybar-update.lock"
 
 
 class Unavailable(Exception):
     """The CLI could not be run, or its answer cannot be trusted."""
+
+
+class Busy(Unavailable):
+    """Another invocation holds the lock."""
 
 
 class Status:
@@ -160,11 +167,11 @@ def render(klicky, timeout=TIMEOUT):
     }
 
 
-def _open_control_lock():
+def _open_control_lock(name):
     if not fcntl:
         # Windows is only used to run the adapter tests.
         directory = os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()
-        return open(os.path.join(directory, "klicky-waybar.lock"), "a+b")
+        return open(os.path.join(directory, name), "a+b")
 
     uid = os.geteuid()
     directory = os.environ.get("XDG_RUNTIME_DIR")
@@ -184,7 +191,7 @@ def _open_control_lock():
         if info.st_uid != uid or info.st_mode & 0o077:
             raise OSError("control lock directory is not private")
         flags = os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK
-        lock_fd = os.open("klicky-waybar.lock", flags, 0o600, dir_fd=directory_fd)
+        lock_fd = os.open(name, flags, 0o600, dir_fd=directory_fd)
     finally:
         os.close(directory_fd)
     try:
@@ -198,10 +205,10 @@ def _open_control_lock():
 
 
 @contextlib.contextmanager
-def _exclusive(wait):
-    """One control action at a time per user, so overlapping scrolls and clicks queue."""
+def _locked(wait, name="klicky-waybar.lock", shared=False):
+    """Serialize controls and let concurrent update polls share read access."""
     try:
-        handle = _open_control_lock()
+        handle = _open_control_lock(name)
     except OSError:
         raise Unavailable("could not open the control lock") from None
     try:
@@ -209,17 +216,18 @@ def _exclusive(wait):
         while True:
             try:
                 if fcntl:
-                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    mode = fcntl.LOCK_SH if shared else fcntl.LOCK_EX
+                    fcntl.flock(handle, mode | fcntl.LOCK_NB)
                 else:
                     handle.seek(0)
                     msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
                 break
             except OSError:
                 if time.monotonic() >= deadline:
-                    raise Unavailable("another Klicky action is still running") from None
+                    raise Busy("another Klicky action is still running") from None
                 time.sleep(0.02)
         try:
-            yield
+            yield handle
         finally:
             if not fcntl:
                 handle.seek(0)
@@ -231,7 +239,7 @@ def _exclusive(wait):
 def _act(klicky, decide, timeout=TIMEOUT):
     """Re-read the state, run one command, then confirm it took effect."""
     try:
-        with _exclusive(timeout * 4):
+        with _locked(timeout * 4):
             return _act_locked(klicky, decide, timeout)
     except Unavailable as error:
         print(f"klicky-waybar: {error}", file=sys.stderr)
@@ -281,6 +289,77 @@ def change_volume(klicky, direction, timeout=TIMEOUT):
     return _act(klicky, decide, timeout)
 
 
+def _update_result(klicky, timeout):
+    try:
+        lines = run(klicky, ["update", "--check"], timeout).decode("utf-8").splitlines()
+    except UnicodeError:
+        raise Unavailable("invalid update summary") from None
+    if len(lines) < 4:
+        raise Unavailable("invalid update summary")
+    version = r"[0-9]{1,20}(?:\.[0-9]{1,20}){2}"
+    installed = re.fullmatch(rf"Installed: ({version})", lines[0])
+    latest = re.fullmatch(rf"Latest stable: ({version})", lines[1])
+    if not installed or not latest or not lines[2].startswith("Installation: "):
+        raise Unavailable("invalid update summary")
+    guidance = {
+        "Installation: APT": "check APT availability",
+        "Installation: pacman": "check pacman availability",
+        "Installation: source, portable or unrecognized installation": "update manually",
+    }.get(lines[2], "see update terminal")
+    if lines[3] == "A newer stable release is available.":
+        return "available", f"Klicky {installed[1]}: GitHub {latest[1]} available ({guidance})"
+    if lines[3] == "This build is at or ahead of the latest stable release.":
+        return "current", f"Klicky {installed[1]}: current ({guidance})"
+    raise Unavailable("invalid update summary")
+
+
+def check_update(klicky, timeout=UPDATE_TIMEOUT):
+    try:
+        with _locked(0, UPDATE_STATUS_FILE) as handle:
+            try:
+                state, label = _update_result(klicky, timeout)
+            except Unavailable:
+                state, label = "error", "Klicky update check failed"
+            handle.seek(0)
+            handle.truncate()
+            handle.write(f"{state}\n{label}".encode("utf-8"))
+            handle.flush()
+            return int(state == "error")
+    except Busy:
+        return 0
+    except (Unavailable, OSError) as error:
+        print(f"klicky-waybar: {error}", file=sys.stderr)
+        return 1
+
+
+def render_updates():
+    state, label = "idle", "Klicky updates: check"
+    try:
+        with _locked(0, UPDATE_STATUS_FILE, shared=True) as handle:
+            handle.seek(0)
+            saved = handle.read(513)
+        if saved:
+            state, label = saved.decode("utf-8").split("\n", 1)
+            if len(saved) > 512 or state not in ("available", "current", "error") or not label:
+                raise ValueError("invalid cache")
+    except Busy:
+        state, label = "checking", "Klicky updates: checking"
+    except (Unavailable, OSError, ValueError):
+        state, label = "error", "Klicky updates unavailable"
+    return {"text": _clean(label, 256), "alt": state, "class": state}
+
+
+def open_update(klicky):
+    if sys.stdin.isatty() and sys.stdout.isatty():
+        try:
+            os.execvp(klicky[0], [*klicky, "update"])
+        except OSError:
+            print("klicky-waybar: could not run Klicky", file=sys.stderr)
+    else:
+        print("klicky-waybar: open the update in an interactive terminal", file=sys.stderr)
+    return 1
+
+
 def main(argv, klicky=None):
     klicky = klicky or [os.environ.get("KLICKY_BIN") or "klicky"]
     if not argv:
@@ -290,7 +369,14 @@ def main(argv, klicky=None):
         return toggle(klicky)
     if argv in (["up"], ["down"]):
         return change_volume(klicky, 1 if argv == ["up"] else -1)
-    print("usage: klicky_waybar.py [toggle|up|down]", file=sys.stderr)
+    if argv == ["updates"]:
+        print(json.dumps(render_updates()))
+        return 0
+    if argv == ["check-update"]:
+        return check_update(klicky)
+    if argv == ["update"]:
+        return open_update(klicky)
+    print("usage: klicky_waybar.py [toggle|up|down|updates|check-update|update]", file=sys.stderr)
     return 2
 
 
