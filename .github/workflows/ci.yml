@@ -162,6 +162,9 @@ jobs:
       - name: Check Waybar module
         if: matrix.os == 'ubuntu-latest'
         run: python3 -B -m unittest scripts/test_waybar_module.py
+      - name: Check Polybar module
+        if: matrix.os == 'ubuntu-latest'
+        run: python3 -B -m unittest scripts/test_polybar_module.py
       - name: Check shell scripts
         if: matrix.os == 'ubuntu-latest'
         run: |
