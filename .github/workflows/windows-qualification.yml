@@ -9,6 +9,7 @@ on:
       - src/soundpack.rs
       - Cargo.lock
       - .github/workflows/windows-qualification.yml
+      - .github/actions/**
   pull_request:
     paths:
       - tools/windows-qualification/**
@@ -16,6 +17,7 @@ on:
       - src/soundpack.rs
       - Cargo.lock
       - .github/workflows/windows-qualification.yml
+      - .github/actions/**
 
 permissions:
   contents: read
@@ -29,8 +31,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        # Native capture is Windows-only; Linux retains portable CLI validation.
+        os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/target/windows-qualification
       KLICKY_QUALIFICATION_REVISION: ${{ github.sha }}
@@ -42,6 +46,12 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev libpulse-dev
       - name: Install declared minimum Rust
         run: rustup toolchain install 1.87.0 --profile minimal --component rustfmt --component clippy
+      - uses: ./.github/actions/rust-cache
+        with:
+          toolchain: 1.87.0
+          bucket: windows-qualification-release
+          lockfile: tools/windows-qualification/Cargo.lock
+          target: target/windows-qualification
       - name: Check formatting
         run: cargo +1.87.0 fmt --manifest-path tools/windows-qualification/Cargo.toml --check
       - name: Lint
@@ -56,4 +66,4 @@ jobs:
           name: klicky-windows-qualification-x64
           path: target/windows-qualification/release/klicky-qualify.exe
           if-no-files-found: error
-          retention-days: 14
+          retention-days: ${{ github.event_name == 'pull_request' && 3 || 14 }}

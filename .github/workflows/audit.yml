@@ -2,10 +2,10 @@ name: Dependency audit
 
 on:
   pull_request:
-    paths: [Cargo.toml, Cargo.lock, packaging/linux-tray/Cargo.toml, packaging/linux-tray/Cargo.lock, .cargo/audit.toml, .github/workflows/audit.yml]
+    paths: [Cargo.toml, Cargo.lock, packaging/linux-tray/Cargo.toml, packaging/linux-tray/Cargo.lock, tools/windows-qualification/Cargo.toml, tools/windows-qualification/Cargo.lock, .cargo/audit.toml, .github/workflows/audit.yml, .github/actions/**]
   push:
     branches: [master]
-    paths: [Cargo.toml, Cargo.lock, packaging/linux-tray/Cargo.toml, packaging/linux-tray/Cargo.lock, .cargo/audit.toml, .github/workflows/audit.yml]
+    paths: [Cargo.toml, Cargo.lock, packaging/linux-tray/Cargo.toml, packaging/linux-tray/Cargo.lock, tools/windows-qualification/Cargo.toml, tools/windows-qualification/Cargo.lock, .cargo/audit.toml, .github/workflows/audit.yml, .github/actions/**]
   schedule:
     - cron: '23 5 * * 1'
   workflow_dispatch:
@@ -26,12 +26,15 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Install cargo-audit
-        run: cargo install cargo-audit --locked --version 0.23.0
-      # The root lockfile covers every platform; the optional tray has its own lockfile.
+      - uses: ./.github/actions/cargo-tool
+        with:
+          name: cargo-audit
+          version: 0.23.0
+      # Independent workspaces must be audited alongside the cross-platform root.
       - name: Audit
         run: |
           cargo audit --deny warnings
+          cargo audit --deny warnings --file tools/windows-qualification/Cargo.lock
           # I accepted these maintenance notices: these crates moved into zbus 6,
           # while ksni 0.3.x still uses zbus 5. Keep all other warnings fatal.
           # https://rustsec.org/advisories/RUSTSEC-2026-0370.html

@@ -108,12 +108,14 @@ Clippy includes compilation checks. Run `cargo build --release` when changing
 build behavior or preparing a package; package CI also builds release binaries.
 For prose-only edits, the documentation check is sufficient locally.
 
-When a change touches either the root or `packaging/linux-tray` Cargo manifest or
-lockfile, or `.cargo/audit.toml`, CI runs `cargo audit --deny warnings` against the
-RustSec advisory database for both lockfiles. It also runs weekly and can be
+When a change touches the root, `packaging/linux-tray` or
+`tools/windows-qualification` Cargo manifest or lockfile, or `.cargo/audit.toml`,
+CI runs `cargo audit --deny warnings` against the RustSec advisory database for
+all three lockfiles. It also runs weekly and can be
 started manually. To reproduce it, install the pinned tool with
 `cargo install cargo-audit --locked --version 0.23.0`, then run
-`cargo audit --deny warnings` and
+`cargo audit --deny warnings`,
+`cargo audit --deny warnings --file tools/windows-qualification/Cargo.lock` and
 `cargo audit --deny warnings --file packaging/linux-tray/Cargo.lock --ignore RUSTSEC-2026-0370 --ignore RUSTSEC-2026-0371 --ignore RUSTSEC-2026-0372`.
 Only the optional tray allows those three informational maintenance notices:
 zvariant, zbus_names and zvariant_derive moved into zbus 6, while the tested
@@ -131,14 +133,27 @@ python3 -B -m unittest scripts/test_check_docs.py
 PYTHONUTF8=1 python3 -B scripts/check-docs.py
 ```
 
-PR validation runs once per commit, with superseded runs cancelled. Markdown-only
-PRs keep the fast documentation, formatting and script checks, without rebuilding
-native apps and packages. Website changes retain package/APT validation. Unknown
-files and workflow changes use full checks; `master` and release candidates always
-run the full native and package suite. Required check names remain available even
-when their expensive work is unnecessary; the macOS check reports from a small
-Linux job for prose/website edits. A failed scope check fails the required
-checks rather than silently accepting the change.
+PR validation runs once per commit, with superseded runs cancelled. Documentation,
+standalone bar adapters, optional helpers and Windows-only paths select their
+relevant checks on PRs and `master` pushes. Website changes retain package/APT
+validation. Shared engine/build inputs and unknown paths retain full platform
+coverage. Weekly/manual CI and Packages runs and release candidates always run
+the full native/package suite, including Intel and Apple Silicon installation
+checks. Required check names remain available even when their expensive work is
+unnecessary; the macOS gate reports from Linux for changes outside the core build.
+A failed scope check fails required gates rather than silently accepting a change.
+
+CodeQL selects languages for affected inputs; scheduled/manual scans still cover
+all five languages, and Swift scans must compile and verify extraction of the
+actual helper. The Windows qualification tool keeps Windows and Linux compilation,
+without a redundant macOS build of its Windows-disabled capture path.
+
+CI caches are separated by OS, architecture, compiler, workspace lockfile and
+build profile. PRs only restore caches; trusted `master` pushes populate them.
+Release candidates disable application build-output caches and retain exact-source
+package checks and Defender scanning. Pinned cargo-audit/cargo-deb tools are cached
+separately; RustSec still reads current advisories. Replaceable PR artifacts last
+three days; ordinary master/candidate package retention remains fourteen days.
 
 For APT changes, run `python3 -B -m unittest scripts/test_apt_repository.py` and, on Linux with GnuPG and reprepro, `python3 -B scripts/test_apt_repository_integration.py PACKAGE.deb`. See [APT validation coverage](docs/MAINTAINING_APT.md#validation-coverage) for what these checks establish. For website changes, follow the [website checks](docs/WEBSITE.md#preview-and-validate). In PowerShell, set `$env:PYTHONUTF8 = '1'` before running Python.
 

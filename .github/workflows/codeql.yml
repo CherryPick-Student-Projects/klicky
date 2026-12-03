@@ -18,7 +18,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  scope:
+    uses: ./.github/workflows/ci-scope.yml
+
   analyze:
+    needs: scope
+    if: needs.scope.outputs.codeql != '[]'
     name: Analyze ${{ matrix.language }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -28,22 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - language: actions
-            os: ubuntu-latest
-            build-mode: none
-          - language: javascript-typescript
-            os: ubuntu-latest
-            build-mode: none
-          - language: python
-            os: ubuntu-latest
-            build-mode: none
-          - language: rust
-            os: ubuntu-latest
-            build-mode: none
-          - language: swift
-            os: macos-15
-            build-mode: manual
+        include: ${{ fromJSON(needs.scope.outputs.codeql) }}
     steps:
       - uses: actions/checkout@v7
         with:

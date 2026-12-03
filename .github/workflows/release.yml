@@ -45,18 +45,26 @@ jobs:
   unix-checks:
     if: github.repository == 'Muneer320/klicky'
     uses: ./.github/workflows/ci.yml
+    with:
+      release: true
 
   windows-checks:
     if: github.repository == 'Muneer320/klicky'
     uses: ./.github/workflows/windows-core.yml
+    with:
+      release: true
 
   linux-packages:
     if: github.repository == 'Muneer320/klicky'
     uses: ./.github/workflows/packages.yml
+    with:
+      release: true
 
   windows-packages:
     if: github.repository == 'Muneer320/klicky'
     uses: ./.github/workflows/windows-portable.yml
+    with:
+      release: true
 
   windows-security:
     needs: windows-packages

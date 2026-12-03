@@ -1,0 +1,46 @@
+name: Pinned Cargo tool
+description: Install a versioned tool once; restore trusted tool caches on PRs
+inputs:
+  name:
+    required: true
+    description: Cargo package and executable name
+  version:
+    required: true
+    description: Exact tool version
+runs:
+  using: composite
+  steps:
+    - id: identity
+      shell: bash
+      env:
+        TOOL: ${{ inputs.name }}
+        VERSION: ${{ inputs.version }}
+      run: |
+        revision=$(rustc -vV | awk '/^commit-hash:/ { print $2 }')
+        test -n "$revision"
+        printf 'revision=%s\nroot=%s/cargo-tools/%s-%s\n' "$revision" "$RUNNER_TEMP" "$TOOL" "$VERSION" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@v6
+      id: trusted
+      if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+      with:
+        path: ${{ steps.identity.outputs.root }}
+        key: cargo-tool-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.identity.outputs.revision }}-${{ inputs.name }}-${{ inputs.version }}
+    - uses: actions/cache/restore@v6
+      id: readonly
+      if: github.event_name != 'push' || github.ref != 'refs/heads/master'
+      with:
+        path: ${{ steps.identity.outputs.root }}
+        key: cargo-tool-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.identity.outputs.revision }}-${{ inputs.name }}-${{ inputs.version }}
+    - name: Install and verify exact tool
+      shell: bash
+      env:
+        TOOL: ${{ inputs.name }}
+        VERSION: ${{ inputs.version }}
+        TOOL_ROOT: ${{ steps.identity.outputs.root }}
+        CACHE_HIT: ${{ steps.trusted.outputs.cache-hit == 'true' || steps.readonly.outputs.cache-hit == 'true' }}
+      run: |
+        if [[ "$CACHE_HIT" != true ]]; then
+          cargo install "$TOOL" --locked --version "$VERSION" --root "$TOOL_ROOT"
+        fi
+        test "$("$TOOL_ROOT/bin/$TOOL" --version)" = "$TOOL $VERSION"
+        printf '%s/bin\n' "$TOOL_ROOT" >> "$GITHUB_PATH"

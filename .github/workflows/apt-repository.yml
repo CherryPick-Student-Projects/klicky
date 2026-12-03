@@ -14,8 +14,6 @@ on:
       - scripts/uninstall.sh
       - scripts/uninstall.ps1
       - scripts/test_apt_repository_integration.py
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       tag:
@@ -29,7 +27,7 @@ concurrency:
 
 jobs:
   release:
-    if: github.repository == 'Muneer320/klicky' && (github.event_name != 'release' || (!github.event.release.prerelease && !github.event.release.draft))
+    if: github.repository == 'Muneer320/klicky'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -41,14 +39,11 @@ jobs:
       - name: Resolve release tag
         id: release
         env:
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
           INPUT_TAG: ${{ inputs.tag }}
           EVENT_NAME: ${{ github.event_name }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ -n "$RELEASE_TAG" ]]; then
-            tag=$RELEASE_TAG
-          elif [[ -n "$INPUT_TAG" ]]; then
+          if [[ -n "$INPUT_TAG" ]]; then
             tag=$INPUT_TAG
           else
             tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
@@ -67,6 +62,9 @@ jobs:
             printf 'Release %s does not match source version %s.\n' "$tag" "$version" >&2
             exit 1
           fi
+          # Promotion is always from an allowed branch and a published stable tag.
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" \
+            --jq '.draft == false and .prerelease == false' | grep -qx true
           printf 'tag=%s\n' "$tag" >> "$GITHUB_OUTPUT"
           printf 'ready=true\n' >> "$GITHUB_OUTPUT"
 
@@ -194,9 +192,6 @@ jobs:
 
   deploy:
     needs: build
-    # Release events use a tag ref; Pages permits master/gh-pages only.
-    # Validate the archive on the event, then dispatch master to promote it.
-    if: github.event_name != 'release'
     runs-on: ubuntu-latest
     permissions:
       pages: write

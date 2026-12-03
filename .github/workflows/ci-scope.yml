@@ -7,6 +7,16 @@ on:
         value: ${{ jobs.scope.outputs.native }}
       packages:
         value: ${{ jobs.scope.outputs.packages }}
+      tray:
+        value: ${{ jobs.scope.outputs.tray }}
+      omarchy:
+        value: ${{ jobs.scope.outputs.omarchy }}
+      powershell:
+        value: ${{ jobs.scope.outputs.powershell }}
+      macos_lifecycle:
+        value: ${{ jobs.scope.outputs.macos_lifecycle }}
+      codeql:
+        value: ${{ jobs.scope.outputs.codeql }}
 
 permissions:
   contents: read
@@ -17,6 +27,11 @@ jobs:
     outputs:
       native: ${{ steps.scope.outputs.native }}
       packages: ${{ steps.scope.outputs.packages }}
+      tray: ${{ steps.scope.outputs.tray }}
+      omarchy: ${{ steps.scope.outputs.omarchy }}
+      powershell: ${{ steps.scope.outputs.powershell }}
+      macos_lifecycle: ${{ steps.scope.outputs.macos_lifecycle }}
+      codeql: ${{ steps.scope.outputs.codeql }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -28,14 +43,27 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+          REF: ${{ github.ref }}
         run: |
+          base=''
           if [[ "$EVENT_NAME" == pull_request ]]; then
+            base=$BASE_SHA
+          elif [[ "$EVENT_NAME" == push && "$REF" == refs/heads/master && "$BEFORE_SHA" =~ ^[0-9a-f]{40}$ && ! "$BEFORE_SHA" =~ ^0+$ ]]; then
+            base=$BEFORE_SHA
+          fi
+          if [[ -n "$base" ]]; then
             # The merge ref can advance after the event captured its base.
             # A depth-two checkout may then omit that event's base commit.
-            if ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
-              git fetch --no-tags --depth=1 origin "$BASE_SHA"
+            if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+              if ! git fetch --no-tags --depth=1 origin "$base"; then
+                echo '::warning::Diff base unavailable; retaining full coverage.'
+                python3 scripts/ci-scope.py --full >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
             fi
-            git diff --name-only -z "$BASE_SHA" HEAD | python3 scripts/ci-scope.py >> "$GITHUB_OUTPUT"
+            git diff --no-renames --name-only -z "$base" HEAD | python3 scripts/ci-scope.py >> "$GITHUB_OUTPUT"
           else
-            printf 'native=true\npackages=true\n' >> "$GITHUB_OUTPUT"
+            # Tag/manual/reusable release and scheduled calls retain every check.
+            python3 scripts/ci-scope.py --full >> "$GITHUB_OUTPUT"
           fi

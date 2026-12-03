@@ -2,6 +2,10 @@ name: Windows packages
 
 on:
   workflow_call:
+    inputs:
+      release:
+        type: boolean
+        default: false
   push:
     branches: [master]
     paths:
@@ -23,6 +27,7 @@ on:
       - LICENSE
       - ACKNOWLEDGEMENTS.md
       - .github/workflows/windows-portable.yml
+      - .github/actions/**
   pull_request:
     paths:
       - src/**
@@ -43,6 +48,7 @@ on:
       - LICENSE
       - ACKNOWLEDGEMENTS.md
       - .github/workflows/windows-portable.yml
+      - .github/actions/**
 
 permissions:
   contents: read
@@ -59,7 +65,13 @@ jobs:
       - uses: actions/checkout@v7
       - name: Install pinned MSVC Rust
         run: rustup toolchain install 1.87.0-x86_64-pc-windows-msvc --profile minimal
-      - name: Build and verify unsigned Windows bundle
+      - uses: ./.github/actions/rust-cache
+        if: inputs.release != true
+        with:
+          toolchain: 1.87.0-x86_64-pc-windows-msvc
+          bucket: windows-static-crt-release
+          target: target/windows-package-build
+      - name: Build and verify unsigned Windows payload
         shell: pwsh
         run: ./scripts/build-windows-portable.ps1
       - name: Prepare pinned portable installer compiler
@@ -90,7 +102,7 @@ jobs:
             target/windows-dist/*.zip*
             target/windows-dist/*-setup.exe*
           if-no-files-found: error
-          retention-days: 14
+          retention-days: ${{ github.event_name == 'pull_request' && 3 || 14 }}
       - name: Build and validate development MSIX without installation or signing
         shell: pwsh
         run: |
@@ -102,4 +114,4 @@ jobs:
           name: windows-msix-development
           path: target/windows-msix/*.msix*
           if-no-files-found: error
-          retention-days: 14
+          retention-days: ${{ github.event_name == 'pull_request' && 3 || 14 }}

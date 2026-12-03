@@ -2,6 +2,13 @@ name: Packages
 
 on:
   workflow_call:
+    inputs:
+      release:
+        type: boolean
+        default: false
+  workflow_dispatch:
+  schedule:
+    - cron: '51 4 * * 2'
   push:
     branches: [master]
   pull_request:
@@ -21,6 +28,7 @@ jobs:
     needs: scope
     if: ${{ !cancelled() && needs.scope.outputs.packages != 'false' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Require successful scope detection
         env:
@@ -31,7 +39,14 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libpulse-dev lintian
-          cargo install cargo-deb --version 3.8.0 --locked
+      - uses: ./.github/actions/cargo-tool
+        with:
+          name: cargo-deb
+          version: 3.8.0
+      - uses: ./.github/actions/rust-cache
+        if: inputs.release != true
+        with:
+          bucket: debian-package
       - name: Build package
         run: cargo deb
       - name: Inspect and lint package
@@ -55,12 +70,13 @@ jobs:
           name: klicky-debian-amd64
           path: target/debian/klicky_*_amd64.deb
           if-no-files-found: error
-          retention-days: 14
+          retention-days: ${{ github.event_name == 'pull_request' && 3 || 14 }}
 
   apt-repository:
     needs: [scope, debian-package]
     if: ${{ !cancelled() && needs.scope.outputs.packages != 'false' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Require successful package build
         env:
@@ -87,6 +103,7 @@ jobs:
     needs: scope
     if: ${{ !cancelled() && needs.scope.outputs.packages != 'false' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     container: archlinux:latest
     env:
       SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -142,4 +159,4 @@ jobs:
           name: klicky-arch-x86_64
           path: packaging/arch/klicky-*.pkg.tar.zst
           if-no-files-found: error
-          retention-days: 14
+          retention-days: ${{ github.event_name == 'pull_request' && 3 || 14 }}
