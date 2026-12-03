@@ -98,6 +98,9 @@ struct CLIClient {
 }
 
 final class KlickyMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    // BEGIN GENERATED KLICKY TEMPLATE
+    private static let fallbackIcon = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAACRElEQVR4nO3V0W3TQBzH8d9NwHUCnDfecCeoM0G7AWGChglwJmi6QTMB6QS4TzzGlXjHfUeKuwHf69XELY7PPhBEqF/po7pybP2T+C5GB9Z/NZDFO6RIJFWSCkkrRGcQk8UGiX6txBQ1RmcQ0xqnuIc7LpHCfWKuBXJFZDA2iy1c77HGBS6RyR/XOMLoDMaWSfqMOySSljjHAu54C5fB6GIuyuQHcrnr1ziF+2uRaTfs6AzGlmID1wTu/09oN0WhiAxiqiS9xgK5pDOkcF3Jn4/KIKY5LuD6iu9ouoU7H1XsQBZf8AZdzSRdo8aoxgyUyK+mTLuvJ1SJQn5LqDQgg3YWF0jkb7RCJd8c7lxMH7CEK5HfQDP5e7tzNR4yaPcNiXa5F7oLruQHPEFM1zjDTP5NWTRV8qv1IYOmFBt0lcv7nXJ5XR2jxJOBMu02vL/dFIXIoMlii3/REWo8GchVyW94oe7gbvAWXd3CYui9Ej1m0G6Jc4SaoJL//TpFuxVmkhL5RRLqEnM8ZNAuUfgmNY7gyiV9RLsFcvm2sOhrgkqPGTzvSn6f6OsYlfyPaqanFfIPaabwIllhplYGz3PvqND+56OphkVXNSz6ukUm/9qfdQ3UlMt/t6/wJ7vHErk66huoKVH/c3WJQr5Efife1wSVejIIlWKDfdVYwjWHxb4mqNSTwZAqDdtT+rpDokAGQ8oUXjGhpigUyGBoKZY4wZhuMEeJYAZjS3GGFBbPB7xBjRJrlBicwUH1MlCol4FCHdxAPwBdnnUlpqCRVQAAAABJRU5ErkJggg==")!
+    // END GENERATED KLICKY TEMPLATE
     private var item: NSStatusItem!
     private let menu = NSMenu()
     private let worker = DispatchQueue(label: "dev.klicky.menu.requests", qos: .userInitiated)
@@ -114,8 +117,9 @@ final class KlickyMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         let iconPath = ProcessInfo.processInfo.environment["KLICKY_MENU_ICON"] ?? FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Application Support/klicky/branding/klicky-menu-template.png").path
-        if let data = try? Data(contentsOf: URL(fileURLWithPath: iconPath)),
-           let standard = NSBitmapImageRep(data: data) {
+        let installedIcon = (try? Data(contentsOf: URL(fileURLWithPath: iconPath)))
+            .flatMap { NSBitmapImageRep(data: $0) }
+        if let standard = installedIcon ?? NSBitmapImageRep(data: Self.fallbackIcon) {
             let size = NSSize(width: 18, height: 18)
             let image = NSImage(size: size)
             standard.size = size
@@ -130,7 +134,7 @@ final class KlickyMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
             item.button?.image = image
             item.button?.imagePosition = .imageOnly
         } else {
-            item.button?.title = "⌨"
+            item.button?.title = "Klicky"
         }
         item.button?.toolTip = "Klicky"
 

@@ -10,7 +10,7 @@ BarIconButton {
   property bool running: false
   readonly property bool revealed: running || (bar && bar.centerSectionRevealHeld && !bar.centerHoverRevealSuppressed)
 
-  text: "󰌌"
+  iconComponent: Component { KlickyIcon { color: root.foreground } }
   active: running
   useActiveColor: false
   visible: revealed

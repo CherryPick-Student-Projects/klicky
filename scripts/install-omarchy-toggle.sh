@@ -60,6 +60,7 @@ PY
 
 cp "$shell_config" "$backup"
 install -Dm644 "$repo_root/packaging/omarchy/klicky.qml" "$module_dir/klicky.qml"
+install -Dm644 "$repo_root/packaging/omarchy-bar/KlickyIcon.qml" "$module_dir/KlickyIcon.qml"
 cp "$updated_config" "$shell_config"
 
 export OMARCHY_PATH=${OMARCHY_PATH:-/usr/share/omarchy}
