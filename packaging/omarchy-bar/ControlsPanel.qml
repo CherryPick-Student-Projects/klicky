@@ -21,9 +21,17 @@ Ui.Panel {
   readonly property bool canMove: !!hostWidget && !moving && !engine.busy && !volumeEditing
   readonly property color foreground: Commons.Color.popups.text
   readonly property color muted: Qt.darker(foreground, 1.45)
-  readonly property string stateLabel: strings.t(engine.busy ? "status.updating" : !engine.known ? "status.unavailable" : !engine.running ? "status.stopped" : engine.paused ? "status.paused" : engine.audioUnavailable ? "status.audio-unavailable" : "status.ready")
-  readonly property bool canChooseAudio: engine.known && engine.running && engine.audioKnown && !!engine.audioState.requested && engine.audioState.can_select && !engine.busy
-  readonly property var audioOptions: Audio.options(engine.audioState, engine.audioList, strings.t("audio.follow"))
+  readonly property string stateLabel: strings.t(!engine.known ? "status.unavailable" : !engine.running ? "status.stopped" : engine.paused ? "status.paused" : engine.audioUnavailable ? "status.audio-unavailable" : "status.ready")
+  readonly property bool canChooseAudio: engine.known && engine.running && engine.audioKnown && !!engine.audioState.requested && engine.audioState.can_select
+  property var audioOptions: []
+  readonly property string defaultAudioLabel: strings.t("audio.follow")
+  onDefaultAudioLabelChanged: updateAudioOptions()
+
+  function updateAudioOptions() {
+    if (!engine) return
+    const next = Audio.options(engine.audioState, engine.audioList, defaultAudioLabel)
+    if (JSON.stringify(next) !== JSON.stringify(audioOptions)) audioOptions = next
+  }
   readonly property string audioValue: {
     const value = Audio.selection(engine.audioState)
     return audioOptions.some(function(option) { return option.value === value }) ? value : strings.t("audio.choose")
@@ -48,6 +56,8 @@ Ui.Panel {
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
+  Component.onCompleted: updateAudioOptions()
+
   function reveal(control) {
     if (!control || !control.activeFocus || packSelect.popupOpen || audioSelect.popupOpen) return
     const point = control.mapToItem(layout, 0, 0)
@@ -65,6 +75,11 @@ Ui.Panel {
   }
   Connections {
     target: root.engine
+    function onAudioStateChanged() { root.updateAudioOptions() }
+    function onAudioListChanged() { root.updateAudioOptions() }
+    function onStatusAccepted() {
+      if (root.volumeEditing && !volume.pressed && !volumeCommit.running && !root.engine.isPending("volume")) root.volumeEditing = false
+    }
     function onKnownChanged() {
       if (root.engine.known && root.volumeEditing && !volume.pressed) volumeCommit.restart()
     }
@@ -177,7 +192,7 @@ Ui.Panel {
               text: strings.t("pause"); iconText: "󰏤"
               focusable: true; bordered: true
               selected: root.engine.known && root.engine.running && root.engine.paused
-              enabled: root.engine.known && root.engine.running && !root.engine.paused && !root.engine.busy
+              enabled: root.engine.known && root.engine.running && !root.engine.paused
               opacity: enabled ? 1 : 0.4
               onActiveFocusChanged: root.reveal(this)
               onClicked: root.engine.execute(["pause"])
@@ -187,7 +202,7 @@ Ui.Panel {
               text: strings.t("resume"); iconText: "󰐊"
               focusable: true; bordered: true
               selected: root.engine.known && root.engine.running && !root.engine.paused
-              enabled: root.engine.known && root.engine.running && root.engine.paused && !root.engine.busy
+              enabled: root.engine.known && root.engine.running && root.engine.paused
               opacity: enabled ? 1 : 0.4
               onActiveFocusChanged: root.reveal(this)
               onClicked: root.engine.execute(["resume"])
@@ -199,7 +214,7 @@ Ui.Panel {
             Layout.fillWidth: true
             label: strings.t("sound.pack"); showLabel: false
             options: root.engine.packs.map(function(name) { return {value: name, label: root.packLabel(name)} })
-            enabled: root.engine.known && !root.engine.busy
+            enabled: root.engine.known
             opacity: enabled ? 1 : 0.4
             Accessible.name: strings.t("sound.pack")
             Binding { target: packSelect; property: "value"; value: root.engine.soundPack; when: root.engine.known && !root.engine.busy && !packSelect.popupOpen }
@@ -217,7 +232,7 @@ Ui.Panel {
             Layout.fillWidth: true
             from: 0; to: 1; stepSize: 0.01
             implicitHeight: Commons.Style.space(26)
-            enabled: root.engine.known && !root.engine.busy
+            enabled: root.engine.known
             opacity: enabled ? 1 : 0.4
             Accessible.name: strings.t("volume.title")
             onActiveFocusChanged: root.reveal(this)
@@ -252,7 +267,7 @@ Ui.Panel {
             interval: 250
             onTriggered: {
               if (volume.pressed) restart()
-              else if (root.engine.execute(["volume", root.volumeDraft.toFixed(2)])) root.volumeEditing = false
+              else root.engine.execute(["volume", root.volumeDraft.toFixed(2)])
             }
           }
           Ui.PanelSeparator { Layout.fillWidth: true }
@@ -260,7 +275,7 @@ Ui.Panel {
             Layout.fillWidth: true
             label: strings.t("startup.title"); description: strings.t("startup.detail")
             checked: root.engine.autostart
-            enabled: root.engine.known && !root.engine.busy
+            enabled: root.engine.known
             opacity: enabled ? 1 : 0.4
             onActiveFocusChanged: root.reveal(this)
             onClicked: root.engine.execute(["service", "autostart", checked ? "disable" : "enable"])
@@ -270,7 +285,7 @@ Ui.Panel {
             Ui.Button {
               text: strings.t(root.engine.running ? "stop" : "start")
               focusable: true; bordered: true
-              enabled: root.engine.known && !root.engine.busy
+              enabled: root.engine.known
               opacity: enabled ? 1 : 0.4
               onActiveFocusChanged: root.reveal(this)
               onClicked: root.engine.execute(["service", root.engine.running ? "stop" : "start"])
@@ -325,7 +340,7 @@ Ui.Panel {
               objectName: "klickyRetryAudio"
               text: strings.t("audio.retry")
               focusable: true; bordered: true
-              enabled: root.engine.known && root.engine.running && root.engine.audioKnown && root.engine.audioState.can_retry && !root.engine.busy
+              enabled: root.engine.known && root.engine.running && root.engine.audioKnown && root.engine.audioState.can_retry
               opacity: enabled ? 1 : 0.4
               onActiveFocusChanged: root.reveal(this)
               onClicked: root.engine.retryAudio()
@@ -334,7 +349,7 @@ Ui.Panel {
               objectName: "klickyRefreshAudio"
               text: strings.t("audio.refresh")
               focusable: true
-              enabled: root.engine.known && root.engine.running && !root.engine.busy
+              enabled: root.engine.known && root.engine.running
               opacity: enabled ? 1 : 0.4
               onActiveFocusChanged: root.reveal(this)
               onClicked: root.engine.refresh(true)

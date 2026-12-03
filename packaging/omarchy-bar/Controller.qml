@@ -16,7 +16,12 @@ Item {
   property var packs: []
   property string error: ""
   property string actionError: ""
-  readonly property bool busy: action.running
+  property bool actionInFlight: false
+  property bool statusInFlight: false
+  readonly property bool busy: actionInFlight
+  property var pendingActions: []
+  property var activeArgs: []
+  signal statusAccepted()
   property int epoch: 0
   property int statusEpoch: 0
   property bool audioKnown: false
@@ -31,6 +36,7 @@ Item {
 
   onExecutableChanged: {
     epoch += 1
+    pendingActions = []
     known = false
     clearAudio()
     Qt.callLater(root.refresh)
@@ -39,8 +45,9 @@ Item {
 
   function refresh(force) {
     if (force === true) { forceOutputs = true; actionError = "" }
-    if (status.running || action.running) return
+    if (statusInFlight || busy) return
     statusEpoch = epoch
+    statusInFlight = true
     status.command = bounded(["status", "--json"], "20s")
     status.running = true
   }
@@ -50,9 +57,10 @@ Item {
   }
 
   function acceptStatus(text, code) {
-    if (statusEpoch !== epoch || action.running) return
-    known = false
+    if (statusEpoch !== epoch || busy) return
     if (code !== 0) {
+      known = false
+      pendingActions = []
       clearAudio()
       error = "Cannot read Klicky status. Check that a compatible Klicky engine is installed."
       return
@@ -68,6 +76,8 @@ Item {
         throw new Error("Unsupported status")
       }
       if (value.process_exists && !value.running) {
+        known = false
+        pendingActions = []
         clearAudio()
         error = "Klicky is starting or unresponsive. Refresh before changing playback."
         return
@@ -82,22 +92,55 @@ Item {
       error = ""
       if (running) refreshAudio()
       else clearAudio()
+      statusAccepted()
+      if (pendingActions.length) Qt.callLater(root.runNextAction)
     } catch (_) {
+      known = false
+      pendingActions = []
       clearAudio()
       error = "Klicky Bar needs status --json schema 1. Update the Klicky engine."
     }
   }
 
   function execute(args) {
-    if (busy || !known) return false
+    if (!known) return false
+    if (busy || statusInFlight || pendingActions.length) {
+      // Keep the newest edit for each setting without overlapping CLI actions.
+      const key = args[0] === "pause" || args[0] === "resume" ? "pause-state"
+          : args[0] === "audio" ? (args[1] === "select" || args[1] === "follow-default" ? "audio-output" : "audio:" + args[1])
+          : args[0] === "service" ? args.slice(0, 2).join(":") : args[0]
+      const queued = pendingActions.filter(function(item) { return item.key !== key })
+      if (queued.length >= 8) {
+        actionError = "Too many pending changes. Wait for Klicky to finish."
+        return false
+      }
+      pendingActions = queued.concat([{key: key, args: args.slice()}])
+      Qt.callLater(root.runNextAction)
+      return true
+    }
+    startAction(args)
+    return true
+  }
+
+  function runNextAction() {
+    if (busy || statusInFlight || !known || !pendingActions.length) return
+    const next = pendingActions[0]
+    pendingActions = pendingActions.slice(1)
+    startAction(next.args)
+  }
+
+  function startAction(args) {
+    actionInFlight = true
     epoch += 1
     if (audioQuery.running) audioQuery.running = false
-    clearAudio()
     actionError = ""
-    known = false
+    activeArgs = args.slice()
     action.command = bounded(args, "30s")
     action.running = true
-    return true
+  }
+
+  function isPending(command) {
+    return busy && activeArgs[0] === command || pendingActions.some(function(item) { return item.args[0] === command })
   }
 
   function clearAudio() {
@@ -109,7 +152,7 @@ Item {
   }
 
   function refreshAudio() {
-    if (!known || !running || action.running || audioQuery.running) return
+    if (!known || !running || busy || audioQuery.running) return
     audioEpoch = epoch
     audioKind = "status"
     audioOverflow = false
@@ -118,7 +161,7 @@ Item {
   }
 
   function acceptAudio(text, code) {
-    if (audioEpoch !== epoch || action.running || !known || !running) return
+    if (audioEpoch !== epoch || busy || !known || !running) return
     if (code !== 0 || audioOverflow) {
       if (audioKind === "status") { audioKnown = false; audioState = null }
       audioList = null
@@ -192,6 +235,7 @@ Item {
     stdout: StdioCollector { id: statusOutput }
     stderr: StdioCollector {}
     onExited: function(code) {
+      root.statusInFlight = false
       root.acceptStatus(statusOutput.text, code)
       if (root.statusEpoch !== root.epoch) afterAction.restart()
     }
@@ -201,8 +245,11 @@ Item {
     stdout: StdioCollector {}
     stderr: StdioCollector {}
     onExited: function(code) {
-      if (code !== 0) root.actionError = "The command failed or timed out. Refresh to check Klicky before retrying."
-      root.known = false
+      root.actionInFlight = false
+      if (code !== 0) {
+        root.pendingActions = []
+        root.actionError = "The command failed or timed out. Refresh to check Klicky before retrying."
+      }
       afterAction.restart()
     }
   }
