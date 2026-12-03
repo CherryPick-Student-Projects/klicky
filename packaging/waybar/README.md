@@ -63,6 +63,8 @@ Delete the `custom/klicky` block and its entry in the module list, then delete `
 
 ## Optional update controls
 
+The update controls require Klicky 0.7.0 or later. On an older version, upgrade through your original installer or package manager first.
+
 Add `custom/klicky-update` to a module list and add this separate block. The example uses Foot for the right-click terminal. Change the command for your terminal's syntax or omit `on-click-right` to keep only the check.
 
 ```jsonc
