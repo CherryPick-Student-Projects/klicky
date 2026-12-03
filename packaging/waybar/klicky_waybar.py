@@ -315,7 +315,8 @@ def _update_result(klicky, timeout):
 
 def check_update(klicky, timeout=UPDATE_TIMEOUT):
     try:
-        with _locked(0, UPDATE_STATUS_FILE) as handle:
+        # Let an in-flight display read finish, but do not queue another update request.
+        with _locked(0.1, UPDATE_STATUS_FILE) as handle:
             try:
                 state, label = _update_result(klicky, timeout)
             except Unavailable:
