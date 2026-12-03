@@ -23,7 +23,9 @@ klicky update
 - **pacman:** offers a full `pacman -Syu` system upgrade for packages available in configured repositories. It does not download newer GitHub release packages. If you installed Klicky with `pacman -U`, download the newer release package and install it with `sudo pacman -U` again. Review pacman's transaction before accepting it.
 - **Source, portable, global Scoop or unknown copies:** shows manual guidance instead of guessing an installation method or replacing files.
 
-Package-manager versions can arrive later than the GitHub release. A successful check is not proof that your manager already offers that version, and a Windows terminal handoff is not confirmation that installation completed. Use `klicky --version` in a new terminal afterward. The standalone Windows CLI currently requires its full path unless you have added it to PATH.
+Package-manager versions can arrive later than the GitHub release. A successful check is not proof that your manager already offers that version, and a Windows terminal handoff is not confirmation that installation completed. Use `klicky --version` after installation. Standalone Windows installers built after v0.7.0 add Klicky to your user PATH. See [Windows terminal setup](WINDOWS.md#everyday-controls) if a new terminal still uses the old PATH. For the published v0.7.0 installer, use the full path `%LOCALAPPDATA%\Programs\Klicky\klicky.exe`.
+
+For the optional Linux source-built tray controller, see [Linux tray controls](LINUX_TRAY.md). It is separate from the engine and is not included in v0.7.0 packages.
 
 ## Windows
 
@@ -97,11 +99,13 @@ curl -fsSL https://klicky.muneer320.tech/install.sh | bash
 
 Setup downloads the source, prepares missing Rust and Apple build tools, installs Klicky and its menu bar control, and starts them. It enables login startup too. Approve Apple's build-tools dialog if shown; the installer waits for it to finish. First setup can take several minutes. Apple may request administrator approval for its tools; Klicky itself is installed for your user.
 
-macOS requires you to allow `~/.local/bin/klicky` in **System Settings → Privacy & Security → Accessibility**. If startup fails, the installer opens that pane and shows the installed file in Finder. Add it with **+**, leave Terminal open, and setup retries for up to ten minutes. If an error persists after permission is granted, consult [troubleshooting](TROUBLESHOOTING.md#macos); setup reports the error rather than claiming success.
+If ordinary keys are silent, check **System Settings → Privacy & Security → Input Monitoring** for `~/.local/bin/klicky`. A responsive service can open the audio stream while macOS blocks keyboard events. If macOS prompts for **Accessibility** (called **Device Control and Data Access** on some versions), use the same installed file. If startup fails, the installer shows the file in Finder and retries for up to ten minutes. See [macOS troubleshooting](TROUBLESHOOTING.md#macos) for permission and restart steps.
 
 The menu offers Pause/Resume, Volume, Sound Pack, Refresh Sound Packs, Start/Stop Klicky and Start Klicky at Login. Volume zero mutes without pausing. Quitting the menu helper leaves the daemon running. Changing login startup preserves current playback. Menu actions run asynchronously; failures appear in the menu. Refresh Status retries a failed check. The helper checks for CLI changes every two seconds and when reopened.
 
-Install the CLI and helper from the same revision. `KLICKY_MENU_CLI` and `KLICKY_MENU_ICON` launcher overrides remain supported. Output-device selection, unavailable-device recovery and Retry Audio depend on the separate output-routing backend and are not included in these playback controls. See [macOS menu checks](../CONTRIBUTING.md#macos-menu-checks).
+Source builds after v0.7.0 add **Audio Output**: follow the macOS default or remember a Core Audio output, inspect availability, and retry without clearing Pause. Output actions require a responsive running engine and its advertised capabilities. A disconnected remembered device stays selected and silent until it returns or you choose another output. Duplicate device names have separate entries; hover to inspect their stable IDs. **Refresh Audio Outputs** reloads the list, and reopening the menu refreshes it too.
+
+Install the CLI and helper from the same revision. An older or unavailable audio backend disables only the new audio controls; existing playback/service controls remain available when their status can be read. `KLICKY_MENU_CLI` and `KLICKY_MENU_ICON` launcher overrides remain supported. See [macOS menu checks](../CONTRIBUTING.md#macos-menu-checks).
 
 To skip the menu bar helper:
 
@@ -207,17 +211,17 @@ Leave off `--purge` to keep settings and custom packs, then install the package.
 
 ### Linux from source
 
-Use this on Fedora, older distributions, other architectures, or when developing Klicky. Install Rust 1.87+, Git and your distribution's ALSA development package:
+Use this on Fedora, older distributions, other architectures, or when developing Klicky. Install Rust 1.87+, Git and your distribution's ALSA and PulseAudio client development packages:
 
 ```bash
 # Ubuntu / Debian
-sudo apt install git pkg-config libasound2-dev
+sudo apt install git pkg-config libasound2-dev libpulse-dev
 
 # Arch / Omarchy
-sudo pacman -S --needed git alsa-lib pkgconf
+sudo pacman -S --needed git alsa-lib libpulse pkgconf
 
 # Fedora
-sudo dnf install git alsa-lib-devel pkgconf-pkg-config
+sudo dnf install git alsa-lib-devel pulseaudio-libs-devel pkgconf-pkg-config
 ```
 
 Use only your distribution's command. Then:
@@ -289,7 +293,7 @@ macOS removal unloads the daemon and menu helper, removes their LaunchAgents and
 irm https://klicky.muneer320.tech/uninstall.ps1 | iex
 ```
 
-This opens the registered Klicky uninstaller, which stops the app and removes its installed tray app, Start shortcut and owned login shortcut. Complete the wizard; no second command is needed.
+This opens the registered Klicky uninstaller, which stops the app and removes its installed tray app, Start shortcut, owned login shortcut and, for installers built after v0.7.0, the user PATH entry the installer added. A PATH entry you added yourself is left alone. Complete the wizard; no second command is needed.
 
 To also remove settings, custom sounds and Klicky installer data:
 

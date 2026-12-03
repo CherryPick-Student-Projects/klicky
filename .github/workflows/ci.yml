@@ -17,6 +17,24 @@ jobs:
   scope:
     uses: ./.github/workflows/ci-scope.yml
 
+  linux-tray:
+    needs: scope
+    if: needs.scope.outputs.native != 'false'
+    name: Optional Linux tray (Rust 1.87)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install helper toolchain
+        run: rustup toolchain install 1.87.0 --profile minimal --component rustfmt --component clippy
+      - name: Check optional helper
+        run: |
+          cargo +1.87.0 fmt --manifest-path packaging/linux-tray/Cargo.toml --check
+          cargo +1.87.0 build --locked --manifest-path packaging/linux-tray/Cargo.toml
+          cargo +1.87.0 test --locked --manifest-path packaging/linux-tray/Cargo.toml
+          cargo +1.87.0 clippy --locked --manifest-path packaging/linux-tray/Cargo.toml --all-targets -- -D warnings
+          python3 -m py_compile scripts/install-linux-tray.py
+
   omarchy-plugin:
     needs: scope
     if: needs.scope.outputs.native != 'false'
@@ -123,7 +141,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y shellcheck
       - name: Install Linux dependencies
         if: matrix.os == 'ubuntu-latest' && needs.scope.outputs.native == 'true'
-        run: sudo apt-get install -y libasound2-dev
+        run: sudo apt-get install -y libasound2-dev libpulse-dev
       - name: Install Rust components
         if: matrix.os == 'ubuntu-latest' || needs.scope.outputs.native == 'true'
         run: rustup component add clippy rustfmt
@@ -134,10 +152,13 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: |
           python3 scripts/check-docs.py
-          python3 -B -m unittest scripts/test_check_docs.py scripts/test_ci_scope.py
+          python3 -B -m unittest scripts/test_check_docs.py scripts/test_ci_scope.py scripts/test_helper_icons.py scripts/test_omarchy_controller.py
       - name: Check Linux installer lifecycle
         if: matrix.os == 'ubuntu-latest'
         run: python3 -B -m unittest scripts/test_install_lifecycle.py
+      - name: Check i3blocks block
+        if: matrix.os == 'ubuntu-latest'
+        run: python3 -B -m unittest scripts/test_i3blocks_module.py
       - name: Check Waybar module
         if: matrix.os == 'ubuntu-latest'
         run: python3 -B -m unittest scripts/test_waybar_module.py

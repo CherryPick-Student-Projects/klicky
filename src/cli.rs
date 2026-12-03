@@ -111,17 +111,52 @@ pub fn run() -> Result<()> {
     Ok(())
 }
 
+fn offline_owner() -> Result<lifecycle::Owner> {
+    let directory = config::ensure_runtime_dir()?;
+    lifecycle::Owner::acquire(&directory)?.context(
+        "Klicky startup or another settings change is in progress; retry. No offline change was saved",
+    )
+}
+
 fn cmd_audio(action: crate::audio::AudioCommand) -> Result<()> {
     action.validate()?;
     match ipc::audio_command(action.clone()) {
         Ok(state) => println!("{}", serde_json::to_string_pretty(&state)?),
+        #[cfg(target_os = "linux")]
+        Err(error) if ipc::is_daemon_unavailable(&error)
+            && matches!(action, crate::audio::AudioCommand::Outputs | crate::audio::AudioCommand::Select { .. }) => {
+            if action == crate::audio::AudioCommand::Outputs {
+                println!("{}", serde_json::to_string_pretty(&crate::linux_audio::outputs()?)?);
+            } else {
+                let _owner = offline_owner()?;
+                let preference = crate::linux_audio::validate_selection(&action)?
+                    .context("no output preference was supplied")?;
+                let mut cfg = config::Config::load()?;
+                cfg.audio_output = preference;
+                cfg.save()?;
+                println!("Audio output saved for next start");
+            }
+        }
+        #[cfg(target_os = "macos")]
+        Err(error) if ipc::is_daemon_unavailable(&error)
+            && matches!(action, crate::audio::AudioCommand::Outputs | crate::audio::AudioCommand::Select { .. }) => {
+            if action == crate::audio::AudioCommand::Outputs {
+                println!("{}", serde_json::to_string_pretty(&crate::macos_audio::outputs()?)?);
+            } else {
+                let _owner = offline_owner()?;
+                let preference = crate::macos_audio::validate_selection(&action)?
+                    .context("no output preference was supplied")?;
+                let mut cfg = config::Config::load()?;
+                cfg.audio_output = preference;
+                cfg.save()?;
+                println!("Audio output saved for next start");
+            }
+        }
         Err(error)
             if ipc::is_daemon_unavailable(&error)
                 && action == crate::audio::AudioCommand::FollowDefault =>
         {
-            let directory = config::ensure_runtime_dir()?;
-            let _owner = lifecycle::Owner::acquire(&directory)?
-                .context("Klicky may be starting; no offline change was saved")?;
+            let _owner = offline_owner()?;
             let mut cfg = config::Config::load()?;
             cfg.audio_output = Default::default();
             cfg.save()?;
@@ -171,6 +206,7 @@ fn cmd_switch(name: String) -> Result<()> {
     match ipc::send_command(&ipc::Command::Switch { pack: name.clone() }) {
         Ok(_) => println!("Switched to '{name}'"),
         Err(error) if ipc::is_daemon_unavailable(&error) => {
+            let _owner = offline_owner()?;
             let mut cfg = config::Config::load()?;
             cfg.sound_pack = name.clone();
             cfg.save()?;
@@ -193,6 +229,7 @@ fn cmd_volume(level: f32) -> Result<()> {
     match ipc::send_command(&ipc::Command::Volume { level }) {
         Ok(_) => println!("{}", volume_confirmation(level, false)),
         Err(error) if ipc::is_daemon_unavailable(&error) => {
+            let _owner = offline_owner()?;
             let mut cfg = config::Config::load()?;
             cfg.volume = level;
             cfg.save()?;

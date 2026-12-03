@@ -4,6 +4,8 @@ Klicky uses one resident process per user session. Linux/macOS retain their Unix
 
 ## Explicit updates
 
+The optional [Linux tray helper](LINUX_TRAY.md) is a separate Rust crate in `packaging/linux-tray`. It exports StatusNotifierItem/D-BusMenu through `ksni` and invokes the existing CLI asynchronously. It does not own input, audio, engine settings or engine lifetime. The default engine build and dependencies are unchanged.
+
 `src/update.rs` supplies both CLIs and the Windows tray with stable-release checks and installation-channel detection. Checks use a bounded HTTPS curl request only after an explicit action. Windows tray network work runs on the metadata worker, away from input, audio and GUI callbacks. Confirmed updates are handed to the installation owner; source and unknown copies receive manual guidance. The update command never becomes a second package manager.
 
 ## Data flow
@@ -17,9 +19,12 @@ flowchart LR
     S --> PCM[Prepared PCM]
     PCM --> U
     PCM --> C
-    U --> R[Rodio persistent output]
+    U --> R[Rodio mixer]
+    R --> LP[Linux Pulse protocol or ALSA output]
+    R --> MA[macOS Rodio device]
     C --> A[Rodio mixer / Windows CPAL renderer]
-    R --> O[Speakers or headphones]
+    LP --> O[Speakers or headphones]
+    MA --> O
     A --> O
 ```
 
@@ -41,11 +46,16 @@ flowchart LR
 | `src/listener/macos.rs` | Standard macOS key capture through `rdev` |
 | `src/media_keys.rs` | Supplementary macOS media-key event tap |
 | `src/soundpack.rs` | OGG decoding, per-key slicing, capped peak normalization, PCM caching |
-| `src/player.rs` | Persistent Rodio mixer, low-latency output configuration, overlapping playback |
+| `src/player.rs` | Shared PCM sources and Linux ALSA-only Rodio fallback |
+| `src/macos_audio.rs` | macOS output ownership, asynchronous controls, saved Core Audio selection and recovery |
+| `src/macos_audio/devices.rs` | Core Audio UID enumeration and pinned output resolution |
+| `src/native_sink.rs` | Shared Windows/macOS CPAL 0.18.2 renderer retaining the Rodio mixer |
+| `src/linux_audio.rs` | Linux routing owner, saved selections, recovery and default-only ALSA fallback |
+| `src/linux_audio/pulse.rs` | Native PulseAudio protocol client, also used with PipeWire-Pulse |
 | `src/windows/runtime.rs` | Bounded Windows coordinator, transactional activation and confirmed component shutdown |
 | `src/windows/input.rs` | Passive Raw Input thread, per-device repeat tracking and bounded event delivery |
 | `src/windows/audio.rs` | Windows output supervision and route recovery |
-| `src/windows/audio/sink.rs` | Windows-only CPAL 0.18.2 output retaining the Rodio mixer |
+| `src/windows/audio/sink.rs` | Windows alias for the shared native renderer |
 | `src/windows/transactions.rs` | Bounded asynchronous preparation, persistence and activation |
 | `src/windows/control.rs` | Typed commands, delivery receipts and verified native process-exit waits |
 | `src/windows/pipe.rs` | Current-logon protected local named-pipe transport |
@@ -105,7 +115,7 @@ No decoding, filesystem access, or device initialization occurs on a keypress.
 
 ## Audio output
 
-On Linux/macOS, Rodio 0.23 owns one `MixerDeviceSink`. Windows retains Rodio's mixer with its native CPAL renderer. Klicky attempts fixed output buffers in this order:
+On the Linux ALSA-only fallback, Rodio 0.23 owns one `MixerDeviceSink`. Windows and macOS retain Rodio's PCM conversion and mixer with a native CPAL 0.18.2 output. Klicky attempts fixed output buffers in this order:
 
 ```text
 256 frames -> 512 frames -> 1024 frames -> device fallback
@@ -115,7 +125,19 @@ Smaller buffers reduce control latency but are not supported equally by every ba
 
 Every keypress creates a lightweight source cursor over an `Arc<Vec<i16>>`. Samples convert to `f32` as the mixer consumes them. Multiple key sounds can overlap naturally.
 
-Windows keeps the Rodio mixer but uses a Windows-only CPAL 0.18.2 renderer and a bounded voice pool. Endpoint-role notifications, stream errors and callback heartbeats drive recovery. Playback follows the default multimedia output and drops obsolete input during transitions. This adapter leaves the existing Linux/macOS output backend intact. Requested buffer sizes are not measured physical-to-audible latency.
+Linux desktop playback uses `libpulse` directly with PulseAudio or PipeWire's PulseAudio server. The existing Rodio mixer feeds a per-application stream; no shell commands, global defaults, card profiles or ports are changed. Stable sink names identify remembered outputs. An explicit stream cannot be moved to another sink by server fallback policy. System-default mode resolves the server's current default and reopens when it changes.
+
+A dedicated owner performs enumeration, settings persistence, stream setup and recovery. The daemon receives a cached mixer/status through a mailbox and discards input from before a route transition. Route generations cancel old voices; separate voice generations clear playback on Pause without making the current route obsolete. Pack/volume commands are rejected while a routing request is pending so they cannot overwrite the newly saved selection; callers can retry after it completes.
+
+The native threaded-mainloop lock guards Pulse objects, operations and destruction. Its write callback only pulls prepared PCM into a bounded server buffer. Routing checks run every 250 ms and a bounded server-response probe runs once per second; failed connections retry once per second. Stream-write requests are not hardware-render heartbeats. The stream requests a 256-frame target, with a 128-frame minimum request, but the server negotiates actual buffering. These values do not establish audible latency. A first-start absent local server can use the original ALSA default; after a server has connected, failures stay silent and retry instead of switching stacks.
+
+Windows uses a bounded voice pool. Endpoint-role notifications, stream errors and callback heartbeats drive recovery. Playback follows the default multimedia output or a remembered WASAPI endpoint and drops obsolete input during transitions.
+
+macOS uses enumerated Core Audio devices so explicit choices remain pinned, even if the selected device was initially the default. Its worker owns stream creation/teardown and audio configuration saves. A bounded command queue keeps device work off the input/engine loop. A 250 ms health check observes default-route/configuration changes, stream errors and callback heartbeats; unavailable outputs retry at one-second intervals without fallback. Generation changes cancel old sounds, and the engine discards events predating a route transition. Manual Pause is independent of stream availability. Physical routing, typing feedback and idle resource qualification are required on real Macs; hosted builds alone cannot establish those properties.
+
+The engine waits up to two seconds for an audio control request. If a native call is still running, the worker retains ownership of it and discards any expired routing change before saving. Volume and pack changes can proceed after cancellation. If a configuration save already started, the client receives a timeout and writes remain serialized until the save finishes. Check status after an uncertain save.
+
+Requested buffer sizes are not measured physical-to-audible latency.
 
 ## Concurrency
 
@@ -183,7 +205,7 @@ Windows EXE/ZIP installations store configuration/custom packs under `%LOCALAPPD
 ## Known constraints
 
 - Linux input devices are discovered at daemon startup. A newly added keyboard requires a daemon restart, while a lost reader causes a systemd-managed process to restart and rediscover devices.
-- Linux/macOS physical audio-device replacement and suspend/resume need additional runtime testing with the current Rodio 0.23 stack. Windows implements recovery, with its hardware matrix still under qualification.
+- Linux desktop routing supervises its server connection and stream; macOS uses the shared native CPAL renderer with its own output worker. Physical device, suspend/resume and audible-latency qualification remain separate from virtual-server and build checks.
 - Benchmark mode measures input callback to mixer dispatch, not microphone-observed audible latency.
 - Windows support targets Windows 11 x64 interactive desktops. Windows 10, ARM64, remote sessions and secure desktops are outside the supported desktop scope. See the [measurement guide](BENCHMARKS.md) for the distinction between internal timing and audible latency.
 

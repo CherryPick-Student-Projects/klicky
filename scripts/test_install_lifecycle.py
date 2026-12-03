@@ -78,6 +78,25 @@ class InstallLifecycleTests(unittest.TestCase):
         )
         return project / "scripts/install-linux.sh"
 
+    def test_release_source_bootstrap_accepts_alsa_without_pulse_headers(self):
+        # The bootstrap downloads v0.7.0, whose payload needs ALSA only. Current
+        # checkout source prerequisites are tested independently.
+        source = (ROOT / "scripts/install.sh").read_text()
+        function = source.split("build_source() {", 1)[1].split("\n}\n", 1)[0]
+        with tempfile.TemporaryDirectory(prefix="klicky-bootstrap-") as directory:
+            root = Path(directory)
+            env = self.make_shell_environment(root)
+            fake_bin = Path(env["PATH"].split(os.pathsep)[0])
+            self.make_executable(fake_bin / "pkg-config", '#!/bin/sh\n[ "$*" = "--exists alsa" ]\n')
+            self.make_executable(fake_bin / "cc", '#!/bin/sh\nexit 0\n')
+            self.make_executable(fake_bin / "sudo", '#!/bin/sh\nexit 91\n')
+            self.make_executable(Path(env["HOME"]) / ".local/bin/klicky", '#!/bin/sh\n[ "$*" = "service start" ]\n')
+            self.make_executable(root / "source/scripts/install-linux.sh", '#!/bin/sh\nexit 0\n')
+            script = root / "fixture.sh"
+            script.write_text('set -euo pipefail\nplatform=Linux\nwork_dir="$1"\nneed() { return 1; }\nprepare_rust() { :; }\nfetch_source() { :; }\nbuild_source() {' + function + '\n}\nbuild_source\n')
+            result = self.run_script(script, env, str(root))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_source_install_stops_old_binary_before_replacing_and_preserves_user_files(self):
         with tempfile.TemporaryDirectory(prefix="klicky-source-upgrade-") as directory:
             root = Path(directory)
@@ -215,6 +234,8 @@ class InstallLifecycleTests(unittest.TestCase):
                 legacy = omarchy / "bar/modules/klicky.qml"
                 legacy.parent.mkdir(parents=True)
                 legacy.write_text("legacy toggle")
+                legacy_icon = legacy.with_name("KlickyIcon.qml")
+                legacy_icon.write_text("legacy Klicky artwork")
                 config = omarchy / "shell.json"
                 layout = {"left": [{"id": "omarchy.workspaces"}, {"id": "klicky"}],
                           "centerBegin": [{"id": "io.github.muneer320.klicky-bar"}],
@@ -225,6 +246,7 @@ class InstallLifecycleTests(unittest.TestCase):
                 if fail:
                     self.assertNotEqual(result.returncode, 0)
                     self.assertTrue(binary.exists())
+                    self.assertTrue(legacy_icon.exists())
                     self.assertEqual(config.read_bytes(), original)
                 else:
                     self.assertEqual(result.returncode, 0, result.stderr)
@@ -233,6 +255,7 @@ class InstallLifecycleTests(unittest.TestCase):
                         "right": [{"id": "omarchy.audio"}]}}, "unrelated": True})
                     self.assertFalse(binary.exists())
                     self.assertFalse(legacy.exists())
+                    self.assertFalse(legacy_icon.exists())
                     self.assertTrue((Path(env["XDG_CONFIG_HOME"]) / "klicky/config.toml").exists())
                 self.assertIn("plugin remove io.github.muneer320.klicky-bar --yes",
                               Path(env["EVENT_LOG"]).read_text())

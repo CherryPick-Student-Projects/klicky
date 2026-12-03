@@ -29,7 +29,11 @@ Extract the complete portable ZIP into a stable folder and open `klicky-desktop.
 
 The tray offers packs, volume in 10% steps, Audio output, Pause/Resume, Retry audio, Refresh sound packs, Check for updates and Quit. Update checks run only when selected and show the installed/latest version; a separate action opens the supported update route. **Start with Windows** manages the Store startup task or the standalone bundle's login shortcut. Windows may independently disable or defer startup; [startup help](https://github.com/Muneer320/klicky/blob/master/docs/TROUBLESHOOTING.md).
 
-The Store and Scoop expose `klicky` in a new terminal. The CLI lives at `%LOCALAPPDATA%\Programs\Klicky\klicky.exe` for a standalone installer setup. Run these from a portable folder, use that installed path, or replace `.\klicky.exe` with `klicky` for Store/Scoop:
+The Store and Scoop expose the `klicky` command. Standalone installers built after v0.7.0 add `%LOCALAPPDATA%\Programs\Klicky` to your user PATH. Setup skips an existing entry and uninstall removes only the entry Setup added. Machine PATH is unaffected. For the published v0.7.0 installer, use `%LOCALAPPDATA%\Programs\Klicky\klicky.exe` directly.
+
+After standalone Setup exits, close all terminal windows and launch PowerShell from Start. Windows can give a new process the PATH of its launcher, so a new tab or window opened by an older terminal or Explorer process can still use the old PATH. If PowerShell cannot find `klicky`, sign out of Windows and sign back in, then open PowerShell from Start again. You can use the full path in the meantime. [How Windows processes get their environment](https://learn.microsoft.com/en-us/windows/win32/procthread/environment-variables)
+
+Run these commands from a portable folder, or use `klicky` when it is on PATH:
 
 ```powershell
 .\klicky.exe status
@@ -59,6 +63,8 @@ Pack and volume changes apply after loading and saving succeed. If the app is no
 Enable registers the Store startup task or sibling desktop shortcut and starts the app; disable turns off that startup choice and stops this bundle. Start/stop changes this session without altering startup. `start --paused` affects a newly launched instance, not an already-running one. Existing Windows approval and edited/foreign startup entries are preserved. Startup work runs separately from playback; Quit waits for in-flight work.
 
 </details>
+
+The installer rechecks the user PATH before writing or deleting it. If the text, registry type, or existence changed while it prepared the update, it leaves PATH alone and reports a warning. Windows does not provide an atomic compare-and-write for this registry value. An edit made between the final check and the write can still be overwritten. The readback only verifies what was stored immediately after the write.
 
 ## Choose where Klicky plays
 
@@ -149,7 +155,7 @@ pwsh -NoProfile -File .\scripts\build-windows-installer.ps1 -CompilerPath 'C:\pa
 
 The installer compiler is official Inno Setup 7.1.1 x64. Output is under `target/windows-dist`. `-PortableArchive` reuses an archive from the same source. Builders verify manifests, DLL imports, payload inventory and licenses; `BUILD-INFO.json` records source/toolchain/hash provenance. Archives contain notices and the required decoder source material.
 
-For unattended installation, use `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART` and an explicit `/LOG="C:\path\to\install.log"`. Fresh silent installs do not launch the app. `/TASKS="startup"` opts in to login startup; custom `/DIR` locations are refused. Exit 10 means files installed but startup registration or restarting was not confirmed; inspect the log and tray.
+For unattended installation, use `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART` and an explicit `/LOG="C:\path\to\install.log"`. Fresh silent installs do not launch the app. `/TASKS="startup"` opts in to login startup; custom `/DIR` locations are refused. Exit 10 means installation completed with a post-install warning about the user PATH update, startup registration or restarting. Inspect the log and tray to identify the warning and confirm the affected action.
 
 [Release engineering checklist](https://github.com/Muneer320/klicky/blob/master/docs/PACKAGING.md#release-checklist) · [Measurement tooling](https://github.com/Muneer320/klicky/blob/master/tools/windows-qualification/USAGE.md) · [Microsoft Store packaging](https://github.com/Muneer320/klicky/blob/master/docs/WINDOWS_STORE.md)
 

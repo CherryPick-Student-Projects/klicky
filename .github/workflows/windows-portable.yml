@@ -14,6 +14,7 @@ on:
       - packaging/windows/**
       - scripts/build-windows-portable.ps1
       - scripts/build-windows-installer.ps1
+      - scripts/test-windows-installer-path.ps1
       - scripts/windows-license-files.ps1
       - scripts/windows-portable-payload.ps1
       - scripts/build-windows-msix.ps1
@@ -33,6 +34,7 @@ on:
       - packaging/windows/**
       - scripts/build-windows-portable.ps1
       - scripts/build-windows-installer.ps1
+      - scripts/test-windows-installer-path.ps1
       - scripts/windows-license-files.ps1
       - scripts/windows-portable-payload.ps1
       - scripts/build-windows-msix.ps1
@@ -72,6 +74,9 @@ jobs:
           }
           $process = Start-Process -FilePath $asset -WindowStyle Hidden -PassThru -ArgumentList @('/PORTABLE=1', '/CURRENTUSER', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/NOICONS', '/TASKS=""', "/DIR=`"$compiler`"")
           if (-not $process.WaitForExit(60000) -or $process.ExitCode -ne 0) { throw 'Installer compiler preparation failed.' }
+      - name: Test Windows installer PATH updates in a private registry key
+        shell: pwsh
+        run: ./scripts/test-windows-installer-path.ps1 -CompilerPath (Join-Path $env:RUNNER_TEMP 'inno-7.1.1-portable/ISCC.exe')
       - name: Compile unsigned installer without installing Klicky
         shell: pwsh
         run: |
