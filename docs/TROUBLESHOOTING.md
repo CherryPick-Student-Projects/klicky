@@ -2,7 +2,21 @@
 
 [Back to README](../README.md) · [Installation](INSTALLATION.md)
 
-Start with three checks: is Klicky running, is its volume above zero, and is the intended speaker/headphone output selected? Resume it if paused. Headphones and laptop speakers are useful comparisons when diagnosing a route-specific problem.
+## Quick diagnosis
+
+On Windows, start with `klicky status`. On Linux and macOS, use `klicky status --json`. When `running` is `true`, `paused` and `volume` show the engine's live playback state. If the command is missing, [find the executable for your installation](CLI.md#find-the-executable). Headphones and laptop speakers are useful comparisons when diagnosing a route-specific problem.
+
+| What you see | What to check next |
+| --- | --- |
+| Klicky is running and **Paused** | Use **Resume** or `klicky resume` when you want sound again. [Playback commands](CLI.md#common-commands) |
+| Volume is **0** | Raise it to a low audible level. If Klicky is also paused, resume separately. [Volume and Pause](CLI.md#common-commands) |
+| The engine is stopped or status does not answer | If the engine is stopped, use `klicky service start` for this session. If the process is present but unresponsive (`process_exists: true` and `running: false` in JSON), check `klicky service status` and the platform steps below before trying to start it again. [Service commands](CLI.md#common-commands) |
+| Klicky is running, unpaused and above zero, but the output is unavailable | Check the intended device in the system sound settings. On a build with `klicky audio status`, check the requested output and its availability. If a remembered device is missing, reconnect it or choose an available output. **Retry audio** preserves Pause on these builds. [Output support by platform](CLI.md#audio-output-controls) |
+| The tray icon, menu or bar item is missing | Check `klicky status` first. If the engine is running, check for a hidden icon or reopen the configured helper. See [Windows](WINDOWS.md#everyday-controls), [macOS](#macos), [Omarchy](OMARCHY.md#troubleshooting) or [Linux tray compatibility](LINUX_TRAY.md#desktop-compatibility-and-qualification). |
+
+**Resume** clears manual Pause. **Start/Stop** controls the engine for this session. **Quit** in the macOS menu or optional Linux tray closes the helper and leaves the engine running. **Quit** in the Windows tray exits Klicky. Login startup controls what launches at sign-in. Use Start/Stop for the current session instead of `service enable` or `service disable`, which also change startup.
+
+The [v0.8.0 release](https://github.com/Muneer320/klicky/releases/tag/v0.8.0) includes the `audio` command group and matching output pickers. Older v0.7.0 installations have the basic playback controls. The optional Linux tray is a separate source helper that requires a compatible tray host. GNOME compatibility is tracked in [#204](https://github.com/Muneer320/klicky/issues/204).
 
 ## Windows
 
