@@ -1,3 +1,11 @@
+klicky (0.8.0-1) UNRELEASED; urgency=medium
+
+  * Add remembered Linux/macOS outputs and matching desktop controls.
+  * Add Linux tray/bar adapters, stable branded controls and Windows user PATH.
+  * Harden IPC, settings persistence, audio recovery and installer preservation.
+
+ -- Muneer Alam <muneer.alam320@gmail.com>  Thu, 03 Dec 2026 14:09:45 +0530
+
 klicky (0.7.0-1) unstable; urgency=medium
 
   * Add explicit channel-aware CLI updates and a Windows tray update check.
