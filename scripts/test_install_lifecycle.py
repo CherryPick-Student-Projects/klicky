@@ -215,6 +215,8 @@ class InstallLifecycleTests(unittest.TestCase):
                 legacy = omarchy / "bar/modules/klicky.qml"
                 legacy.parent.mkdir(parents=True)
                 legacy.write_text("legacy toggle")
+                legacy_icon = legacy.with_name("KlickyIcon.qml")
+                legacy_icon.write_text("legacy Klicky artwork")
                 config = omarchy / "shell.json"
                 layout = {"left": [{"id": "omarchy.workspaces"}, {"id": "klicky"}],
                           "centerBegin": [{"id": "io.github.muneer320.klicky-bar"}],
@@ -225,6 +227,7 @@ class InstallLifecycleTests(unittest.TestCase):
                 if fail:
                     self.assertNotEqual(result.returncode, 0)
                     self.assertTrue(binary.exists())
+                    self.assertTrue(legacy_icon.exists())
                     self.assertEqual(config.read_bytes(), original)
                 else:
                     self.assertEqual(result.returncode, 0, result.stderr)
@@ -233,6 +236,7 @@ class InstallLifecycleTests(unittest.TestCase):
                         "right": [{"id": "omarchy.audio"}]}}, "unrelated": True})
                     self.assertFalse(binary.exists())
                     self.assertFalse(legacy.exists())
+                    self.assertFalse(legacy_icon.exists())
                     self.assertTrue((Path(env["XDG_CONFIG_HOME"]) / "klicky/config.toml").exists())
                 self.assertIn("plugin remove io.github.muneer320.klicky-bar --yes",
                               Path(env["EVENT_LOG"]).read_text())

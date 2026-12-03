@@ -1,6 +1,7 @@
 #![cfg(target_os = "linux")]
 
 mod client;
+mod icon;
 mod state;
 
 use anyhow::{bail, Context, Result};
@@ -276,6 +277,9 @@ impl ksni::Tray for App {
     fn icon_name(&self) -> String {
         self.icon.clone()
     }
+    fn icon_pixmap(&self) -> Vec<ksni::Icon> {
+        icon::pixmaps()
+    }
     fn tool_tip(&self) -> ToolTip {
         let state = self
             .snapshot
@@ -547,7 +551,7 @@ fn options() -> Result<Option<Options>> {
                 .filter(|path| path.is_file())
                 .unwrap_or_else(|| "klicky".into())
         });
-    let mut icon = "input-keyboard".to_string();
+    let mut icon = String::new();
     let mut seconds = 10;
     let mut wait = false;
     let mut flat_menu = false;

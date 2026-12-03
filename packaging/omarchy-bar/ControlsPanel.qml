@@ -120,7 +120,7 @@ Ui.Panel {
                 implicitHeight: implicitWidth
                 radius: Commons.Style.cornerRadius
                 color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.12)
-                PanelText { anchors.centerIn: parent; text: "󰌌"; font.pixelSize: Commons.Style.font.display; color: Commons.Color.accent }
+                KlickyIcon { anchors.centerIn: parent; width: Commons.Style.space(36); height: width; color: Commons.Color.accent }
               }
             }
             trailingControl: Component {
