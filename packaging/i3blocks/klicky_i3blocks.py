@@ -36,6 +36,7 @@ except ImportError:  # i3blocks does not run on Windows; this keeps the tests ru
 
 TIMEOUT = 5  # seconds per CLI call; the engine's own request deadline is 3 s
 UPDATE_TIMEOUT = 25
+UPDATE_CHECK_LOCK = "klicky-i3blocks-update.lock"
 UPDATE_STATUS_FILE = "klicky-i3blocks-update.status"
 MAX_OUTPUT = 64 * 1024
 STEP = 0.05
@@ -309,8 +310,8 @@ def _update_label(klicky, timeout):
 
 def check_update(klicky, timeout=UPDATE_TIMEOUT):
     try:
-        # Give polling readers a moment to finish without queuing another check.
-        with _locked(0.1, UPDATE_STATUS_FILE) as handle:
+        # Reject a second check immediately. The cache lock can wait briefly for readers.
+        with _locked(0, UPDATE_CHECK_LOCK), _locked(0.1, UPDATE_STATUS_FILE) as handle:
             try:
                 label = _update_label(klicky, timeout)
                 code = 0

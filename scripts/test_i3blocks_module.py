@@ -271,10 +271,12 @@ class Updates(FakeKlicky):
 
     def test_busy_update_does_not_repeat_the_check_or_block_playback(self):
         self.set(update_summary=self.summary)
-        with block._locked(0, block.UPDATE_STATUS_FILE):
-            self.assertEqual(block.render_updates(), "Klicky updates: checking")
+        with block._locked(0, block.UPDATE_CHECK_LOCK):
+            # The first worker may be waiting for a reader before it locks the cache.
             self.assertEqual(block.check_update(self.klicky), 0)
             self.assertEqual(self.calls(), [])
+            with block._locked(0, block.UPDATE_STATUS_FILE):
+                self.assertEqual(block.render_updates(), "Klicky updates: checking")
             self.assertEqual(block.toggle(self.klicky), 0)
         self.assertEqual(self.calls(), ["status --json", "pause", "status --json"])
 
