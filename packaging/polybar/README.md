@@ -32,7 +32,7 @@ click-left = python3 "$HOME/.config/polybar/klicky_polybar.py" toggle
 
 Reload the bar as usual. If Klicky is outside Polybar's `PATH`, set `KLICKY_BIN` to its full executable path in the environment that launches Polybar.
 
-The display updates at the next poll after a click. Each poll runs one status request with a five-second timeout. A click reads fresh status, sends one Pause or Resume command and checks the result. A click issued while another click is being handled is ignored. Errors go to the bar's logs. The adapter prints only the fixed labels above.
+The display updates at the next poll after a click. Each poll runs one status request with a five-second timeout. A click reads fresh status, sends one Pause or Resume command and checks the result. A click issued while another click is being handled is ignored. The toggle command reports failures on stderr. The display uses only the fixed labels above.
 
 ## Removal
 
