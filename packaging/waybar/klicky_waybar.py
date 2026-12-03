@@ -34,6 +34,8 @@ TIMEOUT = 5  # seconds per CLI call; the engine's own request deadline is 3 s
 MAX_OUTPUT = 64 * 1024
 STEP = 0.05
 UPDATE_TIMEOUT = 25
+UPDATE_CACHE_WAIT = 5
+UPDATE_CHECK_LOCK = "klicky-waybar-update-check.lock"
 UPDATE_STATUS_FILE = "klicky-waybar-update.lock"
 
 
@@ -315,8 +317,15 @@ def _update_result(klicky, timeout):
 
 def check_update(klicky, timeout=UPDATE_TIMEOUT):
     try:
-        # Let an in-flight display read finish, but do not queue another update request.
-        with _locked(0.1, UPDATE_STATUS_FILE) as handle:
+        with contextlib.ExitStack() as locks:
+            try:
+                locks.enter_context(_locked(0, UPDATE_CHECK_LOCK))
+            except Busy:
+                return 0
+            try:
+                handle = locks.enter_context(_locked(UPDATE_CACHE_WAIT, UPDATE_STATUS_FILE))
+            except Busy:
+                raise Unavailable("timed out waiting for update status") from None
             try:
                 state, label = _update_result(klicky, timeout)
             except Unavailable:
@@ -326,8 +335,6 @@ def check_update(klicky, timeout=UPDATE_TIMEOUT):
             handle.write(f"{state}\n{label}".encode("utf-8"))
             handle.flush()
             return int(state == "error")
-    except Busy:
-        return 0
     except (Unavailable, OSError) as error:
         print(f"klicky-waybar: {error}", file=sys.stderr)
         return 1

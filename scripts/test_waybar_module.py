@@ -156,13 +156,54 @@ class Updates(FakeKlicky):
                 self.assertEqual(waybar.render_updates()["class"], "error")
 
     def test_busy_check_leaves_playback_lock_available(self):
-        with waybar._locked(0, waybar.UPDATE_STATUS_FILE):
-            self.assertEqual(waybar.render_updates()["class"], "checking")
+        with waybar._locked(0, waybar.UPDATE_CHECK_LOCK):
             self.assertEqual(waybar.check_update(self.klicky), 0)
+            with waybar._locked(0, waybar.UPDATE_STATUS_FILE):
+                self.assertEqual(waybar.render_updates()["class"], "checking")
             with waybar._locked(0):
                 pass
         self.assertEqual(self.calls(), [])
         self.assertEqual(waybar.render_updates()["class"], "idle")
+
+    def test_check_waits_for_a_reader_without_accepting_another_check(self):
+        self.set(update_summary=self.summary)
+        waiting = threading.Event()
+        done = threading.Event()
+        results = []
+        open_lock = waybar._open_control_lock
+
+        def observe_lock(name):
+            if name == waybar.UPDATE_STATUS_FILE:
+                waiting.set()
+            return open_lock(name)
+
+        def check():
+            try:
+                results.append(waybar.check_update(self.klicky))
+            finally:
+                done.set()
+
+        worker = threading.Thread(target=check)
+        with waybar._locked(0, waybar.UPDATE_STATUS_FILE, shared=True):
+            with mock.patch.object(waybar, "_open_control_lock", side_effect=observe_lock):
+                worker.start()
+                self.addCleanup(worker.join)
+                self.assertTrue(waiting.wait(5))
+                self.assertFalse(done.wait(0.25))
+                self.assertEqual(waybar.check_update(self.klicky), 0)
+                self.assertEqual(self.calls(), [])
+        self.assertTrue(done.wait(5))
+        self.assertEqual(results, [0])
+        self.assertEqual(self.calls(), ["update --check"])
+
+    def test_stuck_reader_is_reported_as_a_failure(self):
+        self.set(update_summary=self.summary)
+        with waybar._locked(0, waybar.UPDATE_STATUS_FILE, shared=True):
+            with mock.patch.object(waybar, "UPDATE_CACHE_WAIT", 0):
+                code, _, error = self.run_main("check-update")
+        self.assertEqual(code, 1)
+        self.assertIn("timed out waiting for update status", error)
+        self.assertEqual(self.calls(), [])
 
     def test_terminal_handoff_requires_tty_and_uses_plain_update(self):
         with mock.patch.object(sys.stdin, "isatty", return_value=False):
