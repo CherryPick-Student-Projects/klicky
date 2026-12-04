@@ -84,7 +84,6 @@ class MarkdownLinkTests(unittest.TestCase):
         self.assertEqual(len(errors), 1)
         self.assertIn("gone.md", errors[0])
 
-
     def documentation_errors(self):
         errors = []
         check_docs.check_em_dashes(errors)
@@ -95,7 +94,7 @@ class MarkdownLinkTests(unittest.TestCase):
     def test_repository_root_venv_is_excluded_from_documentation_checks(self):
         self.write(
             ".venv/Lib/site-packages/vendor/README.md",
-            "Dependency — [missing](absent.md)",
+            "Dependency \N{EM DASH} [missing](absent.md)",
         )
         self.write(".venv/Lib/site-packages/vendor/broken.svg", "<svg")
         self.assertEqual(self.documentation_errors(), [])
@@ -104,22 +103,18 @@ class MarkdownLinkTests(unittest.TestCase):
         for directory in ("src/env", "src/.venv"):
             self.write(
                 f"{directory}/README.md",
-                "Project — [missing](absent.md)",
+                "Project \N{EM DASH} [missing](absent.md)",
             )
             self.write(f"{directory}/broken.svg", "<svg")
 
         errors = self.documentation_errors()
         for directory in ("src/env", "src/.venv"):
-            self.assertIn(f"em dash: {directory}/README.md", errors)
-            self.assertIn(
-                f"broken link: {directory}/README.md -> absent.md",
-                errors,
-            )
+            readme_path = str(Path(directory) / "README.md")
+            svg_path = str(Path(directory) / "broken.svg")
+            self.assertIn(f"em dash: {readme_path}", errors)
+            self.assertIn(f"broken link: {readme_path} -> absent.md", errors)
             self.assertTrue(
-                any(
-                    error.startswith(f"invalid SVG: {directory}/broken.svg:")
-                    for error in errors
-                )
+                any(error.startswith(f"invalid SVG: {svg_path}:") for error in errors)
             )
 
 if __name__ == "__main__":
