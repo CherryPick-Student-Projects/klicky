@@ -219,6 +219,9 @@ extension KlickyMenu {
         precondition(updateError?.contains("Upgrade the CLI and menu helper together") == true)
         try check("stall")
         precondition(updateError?.contains("timed out") == true)
+        precondition(updateError?.contains("Select Check for updates again") == true)
+        try check("current")
+        precondition(updateError == nil && updateResult?.contains("Installed: 0.8.0") == true)
 
         try "".write(to: queries, atomically: true, encoding: .utf8)
         try "stall".write(to: mode, atomically: true, encoding: .utf8)

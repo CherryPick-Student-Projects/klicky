@@ -492,6 +492,8 @@ final class KlickyMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 let message = error.localizedDescription
                 if message.contains("unrecognized subcommand") && message.contains("update") {
                     errorMessage = "This Klicky CLI is too old for update checks. Upgrade the CLI and menu helper together."
+                } else if message == "Klicky command timed out. Try refreshing." {
+                    errorMessage = "Klicky update check timed out. Select Check for updates again."
                 } else {
                     errorMessage = message
                 }
