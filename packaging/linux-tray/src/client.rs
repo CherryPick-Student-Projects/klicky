@@ -1,6 +1,15 @@
 use anyhow::{bail, Context, Result};
-use std::{path::PathBuf, process::Stdio, time::Duration};
-use tokio::{io::AsyncReadExt, process::Command, time::timeout};
+use std::{
+    io,
+    path::{Path, PathBuf},
+    process::Stdio,
+    time::Duration,
+};
+use tokio::{
+    io::AsyncReadExt,
+    process::{Child, Command},
+    time::timeout,
+};
 
 pub struct Client {
     pub binary: PathBuf,
@@ -31,6 +40,30 @@ impl Drop for ProcessGroup {
 }
 
 impl Client {
+    pub fn open_update_terminal(&self, terminal: Option<&Path>) -> Result<Child> {
+        let spawn = |program: &Path, args: &[&str]| {
+            Command::new(program)
+                .args(args)
+                .arg(&self.binary)
+                .arg("update")
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+        };
+        if let Some(program) = terminal {
+            return spawn(program, &[])
+                .with_context(|| format!("Cannot open update terminal {}", program.display()));
+        }
+        match spawn(Path::new("xdg-terminal-exec"), &[]) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                spawn(Path::new("x-terminal-emulator"), &["-e"])
+                    .context("Cannot open update terminal; set KLICKY_TRAY_UPDATE_TERMINAL")
+            }
+            result => result.context("Cannot open xdg-terminal-exec"),
+        }
+    }
+
     pub async fn invoke(&self, args: &[String], limit: Duration) -> Result<String> {
         let mut child = Command::new(&self.binary)
             .args(args)
