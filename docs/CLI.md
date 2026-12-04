@@ -108,6 +108,8 @@ IDs are opaque, backend-scoped and case-sensitive. Never select by enumeration i
 
 ## Linux/macOS helper controls
 
+The macOS menu's **Check for updates** action runs `klicky update --check` on demand. It shows the CLI's version and installation-channel guidance without starting an update; an unavailable network or older CLI is reported in the menu. Playback controls remain available during the check.
+
 `status --json` emits schema version 1 with `running`, `process_exists`, `paused`, `sound_pack`, `volume`, `packs` and `autostart`. A responsive daemon supplies the live playback fields; when stopped, pack and volume come from saved preferences and `paused` is false. A live process that does not answer is reported as `running: false, process_exists: true`. Invalid or unsupported live responses fail rather than being replaced with saved preferences. IPC requests have a three-second deadline.
 
 `service autostart enable` and `service autostart disable` change login startup without starting, stopping or resuming the current daemon. Existing `service enable` and `service disable` keep their start/stop behavior.
