@@ -13,6 +13,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Document `pause`, `resume`, `status --json` and `service autostart enable|disable` in `docs/klicky.1` (part of [#219](https://github.com/Muneer320/klicky/issues/219), [#278](https://github.com/Muneer320/klicky/issues/278))
 - Clarify sound-pack range handling and Windows preparation limits in the authoring guide ([#275](https://github.com/Muneer320/klicky/pull/275), part of [#219](https://github.com/Muneer320/klicky/issues/219))
 - Remove the unused direct macOS Cocoa dependency and scope direct libc to Linux/macOS ([#264](https://github.com/Muneer320/klicky/pull/264), [#266](https://github.com/Muneer320/klicky/pull/266), integrated through [#267](https://github.com/Muneer320/klicky/pull/267))
 - Select CI components and CodeQL languages from changed paths, reuse trusted Rust/tool caches and retain full scheduled/manual coverage, both Mac architectures and clean release builds ([#269](https://github.com/Muneer320/klicky/pull/269))
