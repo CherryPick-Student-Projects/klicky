@@ -40,12 +40,19 @@ impl Drop for ProcessGroup {
 }
 
 impl Client {
-    pub fn open_update_terminal(&self, terminal: Option<&Path>) -> Result<Child> {
+    pub fn open_update_terminal(
+        &self,
+        terminal: Option<&Path>,
+        helper: &Path,
+        socket: &Path,
+    ) -> Result<Child> {
         let spawn = |program: &Path, args: &[&str]| {
             Command::new(program)
                 .args(args)
+                .arg(helper)
+                .arg(crate::update_terminal::CONFIRM_ARG)
+                .arg(socket)
                 .arg(&self.binary)
-                .arg("update")
                 .stdin(Stdio::null())
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())
@@ -161,20 +168,27 @@ mod tests {
             )?;
             std::fs::set_permissions(&terminal, std::fs::Permissions::from_mode(0o700))?;
             let cli = root.join("klicky with spaces");
+            let helper = root.join("tray helper");
+            let socket = root.join("terminal.sock");
             let client = Client {
                 binary: cli.clone(),
             };
             assert!(client
-                .open_update_terminal(Some(&terminal))?
+                .open_update_terminal(Some(&terminal), &helper, &socket)?
                 .wait()
                 .await?
                 .success());
             assert_eq!(
                 std::fs::read_to_string(root.join("arguments"))?,
-                format!("2\n{}\nupdate\n", cli.display()),
+                format!(
+                    "4\n{}\n--confirm-update\n{}\n{}\n",
+                    helper.display(),
+                    socket.display(),
+                    cli.display()
+                ),
             );
             let error = client
-                .open_update_terminal(Some(&root.join("missing emulator")))
+                .open_update_terminal(Some(&root.join("missing emulator")), &helper, &socket)
                 .unwrap_err();
             assert!(error.to_string().contains("missing emulator"));
             Ok(())

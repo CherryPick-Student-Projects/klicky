@@ -32,14 +32,14 @@ Unusable sound-pack directory names are omitted from the choices without disabli
 - **Check for updates** runs only `klicky update --check` after an explicit click. Results appear in the menu. It never installs updates, changes files or runs automatic checks.
 - **Update…** opens `klicky update` in a terminal. Klicky checks the release and explains the route there. If the route requires confirmation, answer in the terminal. Closing or cancelling the prompt leaves the update unapplied.
 
-The tray tries `xdg-terminal-exec`, then `x-terminal-emulator -e` if the first launcher is missing. Set `KLICKY_TRAY_UPDATE_TERMINAL` in the helper's environment or pass `--update-terminal PROGRAM` to choose a terminal executable. The helper passes the configured Klicky executable and `update` as two arguments. For a terminal that needs options, use a wrapper such as this one for Foot:
+The tray tries `xdg-terminal-exec`, then `x-terminal-emulator -e` if the first launcher is missing. Set `KLICKY_TRAY_UPDATE_TERMINAL` in the helper's environment or pass `--update-terminal PROGRAM` to choose a terminal executable. The launcher must run the command and arguments it receives in an interactive terminal. For a terminal that needs options, use a wrapper such as this one for Foot:
 
 ```sh
 #!/bin/sh
 exec foot --hold "$@"
 ```
 
-Give the wrapper execute permission and point the terminal setting to its path. This setting applies only to **Update…**. **Check for updates** works without a terminal.
+Give the wrapper execute permission and point the terminal setting to its path. **Update…** is disabled while the confirmation command runs, even if the launcher exits first. **Check for updates** works without a terminal.
 
 Audio-output choices appear only when the running engine advertises support. Default-only Linux engines retain the basic controls without an output picker. An audio status query that fails or times out shows a refreshable error while keeping the confirmed playback controls. Device identity comes from the backend and opaque ID, not the display name. A missing remembered device is retained, and **Retry audio (keep Pause)** does not send Resume. This helper does not implement or qualify PipeWire, PulseAudio, ALSA or macOS audio routing.
 

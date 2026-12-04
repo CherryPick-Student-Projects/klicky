@@ -3,6 +3,7 @@
 mod client;
 mod icon;
 mod state;
+mod update_terminal;
 
 use anyhow::{bail, Context, Result};
 use client::Client;
@@ -15,6 +16,7 @@ use std::{
     time::Duration,
 };
 use tokio::sync::{mpsc, Notify};
+use update_terminal::UpdateTerminal;
 
 #[derive(Clone, Debug)]
 enum Action {
@@ -479,7 +481,7 @@ impl ksni::Tray for App {
         }
         menu.push(self.command(
             if self.update_terminal_open {
-                "Update terminal open"
+                "Update in progress…"
             } else {
                 "Update…"
             },
@@ -540,7 +542,17 @@ async fn worker(
         };
         if let Some(action) = action {
             if matches!(action, Action::OpenUpdate) {
-                let launched = client.open_update_terminal(update_terminal);
+                let launched = (|| -> Result<_> {
+                    let confirmation = UpdateTerminal::bind()?;
+                    let executable =
+                        env::current_exe().context("Cannot locate the Klicky tray helper")?;
+                    let launcher = client.open_update_terminal(
+                        update_terminal,
+                        &executable,
+                        confirmation.socket(),
+                    )?;
+                    Ok((confirmation, launcher))
+                })();
                 let failure = launched.as_ref().err().map(ToString::to_string);
                 handle
                     .update(move |app| {
@@ -552,23 +564,15 @@ async fn worker(
                     })
                     .await
                     .context("Tray service closed")?;
-                if let Ok(mut child) = launched {
+                if let Ok((confirmation, launcher)) = launched {
                     let handle = handle.clone();
                     tokio::spawn(async move {
-                        let result = child.wait().await;
+                        let result = confirmation.track(launcher).await;
                         let _ = handle
                             .update(move |app| {
                                 app.update_terminal_open = false;
-                                match result {
-                                    Ok(status) if status.success() => {}
-                                    Ok(status) => {
-                                        app.action_error =
-                                            format!("Update terminal exited ({status})")
-                                    }
-                                    Err(error) => {
-                                        app.action_error =
-                                            format!("Cannot wait for update terminal: {error}")
-                                    }
+                                if let Err(error) = result {
+                                    app.action_error = error.to_string();
                                 }
                             })
                             .await;
@@ -720,6 +724,18 @@ fn options() -> Result<Option<Options>> {
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<()> {
+    let mut args = env::args_os().skip(1);
+    if args
+        .next()
+        .is_some_and(|arg| arg == update_terminal::CONFIRM_ARG)
+    {
+        let socket = args.next().context("Missing update terminal socket")?;
+        let cli = args.next().context("Missing Klicky executable")?;
+        if args.next().is_some() {
+            bail!("Unexpected update terminal arguments");
+        }
+        return update_terminal::confirm(Path::new(&socket), Path::new(&cli));
+    }
     let Some(options) = options()? else {
         return Ok(());
     };
