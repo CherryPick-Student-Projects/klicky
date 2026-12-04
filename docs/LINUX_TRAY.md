@@ -43,6 +43,8 @@ Give the wrapper execute permission and point the terminal setting to its path. 
 
 The terminal command runs independently after launch. Quitting the tray helper does not cancel it or undo a confirmed update. Decline or interrupt a pending confirmation in the terminal itself.
 
+Playback and settings controls remain unavailable until that command finishes, so the updater's saved-state restoration cannot overwrite another choice made through this tray. Read-only update checks, status/output refreshes and quitting the helper remain available. Finish or cancel the terminal command before changing playback through the tray.
+
 For direct runs, a directory-containing relative `--cli` path is anchored to the helper's working directory before the terminal opens, so a wrapper changing directories does not change the executable. Absolute paths and bare command names retain their existing behavior, including `PATH` lookup for bare names.
 
 Audio-output choices appear only when the running engine advertises support. Default-only Linux engines retain the basic controls without an output picker. An audio status query that fails or times out shows a refreshable error while keeping the confirmed playback controls. Device identity comes from the backend and opaque ID, not the display name. A missing remembered device is retained, and **Retry audio (keep Pause)** does not send Resume. This helper does not implement or qualify PipeWire, PulseAudio, ALSA or macOS audio routing.

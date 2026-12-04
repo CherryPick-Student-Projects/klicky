@@ -130,8 +130,12 @@ struct App {
 }
 
 impl App {
+    fn can_submit(&self, action: &Action) -> bool {
+        !self.busy && (!self.update_terminal_open || matches!(action, Action::CheckUpdates))
+    }
+
     fn submit(&mut self, action: Action) {
-        if self.busy || matches!(action, Action::OpenUpdate) && self.update_terminal_open {
+        if !self.can_submit(&action) {
             return;
         }
         let checking_updates = matches!(action, Action::CheckUpdates);
@@ -150,7 +154,7 @@ impl App {
     fn command(&self, title: &str, enabled: bool, action: Action) -> MenuItem<Self> {
         StandardItem {
             label: title.into(),
-            enabled: enabled && !self.busy,
+            enabled: enabled && self.can_submit(&action),
             activate: Box::new(move |app: &mut Self| app.submit(action.clone())),
             ..Default::default()
         }
@@ -167,7 +171,7 @@ impl App {
         CheckmarkItem {
             label: title,
             checked,
-            enabled: enabled && !checked && !self.busy,
+            enabled: enabled && !checked && self.can_submit(&action),
             activate: Box::new(move |app: &mut Self| app.submit(action.clone())),
             ..Default::default()
         }
@@ -443,7 +447,7 @@ impl ksni::Tray for App {
             CheckmarkItem {
                 label: "Start playback at login".into(),
                 checked: playback.is_some_and(|p| p.autostart),
-                enabled: playback.is_some() && !self.busy,
+                enabled: playback.is_some() && !self.busy && !self.update_terminal_open,
                 activate: Box::new(|app: &mut Self| {
                     if let Some(state) = &app.snapshot.playback {
                         app.submit(Action::Autostart(!state.autostart));
