@@ -244,7 +244,6 @@ fn cmd_volume(level: f32) -> Result<()> {
 }
 
 fn cmd_status() -> Result<()> {
-    let cfg = config::Config::load()?;
     let status = lifecycle::status(&config::runtime_dir())?;
 
     println!("klicky status:");
@@ -260,8 +259,28 @@ fn cmd_status() -> Result<()> {
         "  responsive: {}",
         if status.responsive { "yes" } else { "no" }
     );
-    println!("  sound pack: {}", cfg.sound_pack);
-    println!("{}", status_volume_line(cfg.volume));
+    let (sound_pack, volume) = if status.responsive {
+        let playback = match ipc::playback_status() {
+            Ok(playback) => playback,
+            Err(error) => {
+                println!("  playback:   unknown");
+                return Err(error).context("could not confirm live playback");
+            }
+        };
+        let state = if playback.paused { "paused" } else { "running" };
+        println!("  playback:   {state}");
+        (playback.sound_pack, playback.volume)
+    } else if status.observed_process {
+        println!("  playback:   unknown");
+        return Ok(());
+    } else {
+        let cfg = config::Config::load()?;
+        println!("  playback:   stopped");
+        println!("  settings:   saved for next start");
+        (cfg.sound_pack, cfg.volume)
+    };
+    println!("  sound pack: {sound_pack}");
+    println!("{}", status_volume_line(volume));
     Ok(())
 }
 

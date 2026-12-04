@@ -113,6 +113,8 @@ impl Drop for Owner {
 pub struct Status {
     pub process_exists: bool,
     pub responsive: bool,
+    /// A live PID was found before the probe, even if it disappeared during it.
+    pub(crate) observed_process: bool,
 }
 
 /// A matching event-loop reply is not a keyboard or audio health check.
@@ -130,6 +132,7 @@ pub fn status(directory: &Path) -> Result<Status> {
     Ok(Status {
         process_exists: exists,
         responsive: exists && response.is_ok_and(|reply_pid| reply_pid == pid),
+        observed_process: true,
     })
 }
 
