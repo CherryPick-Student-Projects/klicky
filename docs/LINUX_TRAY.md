@@ -41,6 +41,8 @@ exec foot --hold "$@"
 
 Give the wrapper execute permission and point the terminal setting to its path. **Update…** is disabled while the confirmation command runs, even if the launcher exits first. **Check for updates** works without a terminal.
 
+For direct runs, a directory-containing relative `--cli` path is anchored to the helper's working directory before the terminal opens, so a wrapper changing directories does not change the executable. Absolute paths and bare command names retain their existing behavior, including `PATH` lookup for bare names.
+
 Audio-output choices appear only when the running engine advertises support. Default-only Linux engines retain the basic controls without an output picker. An audio status query that fails or times out shows a refreshable error while keeping the confirmed playback controls. Device identity comes from the backend and opaque ID, not the display name. A missing remembered device is retained, and **Retry audio (keep Pause)** does not send Resume. This helper does not implement or qualify PipeWire, PulseAudio, ALSA or macOS audio routing.
 
 CLI work runs outside menu callbacks. Each command has a deadline (status/audio queries: 5 seconds; controls: 10 seconds; explicit update check: 25 seconds) and bounded stdout/stderr (64 KiB each). Refresh is every 10 seconds and on opening the menu; unchanged snapshots do not republish menus. An explicit action cancels a pending background query. Quitting cancels active work and terminates that CLI process group. `--refresh-seconds 2..60` adjusts the interval for diagnosis.

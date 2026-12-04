@@ -46,13 +46,25 @@ impl Client {
         helper: &Path,
         socket: &Path,
     ) -> Result<Child> {
+        let binary = if self.binary.is_relative()
+            && self
+                .binary
+                .parent()
+                .is_some_and(|parent| !parent.as_os_str().is_empty())
+        {
+            std::env::current_dir()
+                .context("Cannot resolve the configured Klicky path")?
+                .join(&self.binary)
+        } else {
+            self.binary.clone()
+        };
         let spawn = |program: &Path, args: &[&str]| {
             Command::new(program)
                 .args(args)
                 .arg(helper)
                 .arg(crate::update_terminal::CONFIRM_ARG)
                 .arg(socket)
-                .arg(&self.binary)
+                .arg(&binary)
                 .stdin(Stdio::null())
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())
