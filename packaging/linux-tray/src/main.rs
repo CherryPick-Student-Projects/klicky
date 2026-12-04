@@ -827,17 +827,10 @@ mod tests {
 
     #[tokio::test]
     async fn audio_status_failure_keeps_playback_and_a_refreshable_error() {
-        // /bin/sh is only a stand-in CLI; no daemon or audio engine is started.
-        let root = std::env::temp_dir().join(format!("klicky-tray-test-{}", std::process::id()));
-        std::fs::create_dir_all(&root).unwrap();
-        let cli = root.join("cli");
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::write(&cli, "#!/bin/sh\nif [ \"$1\" = status ]; then\nprintf '%s' '{\"schema_version\":1,\"running\":true,\"process_exists\":true,\"paused\":false,\"sound_pack\":\"oreo\",\"volume\":0.5,\"packs\":[\"oreo\"],\"autostart\":false}'\nelse\necho audio-query-failed >&2\nexit 1\nfi\n").unwrap();
-        std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let cli = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/status-cli.sh");
         let snapshot = read_snapshot(&Client { binary: cli }).await;
         assert!(snapshot.playback.unwrap().running);
         assert!(snapshot.audio.is_none());
         assert!(snapshot.audio_error.contains("audio-query-failed"));
-        std::fs::remove_dir_all(root).unwrap();
     }
 }
