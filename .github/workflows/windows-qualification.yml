@@ -7,6 +7,7 @@ on:
       - tools/windows-qualification/**
       - src/player.rs
       - src/soundpack.rs
+      - src/soundpack/**
       - Cargo.lock
       - .github/workflows/windows-qualification.yml
       - .github/actions/**
@@ -15,6 +16,7 @@ on:
       - tools/windows-qualification/**
       - src/player.rs
       - src/soundpack.rs
+      - src/soundpack/**
       - Cargo.lock
       - .github/workflows/windows-qualification.yml
       - .github/actions/**

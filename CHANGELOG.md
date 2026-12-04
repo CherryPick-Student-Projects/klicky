@@ -16,6 +16,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Remove unreachable fallback branches from the Linux/macOS engine while retaining the compiled audio paths and public audio helpers (part of [#255](https://github.com/Muneer320/klicky/issues/255))
 - Add a root contributor and agent guide with task-based verification, autonomous routine work and concise platform/security boundaries ([#287](https://github.com/Muneer320/klicky/pull/287), part of [#253](https://github.com/Muneer320/klicky/issues/253))
 - Document `pause`, `resume`, `status --json` and `service autostart enable|disable` in `docs/klicky.1`, including status deadlines and managed-service boundaries ([#281](https://github.com/Muneer320/klicky/pull/281), part of [#219](https://github.com/Muneer320/klicky/issues/219), [#278](https://github.com/Muneer320/klicky/issues/278))
 - Clarify sound-pack range handling and Windows preparation limits in the authoring guide ([#275](https://github.com/Muneer320/klicky/pull/275), part of [#219](https://github.com/Muneer320/klicky/issues/219))
@@ -25,6 +26,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Run Windows qualification tooling checks when included sound-pack child sources change, preserving the existing native jobs and docs-only exclusions (identified in [#254](https://github.com/Muneer320/klicky/issues/254))
 - Use checked-in executable fixtures for Linux tray subprocess tests to avoid rewriting scripts immediately before execution while retaining argument and audio-error coverage ([#286](https://github.com/Muneer320/klicky/pull/286))
 - Include the selected configuration pathname in Unix and Windows load errors while retaining original causes, file safety checks and invalid file contents ([#285](https://github.com/Muneer320/klicky/pull/285), fixes [#279](https://github.com/Muneer320/klicky/issues/279))
 - Skip the conventional repository-root `.venv` during documentation validation and ignore its untracked files in Git while retaining checks on ordinary and nested directories ([#282](https://github.com/Muneer320/klicky/pull/282), fixes [#277](https://github.com/Muneer320/klicky/issues/277))

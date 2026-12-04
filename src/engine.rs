@@ -10,8 +10,6 @@ use crate::macos_audio as audio_backend;
 #[cfg(target_os = "macos")]
 use crate::media_keys;
 use crate::playback::{is_function_key, key_playback_volume};
-#[cfg(not(any(target_os = "linux", target_os = "macos")))]
-use crate::player;
 use crate::{config, ipc, lifecycle, listener, soundpack};
 
 /// Run the foreground sound engine under exclusive instance ownership.
@@ -31,8 +29,6 @@ pub fn run(benchmark: bool) -> Result<()> {
     };
 
     let mut cfg = config::Config::load()?;
-    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
-    cfg.audio_output.require_system_default()?;
     let sound_roots = config::sound_roots();
     if config::resolve_sound_pack(&cfg.sound_pack, &sound_roots).is_none() {
         eprintln!(
@@ -62,8 +58,6 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
     let pack_path = config::resolve_sound_pack(&cfg.sound_pack, &sound_roots)
         .with_context(|| format!("Sound pack '{}' not found", cfg.sound_pack))?;
     let mut pack = soundpack::SoundPack::load(&pack_path)?;
-    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
-    let mut player = player::Player::new()?;
     let mut player = audio_backend::Player::with_config(&cfg)?;
     player.set_volume(cfg.volume);
 
@@ -228,47 +222,12 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
                     });
                 }
                 ipc::Command::Audio { command } => {
-                    {
-                        if command == crate::audio::AudioCommand::Status {
-                            refresh_audio(&mut player, &mut playback);
-                            let _ = request.audio(player.status(playback.paused));
-                        } else {
-                            match player.submit(command, &cfg) {
-                                Ok(response) => audio_pending = Some((Some(request), response)),
-                                Err(error) => {
-                                    let _ = request.reject(format!("{error:#}"));
-                                }
-                            }
-                        }
-                    }
-                    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
-                    {
-                        use crate::audio::{AudioCommand, AudioStatus, Availability};
-                        let result = command.validate().and_then(|_| match command {
-                        AudioCommand::Status => Ok(()),
-                        AudioCommand::FollowDefault => {
-                            let mut next = cfg.clone();
-                            next.audio_output = Default::default();
-                            next.save()?;
-                            cfg = next;
-                            Ok(())
-                        }
-                        AudioCommand::Retry => anyhow::bail!("audio retry is not supported by this adapter yet; stop and start the service"),
-                        _ => Err(crate::audio::unsupported_selection()),
-                    });
-                        match result {
-                            Ok(()) => {
-                                let _ = request.audio(AudioStatus {
-                                    schema_version: 1,
-                                    requested: Some(cfg.audio_output.clone()),
-                                    active: None,
-                                    availability: Availability::Available,
-                                    manual_paused: playback.paused,
-                                    can_select: false,
-                                    can_enumerate: false,
-                                    can_retry: false,
-                                });
-                            }
+                    if command == crate::audio::AudioCommand::Status {
+                        refresh_audio(&mut player, &mut playback);
+                        let _ = request.audio(player.status(playback.paused));
+                    } else {
+                        match player.submit(command, &cfg) {
+                            Ok(response) => audio_pending = Some((Some(request), response)),
                             Err(error) => {
                                 let _ = request.reject(format!("{error:#}"));
                             }
