@@ -16,7 +16,12 @@ MARKDOWN_LINK = re.compile(r"\[[^\]]*\]\((<[^>\n]*>[^)]*|[^)]+)\)")
 
 def repository_files(pattern: str):
     for folder, directories, filenames in os.walk(ROOT):
-        directories[:] = sorted(name for name in directories if name not in SKIP_PARTS)
+        current = Path(folder)
+        directories[:] = sorted(
+            name
+            for name in directories
+            if name not in SKIP_PARTS and not (current == ROOT and name == ".venv")
+        )
         for name in sorted(filenames):
             if name != "AGENTS.md" and fnmatch.fnmatch(name, pattern):
                 yield Path(folder) / name
