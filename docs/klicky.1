@@ -34,12 +34,51 @@ does not count as success. A missing socket, IPC failure, or a process that does
 not exit produces an error (nonzero exit status) unless termination is confirmed.
 Stopping an already stopped daemon succeeds.
 .TP
-.B status
+.B pause
+Silence playback for the current session without stopping the daemon.
+Manual Pause cancels active and queued sounds, is independent of volume and
+login startup, and resets when the daemon restarts. Unlike
+.B stop
+or
+.B service stop
+it leaves the daemon running, and unlike muting with
+.B volume 0
+it pauses playback without changing the saved volume level.
+.TP
+.B resume
+Resume playback after a manual Pause without replaying keypresses captured
+while paused.
+.TP
+.B status [--json]
 Show daemon state, selected sound pack, and volume.
 The running and responsive fields are yes only when an event-loop IPC reply
 matches the recorded live PID. The process exists field separately reports PID
 liveness. A live but unresponsive process is not reported as a running daemon.
 Responsiveness does not test keyboard input or audio playback.
+.IP
+With
+.BR --json ,
+emit the Unix structured status contract (schema version 1) containing
+.BR running ,
+.BR process_exists ,
+.BR paused ,
+.BR sound_pack ,
+.BR volume ,
+.BR packs ,
+and
+.BR autostart .
+A responsive daemon supplies live playback fields. The initial responsiveness
+probe waits up to 200 milliseconds. If it receives no matching reply, pack and
+volume come from saved preferences and
+.B paused
+is false. A live process that does not answer reports
+.B running
+as false and
+.B process_exists
+as true. After a successful probe, the playback-state request has a three-second
+deadline. A failed, invalid, or unsupported playback-state response is an error
+instead of falling back to saved preferences. This schema is
+the Unix status contract and does not promise the same schema on Windows.
 .TP
 .B list
 List user and system sound packs.
@@ -67,11 +106,28 @@ without enumeration or selection. No fallback occurs around a missing selected
 output, a failed previously connected server, or an explicit PULSE_SERVER.
 .TP
 .BI service " enable|disable|start|stop|status"
-Manage automatic startup and the background user service. Enable starts Klicky now
-and at future logins. Start and stop only affect the current session.
+Manage automatic startup and the background user service. Enable starts the
+managed service now and at future logins. On Linux, disable stops the managed
+systemd unit and removes login startup; a separate foreground daemon is not
+stopped. Use
+.B klicky stop
+to stop that daemon. On macOS, disable stops the daemon and removes its login
+LaunchAgent. Start and stop affect the current service session without changing
+login startup.
 Start and enable wait up to three seconds after the service manager returns for
 the daemon event loop to respond. A timeout does not undo the service-manager
 action: inspect service status before retrying.
+.TP
+.BI "service autostart " "enable|disable"
+Change next-login automatic startup only, without starting, stopping, or
+resuming the current daemon. Use
+.B service enable
+or
+.B service disable
+when you also want to start or stop the managed service as described above.
+Use
+.B klicky stop
+to stop a separate foreground daemon.
 .SH OPTIONS
 .TP
 .BR -h , " --help"
