@@ -16,6 +16,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Add a root contributor and agent guide with task-based verification, autonomous routine work and concise platform/security boundaries ([#287](https://github.com/Muneer320/klicky/pull/287), part of [#253](https://github.com/Muneer320/klicky/issues/253))
 - Document `pause`, `resume`, `status --json` and `service autostart enable|disable` in `docs/klicky.1`, including status deadlines and managed-service boundaries ([#281](https://github.com/Muneer320/klicky/pull/281), part of [#219](https://github.com/Muneer320/klicky/issues/219), [#278](https://github.com/Muneer320/klicky/issues/278))
 - Clarify sound-pack range handling and Windows preparation limits in the authoring guide ([#275](https://github.com/Muneer320/klicky/pull/275), part of [#219](https://github.com/Muneer320/klicky/issues/219))
 - Remove the unused direct macOS Cocoa dependency and scope direct libc to Linux/macOS ([#264](https://github.com/Muneer320/klicky/pull/264), [#266](https://github.com/Muneer320/klicky/pull/266), integrated through [#267](https://github.com/Muneer320/klicky/pull/267))
