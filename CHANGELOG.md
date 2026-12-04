@@ -16,6 +16,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Keep published benchmark evidence focused on aggregate measurements and reproducible methodology (part of [#254](https://github.com/Muneer320/klicky/issues/254))
 - Use a single contribution workflow and retire automated cross-repository integration while retaining the contribution board ([#290](https://github.com/Muneer320/klicky/issues/290))
 - Remove unreachable fallback branches from the Linux/macOS engine while retaining the compiled audio paths and public audio helpers (part of [#255](https://github.com/Muneer320/klicky/issues/255))
 - Add a root contributor and agent guide with task-based verification, autonomous routine work and concise platform/security boundaries ([#287](https://github.com/Muneer320/klicky/pull/287), part of [#253](https://github.com/Muneer320/klicky/issues/253))
