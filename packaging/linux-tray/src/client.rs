@@ -55,13 +55,7 @@ impl Client {
             return spawn(program, &[])
                 .with_context(|| format!("Cannot open update terminal {}", program.display()));
         }
-        match spawn(Path::new("xdg-terminal-exec"), &[]) {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                spawn(Path::new("x-terminal-emulator"), &["-e"])
-                    .context("Cannot open update terminal; set KLICKY_TRAY_UPDATE_TERMINAL")
-            }
-            result => result.context("Cannot open xdg-terminal-exec"),
-        }
+        open_default_terminal(spawn)
     }
 
     pub async fn invoke(&self, args: &[String], limit: Duration) -> Result<String> {
@@ -103,6 +97,18 @@ impl Client {
     }
 }
 
+fn open_default_terminal(
+    mut spawn: impl FnMut(&Path, &[&str]) -> io::Result<Child>,
+) -> Result<Child> {
+    match spawn(Path::new("xdg-terminal-exec"), &[]) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            spawn(Path::new("x-terminal-emulator"), &["-e"])
+                .context("Cannot open update terminal; set KLICKY_TRAY_UPDATE_TERMINAL")
+        }
+        result => result.context("Cannot open xdg-terminal-exec"),
+    }
+}
+
 async fn wait_unreaped(pid: libc::pid_t) -> std::io::Result<()> {
     loop {
         // WNOWAIT observes exit without releasing the PID. On cancellation the
@@ -141,6 +147,78 @@ async fn bounded_read(stream: impl tokio::io::AsyncRead + Unpin) -> std::io::Res
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    #[tokio::test]
+    async fn update_terminal_receives_a_path_with_spaces_as_one_argument() -> Result<()> {
+        let root = std::env::temp_dir().join(format!("klicky-terminal-{}", std::process::id()));
+        std::fs::create_dir(&root)?;
+        let result = async {
+            let terminal = root.join("fake terminal");
+            std::fs::write(
+                &terminal,
+                "#!/bin/sh\nprintf '%s\\n' \"$#\" \"$@\" > \"${0%/*}/arguments\"\n",
+            )?;
+            std::fs::set_permissions(&terminal, std::fs::Permissions::from_mode(0o700))?;
+            let cli = root.join("klicky with spaces");
+            let client = Client {
+                binary: cli.clone(),
+            };
+            assert!(client
+                .open_update_terminal(Some(&terminal))?
+                .wait()
+                .await?
+                .success());
+            assert_eq!(
+                std::fs::read_to_string(root.join("arguments"))?,
+                format!("2\n{}\nupdate\n", cli.display()),
+            );
+            let error = client
+                .open_update_terminal(Some(&root.join("missing emulator")))
+                .unwrap_err();
+            assert!(error.to_string().contains("missing emulator"));
+            Ok(())
+        }
+        .await;
+        std::fs::remove_dir_all(root)?;
+        result
+    }
+
+    #[tokio::test]
+    async fn default_terminal_uses_the_debian_fallback_with_dash_e() -> Result<()> {
+        let mut calls = Vec::new();
+        let mut child = open_default_terminal(|program, args| {
+            calls.push((program.to_path_buf(), args.join(" ")));
+            if program == Path::new("xdg-terminal-exec") {
+                Err(io::ErrorKind::NotFound.into())
+            } else {
+                Command::new("/bin/true").spawn()
+            }
+        })?;
+        assert!(child.wait().await?.success());
+        assert_eq!(
+            calls,
+            [
+                (PathBuf::from("xdg-terminal-exec"), String::new()),
+                (PathBuf::from("x-terminal-emulator"), "-e".into())
+            ],
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn default_terminal_reports_launch_errors() {
+        let missing =
+            open_default_terminal(|_, _| Err(io::ErrorKind::NotFound.into())).unwrap_err();
+        assert!(missing.to_string().contains("KLICKY_TRAY_UPDATE_TERMINAL"));
+        let refused = open_default_terminal(|program, _| {
+            assert_eq!(program, Path::new("xdg-terminal-exec"));
+            Err(io::ErrorKind::PermissionDenied.into())
+        })
+        .unwrap_err();
+        assert!(refused.to_string().contains("xdg-terminal-exec"));
+    }
+
     #[tokio::test]
     async fn exited_cli_does_not_wait_for_descendants_pipe() {
         let client = Client {
