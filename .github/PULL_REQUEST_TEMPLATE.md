@@ -10,7 +10,7 @@ Explain the implementation and important tradeoffs.
 
 ## Related issues
 
-<!-- Link the issue URL. For club contributions, also link the original Klicky issue.
+<!-- Link the original issue URL and any related pull requests.
 Use "Related to" for work that is not complete upstream yet. -->
 
 ## Verification

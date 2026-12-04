@@ -26,19 +26,12 @@ Straightforward bug fixes, documentation corrections, and narrowly scoped tests 
 
 All repository changes must be developed on a feature branch and submitted through a pull request to `master`. Do not commit directly to `master`; wait for the relevant CI and validation checks to pass before merging.
 
-## CherryPick club contributions
+## Contribution board
 
-Students participating through CherryPick should submit PRs to
-[the club fork](https://github.com/CherryPick-Student-Projects/klicky), so the club
-can track their contributions. Other contributors can continue using this repository.
-The [shared board](https://github.com/users/Muneer320/projects/1) brings work from
-both repositories together. Link the original issue in the club issue and PR;
-keep each discussion on its source item.
-
-Reviewed club changes reach this repository through a separate, manually merged
-integration PR. Only this repository publishes releases and the website. See the
-[cross-repository contribution guide](docs/CLUB_CONTRIBUTIONS.md) for linking work,
-sync PRs and automation setup.
+Use the [contribution board](https://github.com/users/Muneer320/projects/1) to
+find available work and check its current status. Keep discussion on the original
+issue or pull request and link related work to avoid duplicates. Submit pull
+requests to this repository using the workflow above.
 
 ## Development setup
 

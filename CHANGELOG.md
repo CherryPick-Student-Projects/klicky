@@ -16,6 +16,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Use a single contribution workflow and retire automated cross-repository integration while retaining the contribution board ([#290](https://github.com/Muneer320/klicky/issues/290))
 - Remove unreachable fallback branches from the Linux/macOS engine while retaining the compiled audio paths and public audio helpers (part of [#255](https://github.com/Muneer320/klicky/issues/255))
 - Add a root contributor and agent guide with task-based verification, autonomous routine work and concise platform/security boundaries ([#287](https://github.com/Muneer320/klicky/pull/287), part of [#253](https://github.com/Muneer320/klicky/issues/253))
 - Document `pause`, `resume`, `status --json` and `service autostart enable|disable` in `docs/klicky.1`, including status deadlines and managed-service boundaries ([#281](https://github.com/Muneer320/klicky/pull/281), part of [#219](https://github.com/Muneer320/klicky/issues/219), [#278](https://github.com/Muneer320/klicky/issues/278))
