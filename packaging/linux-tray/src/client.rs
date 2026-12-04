@@ -166,19 +166,13 @@ async fn bounded_read(stream: impl tokio::io::AsyncRead + Unpin) -> std::io::Res
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::os::unix::fs::PermissionsExt;
 
     #[tokio::test]
     async fn update_terminal_receives_a_path_with_spaces_as_one_argument() -> Result<()> {
         let root = std::env::temp_dir().join(format!("klicky-terminal-{}", std::process::id()));
         std::fs::create_dir(&root)?;
         let result = async {
-            let terminal = root.join("fake terminal");
-            std::fs::write(
-                &terminal,
-                "#!/bin/sh\nprintf '%s\\n' \"$#\" \"$@\" > \"${0%/*}/arguments\"\n",
-            )?;
-            std::fs::set_permissions(&terminal, std::fs::Permissions::from_mode(0o700))?;
+            let terminal = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/terminal.sh");
             let cli = root.join("klicky with spaces");
             let helper = root.join("tray helper");
             let socket = root.join("terminal.sock");
