@@ -145,6 +145,21 @@ enum MenuError: LocalizedError {
     }
 }
 
+private func updateMenuLines(_ output: String) -> [String] {
+    var lines: [String] = []
+    for rawLine in output.split(whereSeparator: \.isNewline) {
+        var remaining = String(rawLine).trimmingCharacters(in: .whitespaces)
+        while remaining.count > 72 {
+            let prefix = String(remaining.prefix(72))
+            let part = prefix.lastIndex(of: " ").map { String(prefix[..<$0]) } ?? prefix
+            lines.append(part)
+            remaining = String(remaining.dropFirst(part.count)).trimmingCharacters(in: .whitespaces)
+        }
+        if !remaining.isEmpty { lines.append(remaining) }
+    }
+    return lines
+}
+
 // Runs only on the serial worker. Nonblocking reads bound both output and elapsed
 // time, even when a child fills stderr or leaves a pipe open in a descendant.
 struct CLIClient {
@@ -221,8 +236,10 @@ final class KlickyMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var item: NSStatusItem!
     private let menu = NSMenu()
     private let worker = DispatchQueue(label: "dev.klicky.menu.requests", qos: .userInitiated)
+    private let updateWorker = DispatchQueue(label: "dev.klicky.menu.update-check", qos: .utility)
     private let client = CLIClient(binary: ProcessInfo.processInfo.environment["KLICKY_MENU_CLI"] ??
         FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".local/bin/klicky").path)
+    private lazy var updateClient = CLIClient(binary: client.binary, timeout: 20, outputLimit: 32 * 1024)
     private var state: PlaybackState?
     private var audio: AudioState?
     private var outputs: AudioOutputs?
@@ -232,6 +249,9 @@ final class KlickyMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var actionInFlight = false
     private var pendingAction: [String]?
     private var lastError: String?
+    private var updateCheckInFlight = false
+    private var updateResult: String?
+    private var updateError: String?
     private var timer: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -294,6 +314,19 @@ final class KlickyMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.items.last?.toolTip = error
         }
         add("Refresh Status", action: #selector(refreshAction))
+        add("Check for updates", action: #selector(checkForUpdates), enabled: !updateCheckInFlight)
+        if updateCheckInFlight { add("Checking for updates…", enabled: false) }
+        if let updateResult = updateResult {
+            let lines = updateMenuLines(updateResult)
+            for line in lines.prefix(12) {
+                add(line, enabled: false)
+            }
+            if lines.count > 12 { add("Additional update output omitted", enabled: false) }
+        }
+        if let updateError = updateError {
+            add("Update check: " + String(updateError.prefix(58)), enabled: false)
+            menu.items.last?.toolTip = updateError
+        }
         menu.addItem(.separator())
         add("Pause", action: #selector(performAction(_:)), arguments: ["pause"], enabled: running && !paused)
         add("Resume", action: #selector(performAction(_:)), arguments: ["resume"], enabled: running && paused)
@@ -440,6 +473,40 @@ final class KlickyMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func refresh() { request(nil) }
+    @objc private func checkForUpdates() {
+        guard !updateCheckInFlight else { return }
+        updateCheckInFlight = true
+        updateResult = nil
+        updateError = nil
+        render()
+        let checkClient = updateClient
+        updateWorker.async { [weak self] in
+            var result: String?
+            var errorMessage: String?
+            do {
+                let output = try checkClient.invoke(["update", "--check"])
+                let text = String(decoding: output, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+                if text.isEmpty { throw MenuError.message("Klicky returned no update information.") }
+                result = text
+            } catch {
+                let message = error.localizedDescription
+                if message.contains("unrecognized subcommand") && message.contains("update") {
+                    errorMessage = "This Klicky CLI is too old for update checks. Upgrade the CLI and menu helper together."
+                } else if message == "Klicky command timed out. Try refreshing." {
+                    errorMessage = "Klicky update check timed out. Select Check for updates again."
+                } else {
+                    errorMessage = message
+                }
+            }
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self else { return }
+                self.updateCheckInFlight = false
+                self.updateResult = result
+                self.updateError = errorMessage
+                self.render()
+            }
+        }
+    }
     @objc private func refreshAction() { lastError = nil; render(); request(nil, refreshOutputs: true) }
     @objc private func performAction(_ sender: NSMenuItem) {
         guard let arguments = sender.representedObject as? [String] else { return }
