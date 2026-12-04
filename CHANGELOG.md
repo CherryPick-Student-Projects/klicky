@@ -20,6 +20,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Exclude the conventional repository-root `.venv` from documentation validation and Git staging while retaining checks on ordinary and nested directories ([#282](https://github.com/Muneer320/klicky/pull/282), fixes [#277](https://github.com/Muneer320/klicky/issues/277))
 - Keep sound-pack slices aligned to complete audio frames so stereo samples preserve their left and right channels ([#271](https://github.com/Muneer320/klicky/pull/271))
 
 ## 0.8.0 - 2026-12-03
