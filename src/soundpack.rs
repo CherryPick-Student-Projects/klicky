@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::fs::File;
+use std::ops::Range;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -40,16 +41,18 @@ impl SoundPack {
         let ogg_path = dir.join("sound.ogg");
         let (all_samples, channels, sample_rate) = decode_ogg_fully(&ogg_path)?;
 
-        let samples_per_ms = (sample_rate as f64 / 1000.0) * channels as f64;
         let mut key_samples = HashMap::new();
 
         for (key_name, [start_ms, duration_ms]) in &config.defines {
-            let start_idx = (*start_ms as f64 * samples_per_ms) as usize;
-            let len = (*duration_ms as f64 * samples_per_ms) as usize;
-            let end_idx = start_idx.saturating_add(len).min(all_samples.len());
-
-            if start_idx < all_samples.len() {
-                let mut samples = all_samples[start_idx..end_idx].to_vec();
+            let range = sample_range(
+                *start_ms,
+                *duration_ms,
+                sample_rate,
+                channels,
+                all_samples.len(),
+            );
+            if range.start < all_samples.len() {
+                let mut samples = all_samples[range].to_vec();
                 normalize_samples(&mut samples);
                 key_samples.insert(key_name.clone(), Arc::new(samples));
             }
@@ -61,6 +64,27 @@ impl SoundPack {
             sample_rate,
         })
     }
+}
+
+fn sample_range(
+    start_ms: u64,
+    duration_ms: u64,
+    sample_rate: u32,
+    channels: u16,
+    sample_count: usize,
+) -> Range<usize> {
+    let channels = usize::from(channels);
+    let frame_count = sample_count.checked_div(channels).unwrap_or(0);
+    // Round to complete frames before converting to interleaved sample offsets.
+    let frames = |ms: u64| {
+        let count = u128::from(ms) * u128::from(sample_rate) / 1000;
+        usize::try_from(count)
+            .unwrap_or(frame_count)
+            .min(frame_count)
+    };
+    let start = frames(start_ms);
+    let end = start.saturating_add(frames(duration_ms)).min(frame_count);
+    start * channels..end * channels
 }
 
 fn normalize_samples(samples: &mut [i16]) {
@@ -131,6 +155,37 @@ fn decode_ogg_fully(path: &Path) -> Result<(Vec<i16>, u16, u32)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stereo_slices_start_and_end_on_complete_frames() -> Result<()> {
+        let dir = std::env::temp_dir().join(format!("klicky-stereo-{}", std::process::id()));
+        std::fs::create_dir(&dir)?;
+        let result = (|| -> Result<()> {
+            let audio = dir.join("sound.ogg");
+            std::fs::copy(
+                Path::new(env!("CARGO_MANIFEST_DIR")).join("sounds/cherrymx-black-abs/sound.ogg"),
+                &audio,
+            )?;
+            std::fs::write(dir.join("config.json"), r#"{"defines":{"test":[6,7]}}"#)?;
+            let (pcm, channels, sample_rate) = decode_ogg_fully(&audio)?;
+            assert_eq!((channels, sample_rate), (2, 44_100));
+            // 6 ms starts at frame 264, and 7 ms spans 308 frames.
+            let mut expected = pcm[528..1144].to_vec();
+            normalize_samples(&mut expected);
+            assert!(
+                SoundPack::load(&dir)?.samples["test"].as_slice() == expected,
+                "regular loader did not preserve the interleaved frames"
+            );
+            #[cfg(target_os = "windows")]
+            assert!(
+                SoundPack::load_bounded(&dir, &|| false)?.samples["test"].as_slice() == expected,
+                "bounded loader did not preserve the interleaved frames",
+            );
+            Ok(())
+        })();
+        std::fs::remove_dir_all(dir)?;
+        result
+    }
 
     #[test]
     fn extreme_timing_ranges_do_not_panic_or_wrap() -> Result<()> {

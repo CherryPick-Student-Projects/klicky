@@ -14,9 +14,14 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Clarify sound-pack range handling and Windows preparation limits in the authoring guide ([#275](https://github.com/Muneer320/klicky/pull/275), part of [#219](https://github.com/Muneer320/klicky/issues/219))
 - Remove the unused direct macOS Cocoa dependency and scope direct libc to Linux/macOS ([#264](https://github.com/Muneer320/klicky/pull/264), [#266](https://github.com/Muneer320/klicky/pull/266), integrated through [#267](https://github.com/Muneer320/klicky/pull/267))
 - Select CI components and CodeQL languages from changed paths, reuse trusted Rust/tool caches and retain full scheduled/manual coverage, both Mac architectures and clean release builds ([#269](https://github.com/Muneer320/klicky/pull/269))
 - Validate stable releases before protected APT promotion, audit the independent Windows qualification lockfile and refresh its yanked development dependency ([#269](https://github.com/Muneer320/klicky/pull/269))
+
+### Fixed
+
+- Keep sound-pack slices aligned to complete audio frames so stereo samples preserve their left and right channels ([#271](https://github.com/Muneer320/klicky/pull/271))
 
 ## 0.8.0 - 2026-12-03
 

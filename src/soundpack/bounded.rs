@@ -1,4 +1,4 @@
-//! Windows transaction preparation; the existing Unix loader is unchanged.
+//! Bounded, cancellable sound-pack loading for Windows transactions.
 use std::io::{Cursor, Read};
 
 use anyhow::bail;
@@ -34,26 +34,23 @@ impl SoundPack {
         let encoded = read_bounded(&dir.join("sound.ogg"), MAX_COMPRESSED, cancelled)?;
         validate_ogg(&encoded, cancelled)?;
         let (pcm, channels, sample_rate) = decode(encoded, cancelled)?;
-        let samples_per_ms = f64::from(sample_rate) / 1000.0 * f64::from(channels);
         let mut samples = HashMap::new();
         let mut prepared = 0usize;
         for (name, [start_ms, duration_ms]) in config.defines {
             check(cancelled)?;
-            let start = (start_ms as f64 * samples_per_ms) as usize;
-            let length = (duration_ms as f64 * samples_per_ms) as usize;
-            let end = start.saturating_add(length).min(pcm.len());
-            if start >= end {
+            let range = sample_range(start_ms, duration_ms, sample_rate, channels, pcm.len());
+            if range.is_empty() {
                 bail!("sound-pack key {name:?} has an empty or out-of-range sample");
             }
             prepared = prepared
-                .checked_add(end - start)
+                .checked_add(range.len())
                 .context("prepared PCM size overflow")?;
             if prepared > MAX_PCM_SAMPLES {
                 bail!("prepared sound-pack samples exceed 256 MiB");
             }
             let mut slice = Vec::new();
-            slice.try_reserve_exact(end - start)?;
-            slice.extend_from_slice(&pcm[start..end]);
+            slice.try_reserve_exact(range.len())?;
+            slice.extend_from_slice(&pcm[range]);
             normalize_samples(&mut slice);
             samples.insert(name, Arc::new(slice));
         }
