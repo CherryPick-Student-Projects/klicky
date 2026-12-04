@@ -24,6 +24,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Use checked-in executable fixtures for Linux tray subprocess tests to avoid rewriting scripts immediately before execution while retaining argument and audio-error coverage ([#286](https://github.com/Muneer320/klicky/pull/286))
 - Include the selected configuration pathname in Unix and Windows load errors while retaining original causes, file safety checks and invalid file contents ([#285](https://github.com/Muneer320/klicky/pull/285), fixes [#279](https://github.com/Muneer320/klicky/issues/279))
 - Skip the conventional repository-root `.venv` during documentation validation and ignore its untracked files in Git while retaining checks on ordinary and nested directories ([#282](https://github.com/Muneer320/klicky/pull/282), fixes [#277](https://github.com/Muneer320/klicky/issues/277))
 - Keep sound-pack slices aligned to complete audio frames so stereo samples preserve their left and right channels ([#271](https://github.com/Muneer320/klicky/pull/271))
