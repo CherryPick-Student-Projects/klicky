@@ -67,15 +67,17 @@ emit the Unix structured status contract (schema version 1) containing
 .BR packs ,
 and
 .BR autostart .
-A responsive daemon supplies live playback fields; when stopped, pack and
+A responsive daemon supplies live playback fields. The initial responsiveness
+probe waits up to 200 milliseconds. If it receives no matching reply, pack and
 volume come from saved preferences and
 .B paused
 is false. A live process that does not answer reports
 .B running
 as false and
 .B process_exists
-as true. Invalid or unsupported live responses fail instead of falling back to
-saved preferences, and IPC requests use a three-second deadline. This schema is
+as true. After a successful probe, the playback-state request has a three-second
+deadline. A failed, invalid, or unsupported playback-state response is an error
+instead of falling back to saved preferences. This schema is
 the Unix status contract and does not promise the same schema on Windows.
 .TP
 .B list
@@ -104,9 +106,14 @@ without enumeration or selection. No fallback occurs around a missing selected
 output, a failed previously connected server, or an explicit PULSE_SERVER.
 .TP
 .BI service " enable|disable|start|stop|status"
-Manage automatic startup and the background user service. Enable starts Klicky now
-and at future logins; disable stops Klicky now and removes login startup. Start
-and stop only affect the current session without changing login startup.
+Manage automatic startup and the background user service. Enable starts the
+managed service now and at future logins. On Linux, disable stops the managed
+systemd unit and removes login startup; a separate foreground daemon is not
+stopped. Use
+.B klicky stop
+to stop that daemon. On macOS, disable stops the daemon and removes its login
+LaunchAgent. Start and stop affect the current service session without changing
+login startup.
 Start and enable wait up to three seconds after the service manager returns for
 the daemon event loop to respond. A timeout does not undo the service-manager
 action: inspect service status before retrying.
@@ -117,7 +124,10 @@ resuming the current daemon. Use
 .B service enable
 or
 .B service disable
-when you also want to start or stop the current session.
+when you also want to start or stop the managed service as described above.
+Use
+.B klicky stop
+to stop a separate foreground daemon.
 .SH OPTIONS
 .TP
 .BR -h , " --help"

@@ -108,7 +108,7 @@ IDs are opaque, backend-scoped and case-sensitive. Never select by enumeration i
 
 ## Linux/macOS helper controls
 
-`status --json` emits schema version 1 with `running`, `process_exists`, `paused`, `sound_pack`, `volume`, `packs` and `autostart`. A responsive daemon supplies the live playback fields; when stopped, pack and volume come from saved preferences and `paused` is false. A live process that does not answer is reported as `running: false, process_exists: true`. Invalid or unsupported live responses fail rather than being replaced with saved preferences. IPC requests have a three-second deadline.
+`status --json` emits schema version 1 with `running`, `process_exists`, `paused`, `sound_pack`, `volume`, `packs` and `autostart`. Its initial responsiveness probe waits up to 200 milliseconds. A matching live reply is followed by a playback-state request with a three-second deadline; a failed, invalid or unsupported response to that request is an error rather than saved preferences. If the initial probe receives no matching reply, pack and volume come from saved preferences and `paused` is false. A live process that does not answer is reported as `running: false, process_exists: true`.
 
 `service autostart enable` and `service autostart disable` change login startup without starting, stopping or resuming the current daemon. Existing `service enable` and `service disable` keep their start/stop behavior.
 
