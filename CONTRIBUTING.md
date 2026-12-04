@@ -48,6 +48,8 @@ git clone https://github.com/Muneer320/klicky.git
 cd klicky
 ```
 
+For local Python tooling, use a repository-root `.venv/`. Git ignores that path and the documentation checker skips it; other repository directories remain checked.
+
 ## macOS package builds
 
 Package builds on macOS may set `KLICKY_MACOS_INSTALL_BINARY` **at compile time**

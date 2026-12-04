@@ -30,10 +30,26 @@ Unusable sound-pack directory names are omitted from the choices without disabli
 - **Start playback at login** changes the engine's startup preference only. Enabling it does not start playback now.
 - **Quit tray helper (keep playback)** removes only the controller. It neither stops the engine nor changes startup.
 - **Check for updates** runs only `klicky update --check` after an explicit click. Results appear in the menu. It never installs updates, changes files or runs automatic checks.
+- **Update…** opens `klicky update` in a terminal. Klicky checks the release and explains the route there. If the route requires confirmation, answer in the terminal. Closing or cancelling the prompt leaves the update unapplied.
+
+The tray tries `xdg-terminal-exec`, then `x-terminal-emulator -e` if the first launcher is missing. Set `KLICKY_TRAY_UPDATE_TERMINAL` in the helper's environment or pass `--update-terminal PROGRAM` to choose a terminal executable. The launcher must run the command and arguments it receives in an interactive terminal. For a terminal that needs options, use a wrapper such as this one for Foot:
+
+```sh
+#!/bin/sh
+exec foot --hold "$@"
+```
+
+Give the wrapper execute permission and point the terminal setting to its path. **Update…** is disabled while the confirmation command runs, even if the launcher exits first. **Check for updates** works without a terminal.
+
+The terminal command runs independently after launch. Quitting the tray helper does not cancel it or undo a confirmed update. Decline or interrupt a pending confirmation in the terminal itself.
+
+Playback and settings controls remain unavailable until that command finishes, so the updater's saved-state restoration cannot overwrite another choice made through this tray. Read-only update checks, status/output refreshes and quitting the helper remain available. Finish or cancel the terminal command before changing playback through the tray.
+
+For direct runs, a directory-containing relative `--cli` path is anchored to the helper's working directory before the terminal opens, so a wrapper changing directories does not change the executable. Absolute paths and bare command names retain their existing behavior, including `PATH` lookup for bare names.
 
 Audio-output choices appear only when the running engine advertises support. Default-only Linux engines retain the basic controls without an output picker. An audio status query that fails or times out shows a refreshable error while keeping the confirmed playback controls. Device identity comes from the backend and opaque ID, not the display name. A missing remembered device is retained, and **Retry audio (keep Pause)** does not send Resume. This helper does not implement or qualify PipeWire, PulseAudio, ALSA or macOS audio routing.
 
-CLI work runs outside menu callbacks. Each command has a deadline (status/audio queries: 5 seconds; controls: 10 seconds; explicit update check: 25 seconds) and bounded stdout/stderr (64 KiB each). Refresh is every 10 seconds and on opening the menu; unchanged snapshots do not republish menus. An explicit action cancels a pending background query. Quitting cancels active work and terminates that CLI process group. `--refresh-seconds 2..60` adjusts the interval for diagnosis.
+CLI work runs outside menu callbacks. Each helper-owned command has a deadline (status/audio queries: 5 seconds; controls: 10 seconds; explicit update check: 25 seconds) and bounded stdout/stderr (64 KiB each). Refresh is every 10 seconds and on opening the menu; unchanged snapshots do not republish menus. An explicit action cancels a pending background query. Quitting cancels helper-owned background work and terminates its CLI process group; the independent terminal update described above is excluded. `--refresh-seconds 2..60` adjusts the interval for diagnosis.
 
 ## Login startup, upgrade and removal
 

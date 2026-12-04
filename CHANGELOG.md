@@ -8,13 +8,15 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- Show confirmed playback and Pause in plain Linux/macOS status and label saved settings when stopped ([#274](https://github.com/Muneer320/klicky/issues/274))
+- Show confirmed playback and Pause in plain Linux/macOS status and label saved settings when stopped ([#284](https://github.com/Muneer320/klicky/pull/284), fixes [#274](https://github.com/Muneer320/klicky/issues/274))
+- Optional Linux tray update handoff with terminal confirmation, stable CLI paths and protected playback controls ([#272](https://github.com/Muneer320/klicky/pull/272))
 - Add an explicit macOS menu update check with version and installation guidance ([#280](https://github.com/Muneer320/klicky/pull/280))
 - Optional Polybar playback controls with confirmed pause/resume actions and status reporting ([#261](https://github.com/Muneer320/klicky/pull/261))
 - Opt-in update controls for Polybar, Waybar and i3blocks: explicit checks, progress/results and a terminal handoff to the existing update confirmation ([#262](https://github.com/Muneer320/klicky/pull/262), [#263](https://github.com/Muneer320/klicky/pull/263), [#265](https://github.com/Muneer320/klicky/pull/265), integrated through [#267](https://github.com/Muneer320/klicky/pull/267))
 
 ### Changed
 
+- Document `pause`, `resume`, `status --json` and `service autostart enable|disable` in `docs/klicky.1`, including status deadlines and managed-service boundaries ([#281](https://github.com/Muneer320/klicky/pull/281), part of [#219](https://github.com/Muneer320/klicky/issues/219), [#278](https://github.com/Muneer320/klicky/issues/278))
 - Clarify sound-pack range handling and Windows preparation limits in the authoring guide ([#275](https://github.com/Muneer320/klicky/pull/275), part of [#219](https://github.com/Muneer320/klicky/issues/219))
 - Remove the unused direct macOS Cocoa dependency and scope direct libc to Linux/macOS ([#264](https://github.com/Muneer320/klicky/pull/264), [#266](https://github.com/Muneer320/klicky/pull/266), integrated through [#267](https://github.com/Muneer320/klicky/pull/267))
 - Select CI components and CodeQL languages from changed paths, reuse trusted Rust/tool caches and retain full scheduled/manual coverage, both Mac architectures and clean release builds ([#269](https://github.com/Muneer320/klicky/pull/269))
@@ -22,6 +24,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Skip the conventional repository-root `.venv` during documentation validation and ignore its untracked files in Git while retaining checks on ordinary and nested directories ([#282](https://github.com/Muneer320/klicky/pull/282), fixes [#277](https://github.com/Muneer320/klicky/issues/277))
 - Keep sound-pack slices aligned to complete audio frames so stereo samples preserve their left and right channels ([#271](https://github.com/Muneer320/klicky/pull/271))
 
 ## 0.8.0 - 2026-12-03
