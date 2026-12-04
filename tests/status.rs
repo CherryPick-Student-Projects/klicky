@@ -117,12 +117,29 @@ fn matching_reply_requires_the_pid_to_still_be_recorded() {
             let (mut stream, _) = listener.accept().unwrap();
             let mut line = String::new();
             BufReader::new(&stream).read_line(&mut line).unwrap();
+            assert_eq!(line.trim(), "\"Status\"");
             if remove_pid {
                 fs::remove_file(pid_file).unwrap();
             }
-            writeln!(stream, "{{\"pid\":{}}}", std::process::id()).unwrap();
+            let pid = std::process::id();
+            writeln!(stream, "{{\"pid\":{pid}}}").unwrap();
+            if !remove_pid {
+                let (mut stream, _) = listener.accept().unwrap();
+                line.clear();
+                BufReader::new(&stream).read_line(&mut line).unwrap();
+                assert_eq!(line.trim(), "\"PlaybackStatus\"");
+                writeln!(
+                    stream,
+                    "{{\"pid\":{pid},\"playback\":{{\"sound_pack\":\"active\",\"volume\":0.5,\"paused\":false}}}}"
+                )
+                .unwrap();
+            }
         });
         let output = runtime.status();
+        assert_eq!(
+            field(&output, "playback:"),
+            if remove_pid { "unknown" } else { "running" }
+        );
         server.join().unwrap();
         assert_eq!(
             field(&output, "responsive:"),
