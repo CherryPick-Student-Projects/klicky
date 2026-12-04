@@ -3,13 +3,20 @@
 mod client;
 mod icon;
 mod state;
+mod update_terminal;
 
 use anyhow::{bail, Context, Result};
 use client::Client;
 use ksni::{menu::*, Handle, MenuItem, ToolTip, TrayMethods};
 use state::{label, Audio, Device, Outputs, Playback, Preference};
-use std::{env, path::PathBuf, sync::Arc, time::Duration};
+use std::{
+    env,
+    path::{Path, PathBuf},
+    sync::Arc,
+    time::Duration,
+};
 use tokio::sync::{mpsc, Notify};
+use update_terminal::UpdateTerminal;
 
 #[derive(Clone, Debug)]
 enum Action {
@@ -24,6 +31,7 @@ enum Action {
     Select(Device),
     RetryAudio,
     CheckUpdates,
+    OpenUpdate,
 }
 
 impl Action {
@@ -52,6 +60,7 @@ impl Action {
             ],
             Self::RetryAudio => vec!["audio".into(), "retry".into()],
             Self::CheckUpdates => vec!["update".into(), "--check".into()],
+            Self::OpenUpdate => vec!["update".into()],
         }
     }
 }
@@ -111,6 +120,8 @@ struct App {
     busy: bool,
     action_error: String,
     update_text: Option<String>,
+    checking_updates: bool,
+    update_terminal_open: bool,
     icon: String,
     flat_menu: bool,
     actions: mpsc::Sender<Action>,
@@ -120,12 +131,17 @@ struct App {
 
 impl App {
     fn submit(&mut self, action: Action) {
-        if self.busy {
+        if self.busy || matches!(action, Action::OpenUpdate) && self.update_terminal_open {
             return;
         }
+        let checking_updates = matches!(action, Action::CheckUpdates);
         if self.actions.try_send(action).is_ok() {
             self.busy = true;
             self.action_error.clear();
+            if checking_updates {
+                self.checking_updates = true;
+                self.update_text = None;
+            }
         } else {
             self.action_error = "Another request is pending; refresh before retrying.".into();
         }
@@ -437,7 +453,15 @@ impl ksni::Tray for App {
             }
             .into(),
             MenuItem::Separator,
-            self.command("Check for updates", true, Action::CheckUpdates),
+            self.command(
+                if self.checking_updates {
+                    "Checking for updates…"
+                } else {
+                    "Check for updates"
+                },
+                true,
+                Action::CheckUpdates,
+            ),
         ]);
         if let Some(text) = &self.update_text {
             let lines = text
@@ -455,6 +479,15 @@ impl ksni::Tray for App {
                 .into(),
             );
         }
+        menu.push(self.command(
+            if self.update_terminal_open {
+                "Update in progress…"
+            } else {
+                "Update…"
+            },
+            !self.update_terminal_open,
+            Action::OpenUpdate,
+        ));
         if !self.snapshot.status_error.is_empty() {
             menu.push(info(&self.snapshot.status_error));
         }
@@ -486,6 +519,7 @@ impl ksni::Tray for App {
 
 async fn worker(
     client: Client,
+    update_terminal: Option<&Path>,
     handle: &Handle<App>,
     mut actions: mpsc::Receiver<Action>,
     refresh: Arc<Notify>,
@@ -507,6 +541,45 @@ async fn worker(
             }
         };
         if let Some(action) = action {
+            if matches!(action, Action::OpenUpdate) {
+                let launched = (|| -> Result<_> {
+                    let confirmation = UpdateTerminal::bind()?;
+                    let executable =
+                        env::current_exe().context("Cannot locate the Klicky tray helper")?;
+                    let launcher = client.open_update_terminal(
+                        update_terminal,
+                        &executable,
+                        confirmation.socket(),
+                    )?;
+                    Ok((confirmation, launcher))
+                })();
+                let failure = launched.as_ref().err().map(ToString::to_string);
+                handle
+                    .update(move |app| {
+                        app.busy = false;
+                        app.update_terminal_open = failure.is_none();
+                        if let Some(failure) = failure {
+                            app.action_error = failure;
+                        }
+                    })
+                    .await
+                    .context("Tray service closed")?;
+                if let Ok((confirmation, launcher)) = launched {
+                    let handle = handle.clone();
+                    tokio::spawn(async move {
+                        let result = confirmation.track(launcher).await;
+                        let _ = handle
+                            .update(move |app| {
+                                app.update_terminal_open = false;
+                                if let Err(error) = result {
+                                    app.action_error = error.to_string();
+                                }
+                            })
+                            .await;
+                    });
+                }
+                continue;
+            }
             let duration = if matches!(action, Action::CheckUpdates) {
                 25
             } else {
@@ -527,6 +600,7 @@ async fn worker(
                 .update(move |app| {
                     app.snapshot = snapshot;
                     app.busy = false;
+                    app.checking_updates = false;
                     match result {
                         Ok(output) => {
                             app.action_error.clear();
@@ -567,6 +641,7 @@ async fn worker(
 
 struct Options {
     cli: PathBuf,
+    update_terminal: Option<PathBuf>,
     icon: String,
     seconds: u64,
     wait: bool,
@@ -585,6 +660,9 @@ fn options() -> Result<Option<Options>> {
                 .unwrap_or_else(|| "klicky".into())
         });
     let mut icon = String::new();
+    let mut update_terminal = env::var_os("KLICKY_TRAY_UPDATE_TERMINAL")
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from);
     let mut seconds = 10;
     let mut wait = false;
     let mut flat_menu = false;
@@ -604,6 +682,13 @@ fn options() -> Result<Option<Options>> {
                     .into_string()
                     .map_err(|_| anyhow::anyhow!("Icon path must be UTF-8"))?
             }
+            Some("--update-terminal") => {
+                update_terminal = Some(
+                    args.next()
+                        .context("--update-terminal requires an executable path")?
+                        .into(),
+                );
+            }
             Some("--refresh-seconds") => {
                 seconds = args
                     .next()
@@ -621,7 +706,7 @@ fn options() -> Result<Option<Options>> {
                 return Ok(None);
             }
             Some("--help") | Some("-h") => {
-                println!("Klicky Linux tray controls\n\nUsage: klicky-tray [--cli PATH] [--icon NAME_OR_PATH] [--refresh-seconds 2..60] [--wait-for-tray] [--flat-menu]\n\nDefault refresh: 10 seconds. --wait-for-tray waits for desktop tray support at login.\n--flat-menu puts all choices in one menu for hosts with clipped submenus.\nRequires a graphical session with StatusNotifierItem/D-BusMenu support.\nQuit closes only this helper. Playback and login startup are separate menu controls.");
+                println!("Klicky Linux tray controls\n\nUsage: klicky-tray [--cli PATH] [--icon NAME_OR_PATH] [--refresh-seconds 2..60] [--wait-for-tray] [--flat-menu] [--update-terminal PROGRAM]\n\nDefault refresh: 10 seconds. --wait-for-tray waits for desktop tray support at login.\n--flat-menu puts all choices in one menu for hosts with clipped submenus.\n--update-terminal sets the executable that opens the update command in a terminal.\nRequires a graphical session with StatusNotifierItem/D-BusMenu support.\nQuit closes only this helper. Playback and login startup are separate menu controls.");
                 return Ok(None);
             }
             _ => bail!("Unknown argument: {} (use --help)", arg.to_string_lossy()),
@@ -629,6 +714,7 @@ fn options() -> Result<Option<Options>> {
     }
     Ok(Some(Options {
         cli,
+        update_terminal,
         icon,
         seconds,
         wait,
@@ -638,6 +724,18 @@ fn options() -> Result<Option<Options>> {
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<()> {
+    let mut args = env::args_os().skip(1);
+    if args
+        .next()
+        .is_some_and(|arg| arg == update_terminal::CONFIRM_ARG)
+    {
+        let socket = args.next().context("Missing update terminal socket")?;
+        let cli = args.next().context("Missing Klicky executable")?;
+        if args.next().is_some() {
+            bail!("Unexpected update terminal arguments");
+        }
+        return update_terminal::confirm(Path::new(&socket), Path::new(&cli));
+    }
     let Some(options) = options()? else {
         return Ok(());
     };
@@ -664,6 +762,8 @@ async fn main() -> Result<()> {
         busy: false,
         action_error: String::new(),
         update_text: None,
+        checking_updates: false,
+        update_terminal_open: false,
         icon: options.icon,
         flat_menu: options.flat_menu,
         actions: sender,
@@ -674,7 +774,7 @@ async fn main() -> Result<()> {
         .context("No compatible tray host: enable StatusNotifierItem support (GNOME needs an extension), or use --wait-for-tray at login")?;
     let mut terminate = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
     let result = tokio::select! {
-        result = worker(Client { binary: options.cli }, &handle, receiver, refresh, options.seconds) => result,
+        result = worker(Client { binary: options.cli }, options.update_terminal.as_deref(), &handle, receiver, refresh, options.seconds) => result,
         _ = quit.notified() => Ok(()),
         _ = tokio::signal::ctrl_c() => Ok(()),
         _ = terminate.recv() => Ok(()),
