@@ -1,12 +1,12 @@
 use std::collections::BTreeSet;
 use std::fs::{self, OpenOptions};
-use std::io::Write;
+use std::io::{self, Write};
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::Config;
-use anyhow::Result;
+use anyhow::{Context, Result};
 
 static SAVE_NONCE: AtomicUsize = AtomicUsize::new(0);
 
@@ -16,16 +16,20 @@ impl Config {
     }
 
     fn load_from(path: &Path) -> Result<Self> {
-        if path.exists() {
-            let contents = fs::read_to_string(path)?;
+        (|| -> Result<Self> {
+            let contents = match fs::read_to_string(path) {
+                Ok(contents) => contents,
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                    // Read-only queries must not publish defaults over a concurrent writer.
+                    return Ok(Config::default());
+                }
+                Err(error) => return Err(error.into()),
+            };
             let config: Self = toml::from_str(&contents)?;
             config.validate()?;
             Ok(config)
-        } else {
-            // Read-only CLI queries must not race a locked settings writer by
-            // publishing a stale default after that writer saves its change.
-            Ok(Config::default())
-        }
+        })()
+        .with_context(|| format!("load configuration {}", path.display()))
     }
 
     /// Only call while holding the lifecycle/settings owner lock.
@@ -269,6 +273,68 @@ mod tests {
         );
         assert_eq!(fs::read_dir(&root).unwrap().count(), 1);
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn config_load_errors_include_the_path_and_keep_the_cause() {
+        let root = test_root("Café settings");
+        fs::create_dir(&root).unwrap();
+        let path = root.join("config.toml");
+        assert_eq!(
+            Config::load_from(&path).unwrap().volume,
+            Config::default().volume
+        );
+        assert!(!path.exists());
+
+        fs::write(&path, b"volume = [").unwrap();
+        let error = Config::load_from(&path).unwrap_err();
+        assert!(
+            error.to_string().contains(&*path.to_string_lossy()),
+            "{error:#}"
+        );
+        assert!(
+            error.downcast_ref::<toml::de::Error>().is_some(),
+            "{error:#}"
+        );
+        assert_eq!(fs::read(&path).unwrap(), b"volume = [");
+
+        let invalid = b"sound_pack = 'eg-oreo'\nvolume = 2.0\n";
+        fs::write(&path, invalid).unwrap();
+        let error = Config::load_from(&path).unwrap_err();
+        assert!(
+            error.to_string().contains(&*path.to_string_lossy()),
+            "{error:#}"
+        );
+        assert!(
+            error.root_cause().to_string().contains("configured volume"),
+            "{error:#}"
+        );
+        assert_eq!(fs::read(&path).unwrap(), invalid);
+
+        fs::write(&path, [0xff]).unwrap();
+        let error = Config::load_from(&path).unwrap_err();
+        assert!(
+            error.to_string().contains(&*path.to_string_lossy()),
+            "{error:#}"
+        );
+        assert_eq!(
+            error.downcast_ref::<io::Error>().map(io::Error::kind),
+            Some(io::ErrorKind::InvalidData),
+        );
+        assert_eq!(fs::read(&path).unwrap(), [0xff]);
+
+        let inaccessible = path.join("config.toml");
+        let error = Config::load_from(&inaccessible).unwrap_err();
+        assert!(
+            error.to_string().contains(&*inaccessible.to_string_lossy()),
+            "{error:#}"
+        );
+        assert_eq!(
+            error.downcast_ref::<io::Error>().map(io::Error::kind),
+            Some(io::ErrorKind::NotADirectory),
+        );
+        fs::remove_file(path).unwrap();
+        fs::remove_dir(root).unwrap();
     }
 
     #[test]
