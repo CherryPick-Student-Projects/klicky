@@ -8,6 +8,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Show confirmed playback and Pause in plain Linux/macOS status and label saved settings when stopped ([#274](https://github.com/Muneer320/klicky/issues/274))
 - Add an explicit macOS menu update check with version and installation guidance ([#280](https://github.com/Muneer320/klicky/pull/280))
 - Optional Polybar playback controls with confirmed pause/resume actions and status reporting ([#261](https://github.com/Muneer320/klicky/pull/261))
 - Opt-in update controls for Polybar, Waybar and i3blocks: explicit checks, progress/results and a terminal handoff to the existing update confirmation ([#262](https://github.com/Muneer320/klicky/pull/262), [#263](https://github.com/Muneer320/klicky/pull/263), [#265](https://github.com/Muneer320/klicky/pull/265), integrated through [#267](https://github.com/Muneer320/klicky/pull/267))
