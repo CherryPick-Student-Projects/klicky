@@ -131,7 +131,28 @@ Each value contains:
 [start time in milliseconds, duration in milliseconds]
 ```
 
-Ranges outside the decoded audio length are safely truncated or skipped.
+### Range validation and platform limits
+
+Both loaders clip a duration that extends beyond the available audio, but they do not accept every invalid definition in the same way. These rules apply to v0.8.0 and current source:
+
+| Definition | Linux/macOS | Windows |
+| --- | --- | --- |
+| Start is inside the audio; duration extends past its end | Clip to the available audio | Clip to the available audio |
+| Start is at or beyond the end of the audio | Skip that key definition | Reject the pack |
+| Duration produces an empty slice while the start is inside the audio | Can retain an empty, silent slice | Reject the pack |
+
+For a recording exactly 1,000 ms long, `"KeyA": [100, 120]` selects a valid slice, and `[900, 200]` is clipped at the recording's end. `[1100, 120]` is rejected on Windows and skipped on Linux/macOS. Do not rely on skipped or empty definitions: give every intended key a nonempty range inside the recording.
+
+Windows also requires mono or stereo audio with a sample rate from 8 to 192 kHz, inclusive, plus:
+
+- Between 1 and 512 entries in `defines`, with each key name between 1 and 64 bytes.
+- At most 1 MiB of JSON and 32 MiB of compressed audio.
+- At most 256 MiB of decoded 16-bit PCM, and a separate 256 MiB limit on the combined prepared key slices. Overlapping ranges count toward the prepared total each time they are copied.
+- One complete Vorbis OGG stream with valid page structure, checksums and an end-of-stream marker; malformed, truncated or chained streams are rejected.
+
+The Linux/macOS loader does not currently enforce these Windows preparation limits or the same container-integrity checks. Keep custom recordings small and verify the pack on each platform you intend to support.
+
+Selecting a pack while the engine is stopped can save the folder choice without loading its audio. A successful offline `klicky switch` is therefore not a validation result; use the [foreground validation steps](#validate-a-pack) below.
 
 ## Supported key names
 
