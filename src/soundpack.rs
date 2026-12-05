@@ -157,77 +157,115 @@ fn decode_ogg_fully(path: &Path) -> Result<(Vec<i16>, u16, u32)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::{fs, io};
+
+    struct PackFixture(PathBuf);
+
+    impl PackFixture {
+        fn new() -> io::Result<Self> {
+            static NEXT: AtomicUsize = AtomicUsize::new(0);
+            let root = std::env::temp_dir();
+            loop {
+                let path = root.join(format!(
+                    "klicky sound pack 音-{}-{}",
+                    std::process::id(),
+                    NEXT.fetch_add(1, Ordering::Relaxed),
+                ));
+                match fs::create_dir(&path) {
+                    Ok(()) => return Ok(Self(path)),
+                    Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+                    Err(error) => return Err(error),
+                }
+            }
+        }
+    }
+
+    impl Drop for PackFixture {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn pack_fixture_is_removed_during_unwind() -> Result<()> {
+        let fixture = PackFixture::new()?;
+        let dir = fixture.0.clone();
+        fs::write(dir.join("config.json"), b"fixture")?;
+        let result = std::panic::catch_unwind(move || {
+            let _fixture = fixture;
+            panic!("fixture cleanup test");
+        });
+        assert!(result.is_err());
+        assert!(!dir.exists());
+        Ok(())
+    }
 
     #[test]
     fn loader_errors_name_the_pack_file_and_keep_the_cause() -> Result<()> {
-        use std::{fs, io};
+        let fixture = PackFixture::new()?;
+        let dir = &fixture.0;
+        let config_path = dir.join("config.json");
+        let audio_path = dir.join("sound.ogg");
+        let good_config = br#"{"defines":{"KeyA":[6,7]}}"#;
+        let loaders: &[fn(&Path) -> Result<SoundPack>] = &[
+            SoundPack::load,
+            #[cfg(target_os = "windows")]
+            |path| SoundPack::load_bounded(path, &|| false),
+        ];
 
-        let dir = std::env::temp_dir().join(format!("klicky sound pack 音-{}", std::process::id()));
-        fs::create_dir(&dir)?;
-        let result = (|| -> Result<()> {
-            let config_path = dir.join("config.json");
-            let audio_path = dir.join("sound.ogg");
-            let good_config = br#"{"defines":{"KeyA":[6,7]}}"#;
-            let loaders: &[fn(&Path) -> Result<SoundPack>] = &[
-                SoundPack::load,
-                #[cfg(target_os = "windows")]
-                |path| SoundPack::load_bounded(path, &|| false),
-            ];
+        let load_errors = |path: &Path| {
+            loaders
+                .iter()
+                .map(|load| {
+                    let error = load(dir).err().expect("loading should fail");
+                    assert!(
+                        format!("{error:#}").contains(&path.display().to_string()),
+                        "missing file context: {error:#}"
+                    );
+                    error
+                })
+                .collect::<Vec<_>>()
+        };
+        for error in load_errors(&config_path) {
+            assert_eq!(
+                error.downcast_ref::<io::Error>().map(io::Error::kind),
+                Some(io::ErrorKind::NotFound)
+            );
+        }
+        assert!(!config_path.exists());
 
-            let load_errors = |path: &Path| {
-                loaders
-                    .iter()
-                    .map(|load| {
-                        let error = load(&dir).err().expect("loading should fail");
-                        assert!(
-                            format!("{error:#}").contains(&path.display().to_string()),
-                            "missing file context: {error:#}"
-                        );
-                        error
-                    })
-                    .collect::<Vec<_>>()
-            };
-            for error in load_errors(&config_path) {
-                assert_eq!(
-                    error.downcast_ref::<io::Error>().map(io::Error::kind),
-                    Some(io::ErrorKind::NotFound)
-                );
+        let invalid_json = b"{";
+        fs::write(&config_path, invalid_json)?;
+        for error in load_errors(&config_path) {
+            assert!(error.downcast_ref::<serde_json::Error>().is_some());
+        }
+        assert_eq!(fs::read(&config_path)?, invalid_json);
+
+        fs::write(&config_path, good_config)?;
+        for error in load_errors(&audio_path) {
+            assert_eq!(
+                error.downcast_ref::<io::Error>().map(io::Error::kind),
+                Some(io::ErrorKind::NotFound)
+            );
+        }
+        assert!(!audio_path.exists());
+
+        let invalid_audio = b"not an Ogg stream";
+        fs::write(&audio_path, invalid_audio)?;
+        for (index, error) in load_errors(&audio_path).into_iter().enumerate() {
+            if index == 0 {
+                assert!(error
+                    .downcast_ref::<symphonia::core::errors::Error>()
+                    .is_some());
+            } else {
+                assert_eq!(error.root_cause().to_string(), "truncated Ogg page header");
             }
-            assert!(!config_path.exists());
-
-            let invalid_json = b"{";
-            fs::write(&config_path, invalid_json)?;
-            for error in load_errors(&config_path) {
-                assert!(error.downcast_ref::<serde_json::Error>().is_some());
-            }
-            assert_eq!(fs::read(&config_path)?, invalid_json);
-
-            fs::write(&config_path, good_config)?;
-            for error in load_errors(&audio_path) {
-                assert_eq!(
-                    error.downcast_ref::<io::Error>().map(io::Error::kind),
-                    Some(io::ErrorKind::NotFound)
-                );
-            }
-            assert!(!audio_path.exists());
-
-            let invalid_audio = b"not an Ogg stream";
-            fs::write(&audio_path, invalid_audio)?;
-            for (index, error) in load_errors(&audio_path).into_iter().enumerate() {
-                if index == 0 {
-                    assert!(error
-                        .downcast_ref::<symphonia::core::errors::Error>()
-                        .is_some());
-                } else {
-                    assert_eq!(error.root_cause().to_string(), "truncated Ogg page header");
-                }
-            }
-            assert_eq!(fs::read(&config_path)?, good_config);
-            assert_eq!(fs::read(&audio_path)?, invalid_audio);
-            Ok(())
-        })();
-        fs::remove_dir_all(dir)?;
-        result
+        }
+        assert_eq!(fs::read(&config_path)?, good_config);
+        assert_eq!(fs::read(&audio_path)?, invalid_audio);
+        Ok(())
     }
 
     #[test]
