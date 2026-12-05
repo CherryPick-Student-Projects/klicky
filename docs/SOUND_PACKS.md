@@ -183,11 +183,11 @@ This example turns one short click in a recording you made into a working pack t
    silence_start: 0.452245
    ```
 
-   The first `silence_end` is where the sound starts, 0.350 s, so the start is `350` ms. The next `silence_start` is where it ends, 0.452 s, so the duration is 452 - 350 = 102 ms. Round up a few milliseconds so the tail is not cut off: `110`. In an editor, select the click and read the selection start and length in milliseconds instead.
+   The first `silence_end` is where the sound starts, 0.350 s, so the start is `350` ms. The next `silence_start` is where it ends, 0.452 s, so the duration is 452 - 350 = 102 ms. Round up a few milliseconds so the tail is not cut off: `110`. If the recording starts with the click, there is no earlier `silence_end`, so the start is `0`. If the click runs to the end of the file, there is no later `silence_start`, so use the file's length as the end. In an editor, select the click and read the selection start and length in milliseconds instead.
 
    The second number is a **duration, not an end time**. `[350, 452]` would play 452 ms starting at 350 ms, ending at 802 ms, so it keeps about 350 ms of silence after the click.
 
-4. **Write `my-pack/config.json`.** Every key points at the same slice. Each range is nonempty and inside the recording:
+4. **Write `my-pack/config.json`.** Replace `350` and `110` with the start and duration you measured in step 3. Every key points at the same slice. Each range is nonempty and inside the recording:
 
    ```json
    {
@@ -204,7 +204,7 @@ This example turns one short click in a recording you made into a working pack t
 
 5. **Install and check it.** Follow the install steps for your platform under [Directory layout](#directory-layout), then use [Validate a pack](#validate-a-pack). A successful offline `klicky switch` only saves the folder name; it is not a check that the audio loads.
 
-Listening is a separate step from validation. A pack that loads can still sound clipped or too quiet, so type with it and adjust the start and duration in `config.json`.
+Listening is a separate step from validation. A pack that loads can still sound clipped or too quiet, so type with it and adjust the start and duration in `config.json`. Editing the file in your working folder does not change the installed copy: after an adjustment, follow [Update a custom pack](#update-a-custom-pack) and switch to the pack again.
 
 ## Supported key names
 
