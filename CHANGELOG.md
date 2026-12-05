@@ -17,6 +17,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Ask authors of app or website UI changes to include screenshots or a short recording in the pull request description, with platform context and clearly labelled previews ([#294](https://github.com/Muneer320/klicky/pull/294)).
 - Keep published benchmark evidence focused on aggregate measurements and reproducible methodology (part of [#254](https://github.com/Muneer320/klicky/issues/254))
 - Use a single contribution workflow and retire automated cross-repository integration while retaining the contribution board ([#290](https://github.com/Muneer320/klicky/issues/290))
 - Remove unreachable fallback branches from the Linux/macOS engine while retaining the compiled audio paths and public audio helpers (part of [#255](https://github.com/Muneer320/klicky/issues/255))

@@ -92,6 +92,12 @@ At PR completion, update affected docs and the relevant Unreleased changelog ent
 with issue/PR links. Group related small fixes; do not add an entry for every local
 edit. Summarize what changed, why, checks run and any meaningful remaining limit. Distinguish local,
 hosted, physical, merged and published evidence. For user-facing changes, provide a
-preview/checklist and leave unperformed manual inspection explicit. Keep temporary
-research and verbose logs out of the repository; add durable guidance only for a
-recurring pitfall that is still relevant. Keep the final PR focused and current.
+preview/checklist and leave unperformed manual inspection explicit.
+
+For app or website UI changes, ask the author to embed screenshots or a short
+recording of the changed flow or state in the PR description, not only in comments.
+Use before/after views where useful and label mockups/previews clearly.
+
+Keep temporary research and verbose logs out of the repository; add durable
+guidance only for a recurring pitfall that is still relevant. Keep the final PR
+focused and current.

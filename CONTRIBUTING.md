@@ -208,6 +208,13 @@ A good pull request includes:
 - Exact verification commands and results
 - Hardware and desktop details for input or audio changes
 - Documentation updates for user-visible behavior
+- For app or website UI changes, screenshots or a short recording embedded in the PR description showing the changed appearance, flow or state
+
+Use screenshots for static changes and a recording when interaction matters. Include
+before/after views where useful, identify the platform or desktop, and keep private
+desktop content out of the capture. Label mockups or previews clearly; visual
+evidence supplements the relevant checks and does not establish unperformed
+platform or hardware qualification.
 
 CI must pass on Windows, Linux and macOS. Compilation on a platform does not count as runtime verification on that platform. Windows artifact workflows create unsigned test packages without release publication. Installer lifecycle changes require installation/upgrade/removal and failure-recovery evidence; input/audio changes require physical measurements or explicit unresolved qualification limits. See the [Windows guide](docs/WINDOWS.md).
 
