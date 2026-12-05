@@ -154,6 +154,58 @@ The Linux/macOS loader does not currently enforce these Windows preparation limi
 
 Selecting a pack while the engine is stopped can save the folder choice without loading its audio. A successful offline `klicky switch` is therefore not a validation result; use the [foreground validation steps](#validate-a-pack) below.
 
+## Make a pack from your own recording
+
+This example turns one short click in a recording you made into a working pack that uses the same sound for `KeyA`, `Space` and `Return`. Use your own recording, or one whose license lets you share the result; see [Redistribution](#redistribution). Klicky needs no extra software, but the commands below use [FFmpeg](https://ffmpeg.org/) to convert and measure the audio. An audio editor such as Audacity gives the same numbers.
+
+1. **Keep the original.** Work on a copy and leave `recording.wav` untouched. Create the pack folder:
+
+   ```bash
+   mkdir my-pack
+   ```
+
+2. **Convert to Vorbis OGG.** Klicky reads one Vorbis stream, mono or stereo, so use `-ac 1` for a single microphone. FFmpeg keeps the recording's sample rate unless you change it (Windows accepts 8 to 192 kHz; see the [platform limits](#range-validation-and-platform-limits)):
+
+   ```bash
+   ffmpeg -i recording.wav -vn -c:a libvorbis -q:a 5 -ac 1 my-pack/sound.ogg
+   ```
+
+3. **Find where the click starts and how long it lasts.** This command lists the quiet and loud stretches of the file:
+
+   ```bash
+   ffmpeg -i recording.wav -af silencedetect=noise=-40dB:d=0.05 -f null -
+   ```
+
+   For a 1 second recording with one click it prints lines like these:
+
+   ```text
+   silence_end: 0.349977 | silence_duration: 0.349977
+   silence_start: 0.452245
+   ```
+
+   The first `silence_end` is where the sound starts, 0.350 s, so the start is `350` ms. The next `silence_start` is where it ends, 0.452 s, so the duration is 452 - 350 = 102 ms. Round up a few milliseconds so the tail is not cut off: `110`. If the recording starts with the click, there is no earlier `silence_end`, so the start is `0`. If the click runs to the end of the file, there is no later `silence_start`, so use the file's length as the end. In an editor, select the click and read the selection start and length in milliseconds instead.
+
+   The second number is a **duration, not an end time**. `[350, 452]` would play 452 ms starting at 350 ms, ending at 802 ms, so it keeps about 350 ms of silence after the click.
+
+4. **Write `my-pack/config.json`.** Replace `350` and `110` with the start and duration you measured in step 3. Every key points at the same slice. Each range is nonempty and inside the recording:
+
+   ```json
+   {
+     "defines": {
+       "KeyA": [350, 110],
+       "Space": [350, 110],
+       "Return": [350, 110]
+     },
+     "name": "My Pack"
+   }
+   ```
+
+   Names must match the [supported key names](#supported-key-names) exactly. Add more keys the same way, using a separate recorded sound for each one you want to differ. Check the [range rules and platform limits](#range-validation-and-platform-limits) before using start times near the end of a recording.
+
+5. **Install and check it.** Follow the install steps for your platform under [Directory layout](#directory-layout), then use [Validate a pack](#validate-a-pack). A successful offline `klicky switch` only saves the folder name; it is not a check that the audio loads.
+
+Listening is a separate step from validation. A pack that loads can still sound clipped or too quiet, so type with it and adjust the start and duration in `config.json`. Editing the file in your working folder does not change the installed copy: after an adjustment, follow [Update a custom pack](#update-a-custom-pack) and switch to the pack again.
+
 ## Supported key names
 
 ### Letters and digits
