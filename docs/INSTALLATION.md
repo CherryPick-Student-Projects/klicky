@@ -2,6 +2,23 @@
 
 [Back to README](../README.md) · [Visual field guide](https://klicky.muneer320.tech/guide.html#installation) · [Troubleshooting](TROUBLESHOOTING.md)
 
+## Installation channels
+
+[v0.8.0](https://github.com/Muneer320/klicky/releases/tag/v0.8.0) is the current stable GitHub release. An existing checkout builds the revision you checked out. Package channels can update separately; check their version before installing.
+
+| Platform and channel | What is available |
+| --- | --- |
+| Windows 11 x64 · Microsoft Store | The [Store listing](https://apps.microsoft.com/detail/9NLVFX7T2X6Q) is live. Microsoft Store determines which version you receive. See [Store setup](#microsoft-store). |
+| Windows 11 x64 · standalone | The [stable release](https://github.com/Muneer320/klicky/releases/tag/v0.8.0) publishes an unsigned installer and portable ZIP. See [standalone setup](#standalone-installer-and-portable-zip). |
+| Windows 11 x64 · Scoop | The [project bucket](https://github.com/Muneer320/scoop-bucket) installs the stable portable ZIP. See [Scoop setup](#scoop). |
+| macOS · Apple Silicon | The [project Homebrew tap](https://github.com/Muneer320/homebrew-tap) builds the stable release from source. The [macOS source installer](#macos) is also available. |
+| macOS · Intel | Use the [macOS source installer](#macos), which builds from the stable source archive. |
+| Ubuntu 24.04+ or compatible Debian · amd64 | The [signed APT repository](APT_REPOSITORY.md) publishes Debian packages from stable releases. |
+| Arch or Omarchy · x86_64 | Install the [published Arch package](https://github.com/Muneer320/klicky/releases/download/v0.8.0/klicky-0.8.0-1-x86_64.pkg.tar.zst) with the [Linux instructions](#linux). |
+| Other Linux setups | See [Linux source builds](#linux-from-source). The download helper builds the stable source archive. |
+
+Publication is still pending for [WinGet (#93)](https://github.com/Muneer320/klicky/issues/93) and the [official Omarchy engine package (#143)](https://github.com/Muneer320/klicky/issues/143). [AUR publication](AUR_SUBMISSION.md) is deferred. Klicky Bar has its own [published marketplace listing](https://plugins.omarchy.org/plugin.html?id=io.github.muneer320.klicky-bar) and requires a separate engine install. Follow the [distribution rollout (#149)](https://github.com/Muneer320/klicky/issues/149) for status changes.
+
 ## Centralized update command
 
 Available from v0.7.0. On v0.6.1 or earlier, use your original installer or package manager once to get the updater.
@@ -23,7 +40,9 @@ klicky update
 - **pacman:** offers a full `pacman -Syu` system upgrade for packages available in configured repositories. It does not download newer GitHub release packages. If you installed Klicky with `pacman -U`, download the newer release package and install it with `sudo pacman -U` again. Review pacman's transaction before accepting it.
 - **Source, portable, global Scoop or unknown copies:** shows manual guidance instead of guessing an installation method or replacing files.
 
-Package-manager versions can arrive later than the GitHub release. A successful check is not proof that your manager already offers that version, and a Windows terminal handoff is not confirmation that installation completed. Use `klicky --version` in a new terminal afterward. The standalone Windows CLI currently requires its full path unless you have added it to PATH.
+Package-manager versions can arrive later than the GitHub release. A successful check is not proof that your manager already offers that version, and a Windows terminal handoff is not confirmation that installation completed. Use `klicky --version` after installation. Standalone Windows v0.8.0 installers add Klicky to your user PATH. See [Windows terminal setup](WINDOWS.md#everyday-controls) if a new terminal still uses the old PATH. For the older v0.7.0 installer, use the full path `%LOCALAPPDATA%\Programs\Klicky\klicky.exe`.
+
+For the optional Linux source-built tray controller, see [Linux tray controls](LINUX_TRAY.md). The v0.8.0 source archive includes it separately from the engine; normal engine packages do not install it automatically.
 
 ## Windows
 
@@ -47,7 +66,7 @@ For the standalone installer, run in PowerShell:
 irm https://klicky.muneer320.tech/install.ps1 | iex
 ```
 
-The helper downloads and verifies the published installer, opens setup and starts the installed app. For a file download instead, use the [Windows installer](https://github.com/Muneer320/klicky/releases/download/v0.7.0/klicky-0.7.0-windows-x64-setup.exe).
+The helper downloads and verifies the published installer, opens setup and starts the installed app. For a file download instead, use the [Windows installer](https://github.com/Muneer320/klicky/releases/download/v0.8.0/klicky-0.8.0-windows-x64-setup.exe).
 
 Follow the wizard, choose your login-startup preference, then open Klicky from Start. Choose **Resume** from the tray menu to hear sounds. Rust, Visual Studio and separate sound downloads are not needed. The Windows installer and executables are unsigned.
 
@@ -97,11 +116,13 @@ curl -fsSL https://klicky.muneer320.tech/install.sh | bash
 
 Setup downloads the source, prepares missing Rust and Apple build tools, installs Klicky and its menu bar control, and starts them. It enables login startup too. Approve Apple's build-tools dialog if shown; the installer waits for it to finish. First setup can take several minutes. Apple may request administrator approval for its tools; Klicky itself is installed for your user.
 
-macOS requires you to allow `~/.local/bin/klicky` in **System Settings → Privacy & Security → Accessibility**. If startup fails, the installer opens that pane and shows the installed file in Finder. Add it with **+**, leave Terminal open, and setup retries for up to ten minutes. If an error persists after permission is granted, consult [troubleshooting](TROUBLESHOOTING.md#macos); setup reports the error rather than claiming success.
+If ordinary keys are silent, check **System Settings → Privacy & Security → Input Monitoring** for `~/.local/bin/klicky`. A responsive service can open the audio stream while macOS blocks keyboard events. If macOS prompts for **Accessibility** (called **Device Control and Data Access** on some versions), use the same installed file. If startup fails, the installer shows the file in Finder and retries for up to ten minutes. See [macOS troubleshooting](TROUBLESHOOTING.md#macos) for permission and restart steps.
 
-The menu offers Pause/Resume, Volume, Sound Pack, Refresh Sound Packs, Start/Stop Klicky and Start Klicky at Login. Volume zero mutes without pausing. Quitting the menu helper leaves the daemon running. Changing login startup preserves current playback. Menu actions run asynchronously; failures appear in the menu. Refresh Status retries a failed check. The helper checks for CLI changes every two seconds and when reopened.
+The menu offers Pause/Resume, Volume, Sound Pack, Refresh Sound Packs, Start/Stop Klicky, Start Klicky at Login and **Check for updates**. The update check runs only when selected and shows the installed and latest stable versions with installation guidance. It does not install an update or change playback. If the CLI is too old to check, upgrade the CLI and helper together. Volume zero mutes without pausing. Quitting the menu helper leaves the daemon running. Changing login startup preserves current playback. Menu actions run asynchronously; failures appear in the menu. Refresh Status retries a failed status check. The helper checks for CLI changes every two seconds and when reopened.
 
-Install the CLI and helper from the same revision. `KLICKY_MENU_CLI` and `KLICKY_MENU_ICON` launcher overrides remain supported. Output-device selection, unavailable-device recovery and Retry Audio depend on the separate output-routing backend and are not included in these playback controls. See [macOS menu checks](../CONTRIBUTING.md#macos-menu-checks).
+Klicky v0.8.0 adds **Audio Output**: follow the macOS default or remember a Core Audio output, inspect availability, and retry without clearing Pause. Output actions require a responsive running engine and its advertised capabilities. A disconnected remembered device stays selected and silent until it returns or you choose another output. Duplicate device names have separate entries; hover to inspect their stable IDs. **Refresh Audio Outputs** reloads the list, and reopening the menu refreshes it too.
+
+Install the CLI and helper from the same revision. An older or unavailable audio backend disables only the new audio controls; existing playback/service controls remain available when their status can be read. `KLICKY_MENU_CLI` and `KLICKY_MENU_ICON` launcher overrides remain supported. See [macOS menu checks](../CONTRIBUTING.md#macos-menu-checks).
 
 To skip the menu bar helper:
 
@@ -121,7 +142,7 @@ cd klicky
 
 The second script is optional. Existing-checkout builds need Rust 1.87+ and the Xcode Command Line Tools; the download installer prepares missing tools for you.
 
-The installed binary is `~/.local/bin/klicky`; sound packs are in `~/Library/Application Support/klicky/sounds`. Grant Accessibility to the installed binary, rather than the copy under `target/release`.
+The installed binary is `~/.local/bin/klicky`; sound packs are in `~/Library/Application Support/klicky/sounds`. Use Input Monitoring for that installed binary when ordinary keys are silent; if macOS requests Accessibility or Device Control and Data Access, use the same file rather than the development copy under `target/release`.
 
 </details>
 
@@ -135,7 +156,7 @@ brew install muneer320/tap/klicky && brew services start muneer320/tap/klicky &&
 
 The project tap builds from source and includes all packs. **Intel Macs use the one-line installer above**: Klicky still supports Intel, while Homebrew has [ended supported Intel coverage and new Intel bottles](https://docs.brew.sh/Support-Tiers#future-macos-support). Homebrew manages the menu helper; Klicky's `service` commands manage the sound daemon. Omit `brew services start muneer320/tap/klicky` to skip the menu.
 
-Allow the **actual executable shown by `brew info klicky`** in Accessibility, then run `klicky service start`. This differs from the source-install path. Remove a previous source installation without purge before switching; do not run both menu helpers.
+If ordinary keys are silent, allow the **actual executable shown by `brew info klicky`** in Input Monitoring. If macOS requests Accessibility or Device Control and Data Access, use that same file, then run `klicky service start`. This differs from the source-install path. Remove a previous source installation without purge before switching; do not run both menu helpers.
 
 Update:
 
@@ -143,7 +164,7 @@ Update:
 klicky service stop && brew update && brew upgrade muneer320/tap/klicky && brew services restart muneer320/tap/klicky && klicky service start
 ```
 
-If you opted out of the menu, omit `brew services restart muneer320/tap/klicky` from that line. Settings survive updates; macOS may request Accessibility approval again after a rebuild. [Tap and maintenance details](https://github.com/Muneer320/homebrew-tap)
+If you opted out of the menu, omit `brew services restart muneer320/tap/klicky` from that line. Settings survive updates; macOS may request keyboard-access approval again after a rebuild. [Tap and maintenance details](https://github.com/Muneer320/homebrew-tap)
 
 ## Linux
 
@@ -171,12 +192,12 @@ Copy the command for your distribution. These download the package directly, wit
 ```bash
 # Ubuntu / Debian
 curl -fL --retry 2 -o klicky.deb \
-  https://klicky.muneer320.tech/pool/main/k/klicky/klicky_0.7.0-1_amd64.deb
+  https://klicky.muneer320.tech/pool/main/k/klicky/klicky_0.8.0-1_amd64.deb
 sudo apt install ./klicky.deb
 
 # Arch / Omarchy
 curl -fL --retry 2 -o klicky.pkg.tar.zst \
-  https://github.com/Muneer320/klicky/releases/download/v0.7.0/klicky-0.7.0-1-x86_64.pkg.tar.zst
+  https://github.com/Muneer320/klicky/releases/download/v0.8.0/klicky-0.8.0-1-x86_64.pkg.tar.zst
 sudo pacman -U ./klicky.pkg.tar.zst
 ```
 
@@ -188,7 +209,7 @@ Use only the command for your distribution. Then start Klicky now and at login:
 systemctl --user enable --now klicky.service
 ```
 
-The Debian package requires glibc 2.39+, `libasound2t64`, systemd and udev. For repository updates, see [APT setup](APT_REPOSITORY.md).
+The Debian package requires glibc 2.39+, `libasound2t64`, `libpulse0`, systemd and udev. For repository updates, see [APT setup](APT_REPOSITORY.md).
 
 </details>
 
@@ -207,17 +228,17 @@ Leave off `--purge` to keep settings and custom packs, then install the package.
 
 ### Linux from source
 
-Use this on Fedora, older distributions, other architectures, or when developing Klicky. Install Rust 1.87+, Git and your distribution's ALSA development package:
+Use this on Fedora, older distributions, other architectures, or when developing Klicky. Install Rust 1.87+, Git and your distribution's ALSA and PulseAudio client development packages:
 
 ```bash
 # Ubuntu / Debian
-sudo apt install git pkg-config libasound2-dev
+sudo apt install git pkg-config libasound2-dev libpulse-dev
 
 # Arch / Omarchy
-sudo pacman -S --needed git alsa-lib pkgconf
+sudo pacman -S --needed git alsa-lib libpulse pkgconf
 
 # Fedora
-sudo dnf install git alsa-lib-devel pkgconf-pkg-config
+sudo dnf install git alsa-lib-devel pulseaudio-libs-devel pkgconf-pkg-config
 ```
 
 Use only your distribution's command. Then:
@@ -289,7 +310,7 @@ macOS removal unloads the daemon and menu helper, removes their LaunchAgents and
 irm https://klicky.muneer320.tech/uninstall.ps1 | iex
 ```
 
-This opens the registered Klicky uninstaller, which stops the app and removes its installed tray app, Start shortcut and owned login shortcut. Complete the wizard; no second command is needed.
+This opens the registered Klicky uninstaller, which stops the app and removes its installed tray app, Start shortcut, owned login shortcut and, from v0.8.0, the user PATH entry the installer added. A PATH entry you added yourself is left alone. Complete the wizard; no second command is needed.
 
 To also remove settings, custom sounds and Klicky installer data:
 

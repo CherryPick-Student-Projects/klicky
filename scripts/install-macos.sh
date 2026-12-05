@@ -40,5 +40,5 @@ if [[ $start == 1 ]]; then "$bin_dir/klicky" service enable; fi
 
 printf '\nKlicky is installed.\n'
 if [[ $start == 1 ]]; then printf 'Login startup is enabled.\n'; fi
-printf 'Grant Accessibility access to %s in System Settings > Privacy & Security > Accessibility.\n' "$bin_dir/klicky"
+printf 'For silent keys, check Input Monitoring for %s in System Settings > Privacy & Security. If macOS prompts for Accessibility or Device Control and Data Access, use the same file.\n' "$bin_dir/klicky"
 printf 'Run %s service status to check it.\n' "$bin_dir/klicky"

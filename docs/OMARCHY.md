@@ -12,6 +12,8 @@ omarchy plugin add https://github.com/Muneer320/klicky-omarchy-bar --enable
 
 Open the keyboard icon to use the controls. **Move in bar** lets you place it after the left-side widgets, before the right-side widgets, or beside the clock. Tab/Shift+Tab navigate; Escape or a click outside closes the popup.
 
+**Check for updates** runs `klicky update --check` when selected. It shows the installed version, the latest stable GitHub release and guidance for your installation. Use your original installer or package manager to apply an update. The check requires Klicky 0.7.0 or later, and playback controls stay available while it runs.
+
 For installation without the older toggle, pass this flag to the engine installer:
 
 ```bash
@@ -27,7 +29,13 @@ omarchy plugin update io.github.muneer320.klicky-bar
 omarchy plugin remove io.github.muneer320.klicky-bar
 ```
 
-Removing the plugin keeps the engine and your sound settings. See [complete uninstallation](INSTALLATION.md#uninstall) to remove Klicky itself. Audio currently follows the system output; per-app output selection remains planned.
+Removing the plugin keeps the engine and your sound settings. See [complete uninstallation](INSTALLATION.md#uninstall) to remove Klicky itself.
+
+### Audio output (v0.8.0 and later)
+
+With the matching running engine, the popup's **Audio output** selector can follow the system default or remember a PulseAudio/PipeWire-Pulse sink for Klicky alone. Duplicate names get separate entries. A missing remembered output stays selected and silent; choose an available output, reconnect the device, or use **Retry audio**. Retry preserves manual Pause. The bar reports confirmed output unavailability separately from a stopped engine.
+
+**Refresh outputs**, reopening the popup and normal status polling refresh the controls. An older engine or failed audio query disables only audio-specific actions; playback, service and startup controls continue to use their existing structured status. ALSA-only playback has default-only capabilities and no device picker. The [CLI routing guide](CLI.md#audio-output-controls) explains backend IDs and recovery boundaries. The plugin never changes other applications' routing, global card profiles or ports.
 
 See the [plugin reference](../packaging/omarchy-bar/README.md) for the executable override, runtime dependencies and development/export workflow. The main Klicky repository remains the source of truth; the plugin repository contains generated releases.
 
@@ -46,6 +54,7 @@ To remove only this toggle, remove the `klicky` entries from `bar.layout` in `~/
 
 ```bash
 rm -f ~/.config/omarchy/bar/modules/klicky.qml
+rm -f ~/.config/omarchy/bar/modules/KlickyIcon.qml
 omarchy restart shell
 ```
 

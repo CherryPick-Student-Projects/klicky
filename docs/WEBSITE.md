@@ -10,7 +10,7 @@ Klicky's product site, field guide and signed APT archive share GitHub Pages at 
 | [Field guide](../packaging/apt/guide.html) | On-site installation, CLI/configuration, architecture and troubleshooting |
 | [Privacy policy](../packaging/apt/privacy.html) | Input handling, local data, diagnostics and hosting |
 | [Styles](../assets/website/site.css) | Shared responsive light/dark design and reduced-motion behavior |
-| [Small enhancement script](../assets/website/site.js) | Copy buttons and one-preview-at-a-time audio |
+| [Small enhancement script](../assets/website/site.js) | Install tabs (including links such as `#windows-scoop`), copy buttons and one-preview-at-a-time audio |
 | [Website media](../assets/website) | Optimized illustrations, sound previews and locally hosted Nunito font/license |
 | [Brand assets](../assets/branding) | Final mascot art, platform marks and social poster |
 | [Archive builder](../scripts/build-apt-repository.py) | Signed archive, pages, media and install/remove endpoints |
@@ -41,7 +41,12 @@ The pinned resvg exporter uses the colour mark for PNG/ICO and the monochrome ma
 python -B scripts/check-website.py --serve
 ```
 
-Open the printed URL. It serves real pages/assets/scripts, not installers or placeholder package downloads. Stop with Ctrl+C.
+Open the printed URL. The preview stages pages, assets and install/remove scripts
+with the publisher's `copy_site_assets` function, serving the same files at `/`
+and `/klicky/`. Unknown paths return the branded page with HTTP 404 status;
+the 404 page's root-relative links work in this preview. Signed archive/package
+downloads are not staged, and no installer is executed. Restart the preview after
+editing templates or assets to refresh its staged copy. Stop with Ctrl+C.
 
 ```bash
 python -B scripts/check-docs.py

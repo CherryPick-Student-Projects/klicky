@@ -2,6 +2,9 @@
 
 Thank you for helping improve Klicky. Small, focused changes are easier to test across input stacks and operating systems than broad rewrites.
 
+The [contributor and agent guide](AGENTS.md) maps repository boundaries, verification
+commands and evidence requirements. Read it alongside the workflow below.
+
 New to the product? Start with the [field guide](https://klicky.muneer320.tech/guide.html). For presentation work, use the [character story](docs/CHARACTER.md) and [artwork and export instructions](docs/WEBSITE.md#artwork); keep instructions technically clear and the mascot recognizable.
 
 For usage questions, try [Discussions Q&A](https://github.com/Muneer320/klicky/discussions/categories/q-a). Use [Ideas](https://github.com/Muneer320/klicky/discussions/categories/ideas) to discuss a proposal before turning it into an implementation issue. The [wiki](https://github.com/Muneer320/klicky/wiki) links to the maintained platform guides.
@@ -23,19 +26,12 @@ Straightforward bug fixes, documentation corrections, and narrowly scoped tests 
 
 All repository changes must be developed on a feature branch and submitted through a pull request to `master`. Do not commit directly to `master`; wait for the relevant CI and validation checks to pass before merging.
 
-## CherryPick club contributions
+## Contribution board
 
-Students participating through CherryPick should submit PRs to
-[the club fork](https://github.com/CherryPick-Student-Projects/klicky), so the club
-can track their contributions. Other contributors can continue using this repository.
-The [shared board](https://github.com/users/Muneer320/projects/1) brings work from
-both repositories together. Link the original issue in the club issue and PR;
-keep each discussion on its source item.
-
-Reviewed club changes reach this repository through a separate, manually merged
-integration PR. Only this repository publishes releases and the website. See the
-[cross-repository contribution guide](docs/CLUB_CONTRIBUTIONS.md) for linking work,
-sync PRs and automation setup.
+Use the [contribution board](https://github.com/users/Muneer320/projects/1) to
+find available work and check its current status. Keep discussion on the original
+issue or pull request and link related work to avoid duplicates. Submit pull
+requests to this repository using the workflow above.
 
 ## Development setup
 
@@ -47,6 +43,8 @@ Clone the repository, then run the [checks below](#tests):
 git clone https://github.com/Muneer320/klicky.git
 cd klicky
 ```
+
+For local Python tooling, use a repository-root `.venv/`. Git ignores that path and the documentation checker skips it; other repository directories remain checked.
 
 ## macOS package builds
 
@@ -95,7 +93,10 @@ Write tests for behavior that can regress:
 
 Do not add tests for trivial delegation or compiler-enforced properties. Hardware behavior needs a real device test and a written environment description.
 
-For Rust changes, run:
+Start with the tests that exercise the changed behavior while iterating. Reuse
+existing regression coverage where it fits. Shared/core Rust changes use the full
+root-crate checks below; an independent helper-only change uses that helper's
+manifest and CI job instead of rebuilding the engine unnecessarily:
 
 ```bash
 cargo fmt --check
@@ -106,16 +107,58 @@ PYTHONUTF8=1 python3 -B scripts/check-docs.py
 
 Clippy includes compilation checks. Run `cargo build --release` when changing
 build behavior or preparing a package; package CI also builds release binaries.
-For prose-only edits, the documentation check is sufficient locally.
+For prose-only edits, run the documentation and whitespace checks without Rust
+builds/tests/lints. Select local work from the affected behavior; required CI still
+applies. A passing check for unchanged relevant inputs does not need another local
+run solely for reassurance. Rerun when later edits, a failure or an unresolved
+concern affect its result, and report any native platform coverage left to CI.
 
-PR validation runs once per commit, with superseded runs cancelled. Markdown-only
-PRs keep the fast documentation, formatting and script checks, without rebuilding
-native apps and packages. Website changes retain package/APT validation. Unknown
-files and workflow changes use full checks; `master` and release candidates always
-run the full native and package suite. Required check names remain available even
-when their expensive work is unnecessary; the macOS check reports from a small
-Linux job for prose/website edits. A failed scope check fails the required
-checks rather than silently accepting the change.
+When a change touches the root, `packaging/linux-tray` or
+`tools/windows-qualification` Cargo manifest or lockfile, or `.cargo/audit.toml`,
+CI runs `cargo audit --deny warnings` against the RustSec advisory database for
+all three lockfiles. It also runs weekly and can be
+started manually. To reproduce it, install the pinned tool with
+`cargo install cargo-audit --locked --version 0.23.0`, then run
+`cargo audit --deny warnings`,
+`cargo audit --deny warnings --file tools/windows-qualification/Cargo.lock` and
+`cargo audit --deny warnings --file packaging/linux-tray/Cargo.lock --ignore RUSTSEC-2026-0370 --ignore RUSTSEC-2026-0371 --ignore RUSTSEC-2026-0372`.
+Only the optional tray allows those three informational maintenance notices:
+zvariant, zbus_names and zvariant_derive moved into zbus 6, while the tested
+ksni 0.3.x helper still uses zbus 5. I accepted these exact notices;
+vulnerabilities and every other warning remain fatal. The root audit has no
+additional exceptions.
+
+`scripts/check-docs.py` checks the repository's own Markdown and SVG files. It
+has separate regression tests that run the checker against temporary fixtures.
+Run them as well when you change `scripts/check-docs.py`, so a fix for one link
+form doesn't break another:
+
+```bash
+python3 -B -m unittest scripts/test_check_docs.py
+PYTHONUTF8=1 python3 -B scripts/check-docs.py
+```
+
+PR validation runs once per commit, with superseded runs cancelled. Documentation,
+standalone bar adapters, optional helpers and Windows-only paths select their
+relevant checks on PRs and `master` pushes. Website changes retain package/APT
+validation. Shared engine/build inputs and unknown paths retain full platform
+coverage. Weekly/manual CI and Packages runs and release candidates always run
+the full native/package suite, including Intel and Apple Silicon installation
+checks. Required check names remain available even when their expensive work is
+unnecessary; the macOS gate reports from Linux for changes outside the core build.
+A failed scope check fails required gates rather than silently accepting a change.
+
+CodeQL selects languages for affected inputs; scheduled/manual scans still cover
+all five languages, and Swift scans must compile and verify extraction of the
+actual helper. The Windows qualification tool keeps Windows and Linux compilation,
+without a redundant macOS build of its Windows-disabled capture path.
+
+CI caches are separated by OS, architecture, compiler, workspace lockfile and
+build profile. PRs only restore caches; trusted `master` pushes populate them.
+Release candidates disable application build-output caches and retain exact-source
+package checks and Defender scanning. Pinned cargo-audit/cargo-deb tools are cached
+separately; RustSec still reads current advisories. Replaceable PR artifacts last
+three days; ordinary master/candidate package retention remains fourteen days.
 
 For APT changes, run `python3 -B -m unittest scripts/test_apt_repository.py` and, on Linux with GnuPG and reprepro, `python3 -B scripts/test_apt_repository_integration.py PACKAGE.deb`. See [APT validation coverage](docs/MAINTAINING_APT.md#validation-coverage) for what these checks establish. For website changes, follow the [website checks](docs/WEBSITE.md#preview-and-validate). In PowerShell, set `$env:PYTHONUTF8 = '1'` before running Python.
 
@@ -128,6 +171,8 @@ For manual validation, record the macOS version, CPU architecture, audio hardwar
 - Use keyboard navigation and VoiceOver in light and dark appearance. Check labels, submenus, disabled Pause/Resume actions, and pack/volume checkmarks.
 - Pause while typing, then resume. Confirm sound stops without changing the daemon PID or replaying old input. Check that mute and pause remain separate.
 - Set a non-preset CLI volume such as `0.73`, switch packs from the menu and CLI, and refresh after adding or removing a custom pack. Check the current selections.
+- In Audio Output, select a device (including one currently serving as the system default), then Follow System Default. Check policy checkmarks and live availability. Duplicate names must remain independently selectable by stable UID. Reopen the menu after CLI changes or device changes.
+- While paused, disconnect/reconnect the selected device and sleep/wake. Check that it stays paused and Retry Audio never resumes it. With an older or failing audio backend, playback/service controls and Quit must remain usable; refresh must not leave controls stuck disabled.
 - Try an invalid pack, unavailable CLI, and stalled command. Confirm errors remain visible, the last working pack remains selected, and the menu and Quit stay responsive.
 - Toggle login startup while paused. Confirm the PID and pause state stay unchanged. Test service start/stop separately and confirm quitting the menu helper leaves the daemon running.
 - Check source/Homebrew CLI and icon overrides, upgrades, and removal. Record Intel and Apple Silicon results separately.
@@ -163,6 +208,13 @@ A good pull request includes:
 - Exact verification commands and results
 - Hardware and desktop details for input or audio changes
 - Documentation updates for user-visible behavior
+- For app or website UI changes, screenshots or a short recording embedded in the PR description showing the changed appearance, flow or state
+
+Use screenshots for static changes and a recording when interaction matters. Include
+before/after views where useful, identify the platform or desktop, and keep private
+desktop content out of the capture. Label mockups or previews clearly; visual
+evidence supplements the relevant checks and does not establish unperformed
+platform or hardware qualification.
 
 CI must pass on Windows, Linux and macOS. Compilation on a platform does not count as runtime verification on that platform. Windows artifact workflows create unsigned test packages without release publication. Installer lifecycle changes require installation/upgrade/removal and failure-recovery evidence; input/audio changes require physical measurements or explicit unresolved qualification limits. See the [Windows guide](docs/WINDOWS.md).
 

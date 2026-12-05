@@ -89,6 +89,155 @@ extension KlickyMenu {
             RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.01))
         }
         precondition(!busy && lastError == nil, "Native menu action did not finish successfully")
+        let unavailableAudio = entry("Audio Output").submenu!
+        precondition(entry("Audio controls unavailable", in: unavailableAudio).isEnabled == false)
+        precondition(entry("Resume").isEnabled && entry("Stop Klicky").isEnabled)
+    }
+
+    func testAudioMenu(mode: URL, arguments: URL, queries: URL) throws {
+        item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        defer { NSStatusBar.system.removeStatusItem(item) }
+        menu.autoenablesItems = false
+        item.menu = menu
+
+        func settle() {
+            let deadline = ProcessInfo.processInfo.systemUptime + 5
+            while busy && ProcessInfo.processInfo.systemUptime < deadline {
+                RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.01))
+            }
+            precondition(!busy, "Audio menu did not finish its pending work")
+        }
+        func outputMenu() -> NSMenu { menu.item(withTitle: "Audio Output")!.submenu! }
+        func click(_ entry: NSMenuItem) {
+            let parent = entry.menu!
+            precondition(entry.isEnabled)
+            parent.performActionForItem(at: parent.index(of: entry))
+            settle()
+        }
+        func choices() -> [NSMenuItem] {
+            outputMenu().items.filter {
+                let args = $0.representedObject as? [String]
+                return args?.first == "audio" && args?.dropFirst().first == "select"
+            }
+        }
+
+        try "working".write(to: mode, atomically: true, encoding: .utf8)
+        request(nil, refreshOutputs: true)
+        settle()
+        let duplicateChoices = choices()
+        precondition(duplicateChoices.count == 2)
+        precondition(duplicateChoices[0].title != duplicateChoices[1].title)
+        let missing = outputMenu().item(withTitle: "missing-device (Unavailable)")!
+        precondition(missing.state == .on && !missing.isEnabled)
+        click(duplicateChoices[1])
+        let selection = try String(contentsOf: arguments, encoding: .utf8)
+        precondition(selection == "audio\nselect\n--backend\ncore-audio\n--id\nsecond device\n")
+        precondition(choices()[1].state == .on && choices()[0].state == .off)
+        click(outputMenu().item(withTitle: "Retry Audio")!)
+        let retry = try String(contentsOf: arguments, encoding: .utf8)
+        precondition(retry == "audio\nretry\n")
+        precondition(state?.paused == true && audio?.manual_paused == true)
+
+        try "".write(to: queries, atomically: true, encoding: .utf8)
+        request(nil, refreshOutputs: true)
+        request(["audio", "retry"])
+        request(["audio", "follow-default"])
+        request(nil, refreshOutputs: true)
+        request(nil, refreshOutputs: true)
+        precondition(menu.item(withTitle: "Quit Menu Bar App")!.isEnabled)
+        settle()
+        let queuedAction = try String(contentsOf: arguments, encoding: .utf8)
+        let refreshes = try String(contentsOf: queries, encoding: .utf8)
+        precondition(queuedAction == "audio\nretry\n")
+        precondition(refreshes == "outputs\noutputs\n")
+        precondition(state?.paused == true && audio?.manual_paused == true)
+
+        for failure in ["malformed", "oversized"] {
+            try failure.write(to: mode, atomically: true, encoding: .utf8)
+            click(outputMenu().item(withTitle: "Refresh Audio Outputs")!)
+            precondition(choices().isEmpty)
+            precondition(audioError != nil && outputMenu().items.contains { $0.title.hasPrefix("Error: ") })
+            if failure == "oversized" { precondition(audioError?.contains("too much output") == true) }
+            precondition(outputMenu().item(withTitle: "Retry Audio")!.isEnabled)
+            precondition(menu.item(withTitle: "Resume")!.isEnabled && menu.item(withTitle: "Quit Menu Bar App")!.isEnabled)
+        }
+        try "working".write(to: mode, atomically: true, encoding: .utf8)
+        click(outputMenu().item(withTitle: "Refresh Audio Outputs")!)
+        precondition(audioError == nil && choices().count == 2)
+    }
+
+    func testUpdateCheck(mode: URL, queries: URL) throws {
+        item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        defer { NSStatusBar.system.removeStatusItem(item) }
+        menu.autoenablesItems = false
+        item.menu = menu
+        state = PlaybackState(schema_version: 1, running: true, process_exists: true,
+                              paused: true, sound_pack: "pack", volume: 0.73,
+                              packs: ["pack"], autostart: false)
+        updateClient.timeout = 0.4
+        render()
+
+        func settle() {
+            let deadline = ProcessInfo.processInfo.systemUptime + 3
+            while updateCheckInFlight && ProcessInfo.processInfo.systemUptime < deadline {
+                RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.01))
+            }
+            precondition(!updateCheckInFlight, "Update check did not finish")
+            precondition(state?.paused == true && menu.item(withTitle: "Resume")!.isEnabled)
+        }
+        func check(_ setting: String) throws {
+            try setting.write(to: mode, atomically: true, encoding: .utf8)
+            let action = menu.item(withTitle: "Check for updates")!
+            precondition(action.isEnabled)
+            menu.performActionForItem(at: menu.index(of: action))
+            precondition(updateCheckInFlight && menu.item(withTitle: "Checking for updates…") != nil)
+            precondition(!menu.item(withTitle: "Check for updates")!.isEnabled)
+            settle()
+        }
+
+        try check("current")
+        precondition(updateResult?.contains("Installed: 0.8.0") == true)
+        precondition(updateResult?.contains("Latest stable: 0.8.0") == true)
+        precondition(menu.item(withTitle: "Installation: Homebrew") != nil)
+        try check("newer")
+        precondition(updateResult?.contains("Latest stable: 0.9.0") == true)
+        precondition(menu.item(withTitle: "A newer stable release is available.") != nil)
+        let guidance = "Stop Klicky, run brew update and brew upgrade muneer320/tap/klicky, then restore playback."
+        let wrapped = updateMenuLines(guidance)
+        precondition(wrapped.count > 1 && wrapped.allSatisfy { $0.count <= 72 })
+        precondition(wrapped.joined(separator: " ") == guidance)
+        precondition(wrapped.allSatisfy { menu.item(withTitle: $0) != nil })
+        request(nil)
+        let statusDeadline = ProcessInfo.processInfo.systemUptime + 3
+        while busy && ProcessInfo.processInfo.systemUptime < statusDeadline {
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.01))
+        }
+        precondition(!busy && updateResult?.contains("Latest stable: 0.9.0") == true)
+        try check("offline")
+        precondition(updateError?.contains("Could not reach GitHub") == true && updateResult == nil)
+        try check("legacy")
+        precondition(updateError?.contains("Upgrade the CLI and menu helper together") == true)
+        try check("stall")
+        precondition(updateError?.contains("timed out") == true)
+        precondition(updateError?.contains("Select Check for updates again") == true)
+        try check("current")
+        precondition(updateError == nil && updateResult?.contains("Installed: 0.8.0") == true)
+
+        try "".write(to: queries, atomically: true, encoding: .utf8)
+        try "stall".write(to: mode, atomically: true, encoding: .utf8)
+        checkForUpdates()
+        checkForUpdates()
+        precondition(updateCheckInFlight)
+        request(nil)
+        let refreshDeadline = ProcessInfo.processInfo.systemUptime + 0.3
+        while busy && ProcessInfo.processInfo.systemUptime < refreshDeadline {
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.01))
+        }
+        precondition(!busy && updateCheckInFlight, "Status refresh waited for a stalled update check")
+        settle()
+        let calls = try String(contentsOf: queries, encoding: .utf8)
+        precondition(calls == "update\n", "Repeated clicks ran more than one update check")
+        precondition(menu.item(withTitle: "Quit Menu Bar App")!.isEnabled)
     }
 }
 
@@ -98,11 +247,49 @@ defer { try? FileManager.default.removeItem(at: fixtureDirectory) }
 let fixture = fixtureDirectory.appendingPathComponent("klicky")
 let argumentsFile = fixtureDirectory.appendingPathComponent("arguments")
 let statusFile = fixtureDirectory.appendingPathComponent("status.json")
+let modeFile = fixtureDirectory.appendingPathComponent("mode")
+let queriesFile = fixtureDirectory.appendingPathComponent("queries")
+let audioStateFile = fixtureDirectory.appendingPathComponent("audio.json")
+let outputListFile = fixtureDirectory.appendingPathComponent("outputs.json")
+let updateModeFile = fixtureDirectory.appendingPathComponent("update-mode")
+let updateQueriesFile = fixtureDirectory.appendingPathComponent("update-queries")
 try valid.write(to: statusFile)
+try Data(#"{"schema_version":1,"requested":{"mode":"device","backend":"core_audio","id":"missing-device"},"active":null,"availability":"unavailable","manual_paused":true,"can_select":true,"can_enumerate":true,"can_retry":true}"#.utf8).write(to: audioStateFile)
+try Data(#"{"schema_version":1,"devices":[{"backend":"core_audio","id":"first","name":"Speakers"},{"backend":"core_audio","id":"second device","name":"Speakers"}],"default_id":"first"}"#.utf8).write(to: outputListFile)
 let script = """
 #!/bin/sh
 if [ "$1" = status ]; then
     /bin/cat "\(statusFile.path)"
+elif [ "$1" = update ]; then
+    printf '%s\\n' update >> "\(updateQueriesFile.path)"
+    case "$(/bin/cat "\(updateModeFile.path)")" in
+        current)
+            printf '%s\\n' 'Installed: 0.8.0' 'Latest stable: 0.8.0' 'Installation: Homebrew' 'This build is at or ahead of the latest stable release.' 'Stop Klicky, run brew update and brew upgrade muneer320/tap/klicky, then restore playback.' ;;
+        newer)
+            printf '%s\\n' 'Installed: 0.8.0' 'Latest stable: 0.9.0' 'Installation: Homebrew' 'A newer stable release is available.' 'Stop Klicky, run brew update and brew upgrade muneer320/tap/klicky, then restore playback.' ;;
+        offline) printf '%s\\n' 'Could not reach GitHub' >&2; exit 1 ;;
+        legacy) printf '%s\\n' "error: unrecognized subcommand 'update'" >&2; exit 2 ;;
+        stall) exec sleep 5 ;;
+    esac
+elif [ "$1" = audio ]; then
+    if [ ! -f "\(modeFile.path)" ]; then
+        printf '%s\\n' 'Audio controls are unavailable in this legacy CLI fixture.' >&2
+        exit 2
+    fi
+    case "$2" in
+        status) /bin/cat "\(audioStateFile.path)" ;;
+        outputs)
+            printf '%s\\n' outputs >> "\(queriesFile.path)"
+            case "$(/bin/cat "\(modeFile.path)")" in
+                malformed) printf '%s\\n' 'not json' ;;
+                oversized) /usr/bin/head -c 40000 /dev/zero ;;
+                *) /bin/cat "\(outputListFile.path)" ;;
+            esac ;;
+        select)
+            printf '%s\\n' "$@" > "\(argumentsFile.path)"
+            /usr/bin/sed -i '' 's/missing-device/second device/' "\(audioStateFile.path)" ;;
+        *) printf '%s\\n' "$@" > "\(argumentsFile.path)" ;;
+    esac
 else
     printf '%s\\n' "$@" > "\(argumentsFile.path)"
 fi
@@ -122,3 +309,7 @@ try nativeMenu.testNativeMenu()
 let recordedArguments = try String(contentsOf: argumentsFile, encoding: .utf8)
 precondition(recordedArguments == "switch\n--\n--help\n")
 print("Native AppKit menu checks passed in Aqua and Dark Aqua; option-like pack action dispatched correctly")
+try nativeMenu.testAudioMenu(mode: modeFile, arguments: argumentsFile, queries: queriesFile)
+print("Native AppKit audio checks passed for selection, Pause, refresh coalescing and output errors")
+try nativeMenu.testUpdateCheck(mode: updateModeFile, queries: updateQueriesFile)
+print("Native AppKit update checks passed for current, newer, offline, legacy, timeout and duplicate clicks")

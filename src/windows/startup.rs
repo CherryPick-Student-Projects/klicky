@@ -8,7 +8,7 @@ use std::os::windows::io::AsRawHandle;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use ::windows::core::{w, Interface, GUID, HRESULT, PCWSTR, PWSTR};
+use ::windows::core::{w, Interface, PCWSTR};
 use ::windows::Win32::Foundation::HANDLE;
 use ::windows::Win32::Storage::FileSystem::{
     FileDispositionInfo, MoveFileExW, SetFileInformationByHandle, DELETE, FILE_DISPOSITION_INFO,
@@ -16,7 +16,7 @@ use ::windows::Win32::Storage::FileSystem::{
     MOVEFILE_WRITE_THROUGH,
 };
 use ::windows::Win32::System::Com::{
-    CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, IPersistFile, IPersistStream,
+    CoCreateInstance, CoInitializeEx, CoUninitialize, IPersistFile, IPersistStream,
     CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED,
 };
 use ::windows::Win32::UI::Shell::{
@@ -269,34 +269,8 @@ impl Startup {
 }
 
 fn startup_folder() -> Result<PathBuf> {
-    // This API requires freeing its out-pointer on failure too. Its generated
-    // Result<PWSTR> wrapper hides that pointer when HRESULT is an error.
-    #[link(name = "shell32")]
-    extern "system" {
-        #[link_name = "SHGetKnownFolderPath"]
-        fn get_path(id: *const GUID, flags: u32, token: HANDLE, path: *mut PWSTR) -> HRESULT;
-    }
-    struct Buffer(PWSTR);
-    impl Drop for Buffer {
-        fn drop(&mut self) {
-            unsafe { CoTaskMemFree(Some(self.0.as_ptr().cast())) };
-        }
-    }
-    let mut raw = PWSTR::null();
-    let result = unsafe {
-        get_path(
-            &FOLDERID_Startup,
-            KF_FLAG_DONT_VERIFY.0 as u32,
-            HANDLE::default(),
-            &mut raw,
-        )
-    };
-    let buffer = Buffer(raw);
-    result.ok()?;
-    if buffer.0.is_null() {
-        bail!("Windows returned no Startup known folder");
-    }
-    Ok(unsafe { PathBuf::from(OsString::from_wide(buffer.0.as_wide())) })
+    super::paths::known_folder(&FOLDERID_Startup, KF_FLAG_DONT_VERIFY)?
+        .context("Windows returned no Startup known folder")
 }
 
 struct Com;

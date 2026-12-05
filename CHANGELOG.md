@@ -6,6 +6,62 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Added
+
+- Add an explicit read-only update check to the Omarchy popup, with bounded output, timeout/retry feedback and unchanged playback controls ([#288](https://github.com/Muneer320/klicky/pull/288), fixes [#217](https://github.com/Muneer320/klicky/issues/217))
+- Show confirmed playback and Pause in plain Linux/macOS status and label saved settings when stopped ([#284](https://github.com/Muneer320/klicky/pull/284), fixes [#274](https://github.com/Muneer320/klicky/issues/274))
+- Optional Linux tray update handoff with terminal confirmation, stable CLI paths and protected playback controls ([#272](https://github.com/Muneer320/klicky/pull/272))
+- Add an explicit macOS menu update check with version and installation guidance ([#280](https://github.com/Muneer320/klicky/pull/280))
+- Optional Polybar playback controls with confirmed pause/resume actions and status reporting ([#261](https://github.com/Muneer320/klicky/pull/261))
+- Opt-in update controls for Polybar, Waybar and i3blocks: explicit checks, progress/results and a terminal handoff to the existing update confirmation ([#262](https://github.com/Muneer320/klicky/pull/262), [#263](https://github.com/Muneer320/klicky/pull/263), [#265](https://github.com/Muneer320/klicky/pull/265), integrated through [#267](https://github.com/Muneer320/klicky/pull/267))
+
+### Changed
+
+- Use Windows Known Folders through the existing Windows bindings to reduce dependencies while preserving data paths and update routing ([#308](https://github.com/Muneer320/klicky/pull/308), part of [#251](https://github.com/Muneer320/klicky/issues/251)).
+- Reuse the publisher's staged website files for local previews, including root and `/klicky/` routes and the branded HTTP 404 page ([#307](https://github.com/Muneer320/klicky/pull/307), related to [#254](https://github.com/Muneer320/klicky/issues/254)).
+
+- Ask authors of app or website UI changes to include screenshots or a short recording in the pull request description, with platform context and clearly labelled previews ([#294](https://github.com/Muneer320/klicky/pull/294)).
+- Keep published benchmark evidence focused on aggregate measurements and reproducible methodology (part of [#254](https://github.com/Muneer320/klicky/issues/254))
+- Use a single contribution workflow and retire automated cross-repository integration while retaining the contribution board ([#290](https://github.com/Muneer320/klicky/issues/290))
+- Remove unreachable fallback branches from the Linux/macOS engine while retaining the compiled audio paths and public audio helpers (part of [#255](https://github.com/Muneer320/klicky/issues/255))
+- Add a root contributor and agent guide with task-based verification, autonomous routine work and concise platform/security boundaries ([#287](https://github.com/Muneer320/klicky/pull/287), part of [#253](https://github.com/Muneer320/klicky/issues/253))
+- Document `pause`, `resume`, `status --json` and `service autostart enable|disable` in `docs/klicky.1`, including status deadlines and managed-service boundaries ([#281](https://github.com/Muneer320/klicky/pull/281), part of [#219](https://github.com/Muneer320/klicky/issues/219), [#278](https://github.com/Muneer320/klicky/issues/278))
+- Clarify sound-pack range handling and Windows preparation limits in the authoring guide ([#275](https://github.com/Muneer320/klicky/pull/275), part of [#219](https://github.com/Muneer320/klicky/issues/219))
+- Remove the unused direct macOS Cocoa dependency and scope direct libc to Linux/macOS ([#264](https://github.com/Muneer320/klicky/pull/264), [#266](https://github.com/Muneer320/klicky/pull/266), integrated through [#267](https://github.com/Muneer320/klicky/pull/267))
+- Select CI components and CodeQL languages from changed paths, reuse trusted Rust/tool caches and retain full scheduled/manual coverage, both Mac architectures and clean release builds ([#269](https://github.com/Muneer320/klicky/pull/269))
+- Validate stable releases before protected APT promotion, audit the independent Windows qualification lockfile and refresh its yanked development dependency ([#269](https://github.com/Muneer320/klicky/pull/269))
+
+### Fixed
+
+- Run Windows qualification tooling checks when included sound-pack child sources change, preserving the existing native jobs and docs-only exclusions (identified in [#254](https://github.com/Muneer320/klicky/issues/254))
+- Use checked-in executable fixtures for Linux tray subprocess tests to avoid rewriting scripts immediately before execution while retaining argument and audio-error coverage ([#286](https://github.com/Muneer320/klicky/pull/286))
+- Include the selected configuration pathname in Unix and Windows load errors while retaining original causes, file safety checks and invalid file contents ([#285](https://github.com/Muneer320/klicky/pull/285), fixes [#279](https://github.com/Muneer320/klicky/issues/279))
+- Skip the conventional repository-root `.venv` during documentation validation and ignore its untracked files in Git while retaining checks on ordinary and nested directories ([#282](https://github.com/Muneer320/klicky/pull/282), fixes [#277](https://github.com/Muneer320/klicky/issues/277))
+- Keep sound-pack slices aligned to complete audio frames so stereo samples preserve their left and right channels ([#271](https://github.com/Muneer320/klicky/pull/271))
+
+## 0.8.0 - 2026-12-03
+
+### Added
+
+- Remember Klicky's own audio output on Linux and macOS, with output enumeration, availability, system-default selection and Pause-preserving recovery
+- Audio-output selection and retry controls in the macOS menu and Omarchy bar
+- Optional Linux tray controls and Waybar/i3blocks adapters
+- Windows standalone installer support for the current user's PATH
+
+### Fixed
+
+- Keep Omarchy controls steady during polling, volume dragging and other menu interactions; preserve an open output picker's selected row during refresh
+- Use canonical Klicky artwork in desktop bars and menu helpers
+- Bound Unix IPC and audio requests, serialize settings writes and preserve manual Pause across output recovery
+- Preserve native sink channel maps and initialize complete PCM frames before playback
+- Recover installer edits safely, handle special characters in launcher paths and notify terminals after Windows PATH removal
+
+### Changed
+
+- Refresh clap, TOML and the optional tray dependency while retaining the Rust 1.87 baseline
+- Audit the optional tray lockfile with three specifically accepted maintenance notices; all other warnings and vulnerabilities remain fatal
+
+
 ## 0.7.0 - 2026-11-21
 
 ### Fixed

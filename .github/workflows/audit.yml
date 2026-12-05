@@ -1,0 +1,43 @@
+name: Dependency audit
+
+on:
+  pull_request:
+    paths: [Cargo.toml, Cargo.lock, packaging/linux-tray/Cargo.toml, packaging/linux-tray/Cargo.lock, tools/windows-qualification/Cargo.toml, tools/windows-qualification/Cargo.lock, .cargo/audit.toml, .github/workflows/audit.yml, .github/actions/**]
+  push:
+    branches: [master]
+    paths: [Cargo.toml, Cargo.lock, packaging/linux-tray/Cargo.toml, packaging/linux-tray/Cargo.lock, tools/windows-qualification/Cargo.toml, tools/windows-qualification/Cargo.lock, .cargo/audit.toml, .github/workflows/audit.yml, .github/actions/**]
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: audit-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  audit:
+    name: Check Cargo.lock against RustSec advisories
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cargo-tool
+        with:
+          name: cargo-audit
+          version: 0.23.0
+      # Independent workspaces must be audited alongside the cross-platform root.
+      - name: Audit
+        run: |
+          cargo audit --deny warnings
+          cargo audit --deny warnings --file tools/windows-qualification/Cargo.lock
+          # I accepted these maintenance notices: these crates moved into zbus 6,
+          # while ksni 0.3.x still uses zbus 5. Keep all other warnings fatal.
+          # https://rustsec.org/advisories/RUSTSEC-2026-0370.html
+          # https://rustsec.org/advisories/RUSTSEC-2026-0371.html
+          # https://rustsec.org/advisories/RUSTSEC-2026-0372.html
+          cargo audit --deny warnings --file packaging/linux-tray/Cargo.lock --ignore RUSTSEC-2026-0370 --ignore RUSTSEC-2026-0371 --ignore RUSTSEC-2026-0372

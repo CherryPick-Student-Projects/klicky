@@ -1,6 +1,8 @@
 //! Shared sound/input types and platform application entrypoints for Klicky.
 
 pub mod audio;
+#[cfg(any(target_os = "linux", target_os = "macos", test))]
+mod audio_request;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod cli;
 mod config;
@@ -10,9 +12,15 @@ mod engine;
 mod ipc;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod lifecycle;
+#[cfg(target_os = "linux")]
+mod linux_audio;
 mod listener;
 #[cfg(target_os = "macos")]
+mod macos_audio;
+#[cfg(target_os = "macos")]
 mod media_keys;
+#[cfg(any(target_os = "windows", target_os = "macos"))]
+mod native_sink;
 mod playback;
 mod player;
 #[cfg(any(target_os = "linux", target_os = "macos"))]

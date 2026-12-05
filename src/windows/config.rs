@@ -46,32 +46,7 @@ impl ConfigStore {
         let _writer = files::lock(&self.paths.writer_lock(), deadline)?;
         self.paths.ensure_data_dir()?;
         let path = self.paths.config_path();
-        files::check_file_if_present(&path)?;
-        let mut contents = String::new();
-        let existing = match OpenOptions::new()
-            .read(true)
-            .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0)
-            .open(&path)
-        {
-            Ok(file) => {
-                files::check_metadata(&file.metadata()?, &path, false)?;
-                file.take(MAX_CONFIG_BYTES + 1)
-                    .read_to_string(&mut contents)?;
-                if contents.len() as u64 > MAX_CONFIG_BYTES {
-                    bail!("Windows configuration exceeds 64 KiB");
-                }
-                true
-            }
-            Err(error) if error.kind() == io::ErrorKind::NotFound => false,
-            Err(error) => return Err(error).context("read Windows configuration"),
-        };
-        let mut config: Config = if existing {
-            toml::from_str(&contents)?
-        } else {
-            Config::default()
-        };
-        config.validate()?;
-        validate_pack_name(&config.sound_pack)?;
+        let (mut config, existing) = load_config(&path)?;
         let changed = patch.is_some();
         if let Some(patch) = patch {
             patch(&mut config)?;
@@ -83,6 +58,39 @@ impl ConfigStore {
         }
         Ok(config)
     }
+}
+
+fn load_config(path: &Path) -> Result<(Config, bool)> {
+    (|| -> Result<(Config, bool)> {
+        files::check_file_if_present(path)?;
+        let mut contents = String::new();
+        let existing = match OpenOptions::new()
+            .read(true)
+            .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0)
+            .open(path)
+        {
+            Ok(file) => {
+                files::check_metadata(&file.metadata()?, path, false)?;
+                file.take(MAX_CONFIG_BYTES + 1)
+                    .read_to_string(&mut contents)?;
+                if contents.len() as u64 > MAX_CONFIG_BYTES {
+                    bail!("Windows configuration exceeds 64 KiB");
+                }
+                true
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => false,
+            Err(error) => return Err(error.into()),
+        };
+        let config: Config = if existing {
+            toml::from_str(&contents)?
+        } else {
+            Config::default()
+        };
+        config.validate()?;
+        validate_pack_name(&config.sound_pack)?;
+        Ok((config, existing))
+    })()
+    .with_context(|| format!("load configuration {}", path.display()))
 }
 
 struct Temporary {
@@ -160,5 +168,67 @@ fn replace(path: &Path, contents: &[u8], deadline: Instant) -> Result<()> {
                 return Err(error).context("replace Windows configuration; previous file retained")
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn config_load_errors_include_the_path_and_keep_the_cause() {
+        let root = std::env::temp_dir().join(format!(
+            "Klicky Café settings {}-{}",
+            std::process::id(),
+            NONCE.fetch_add(1, Ordering::Relaxed),
+        ));
+        fs::create_dir(&root).unwrap();
+        let path = root.join("config.toml");
+        let (config, existing) = load_config(&path).unwrap();
+        assert!(!existing);
+        assert_eq!(config.volume, Config::default().volume);
+        assert!(!path.exists());
+
+        let malformed = b"volume = [";
+        fs::write(&path, malformed).unwrap();
+        let error = load_config(&path).unwrap_err();
+        assert!(
+            error.to_string().contains(&*path.to_string_lossy()),
+            "{error:#}"
+        );
+        assert!(
+            error.downcast_ref::<toml::de::Error>().is_some(),
+            "{error:#}"
+        );
+        assert_eq!(fs::read(&path).unwrap(), malformed);
+
+        let invalid = b"sound_pack = 'eg-oreo'\nvolume = 2.0\n";
+        fs::write(&path, invalid).unwrap();
+        let error = load_config(&path).unwrap_err();
+        assert!(
+            error.to_string().contains(&*path.to_string_lossy()),
+            "{error:#}"
+        );
+        assert!(
+            error.root_cause().to_string().contains("configured volume"),
+            "{error:#}"
+        );
+        assert_eq!(fs::read(&path).unwrap(), invalid);
+
+        let locked = OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(&path)
+            .unwrap();
+        let error = load_config(&path).unwrap_err();
+        assert!(
+            error.to_string().contains(&*path.to_string_lossy()),
+            "{error:#}"
+        );
+        assert!(error.downcast_ref::<io::Error>().is_some(), "{error:#}");
+        drop(locked);
+        assert_eq!(fs::read(&path).unwrap(), invalid);
+        fs::remove_file(path).unwrap();
+        fs::remove_dir(root).unwrap();
     }
 }

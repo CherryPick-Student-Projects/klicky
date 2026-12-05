@@ -2,7 +2,21 @@
 
 [Back to README](../README.md) · [Installation](INSTALLATION.md)
 
-Start with three checks: is Klicky running, is its volume above zero, and is the intended speaker/headphone output selected? Resume it if paused. Headphones and laptop speakers are useful comparisons when diagnosing a route-specific problem.
+## Quick diagnosis
+
+Start with `klicky status`. On Linux and macOS, the playback line shows whether the daemon is running, paused, stopped, or unable to confirm playback. Older builds without that line provide the live Pause and volume fields in `klicky status --json` when `running` is `true`. If the command is missing, [find the executable for your installation](CLI.md#find-the-executable). Headphones and laptop speakers are useful comparisons when diagnosing a route-specific problem.
+
+| What you see | What to check next |
+| --- | --- |
+| Klicky is running and **Paused** | Use **Resume** or `klicky resume` when you want sound again. [Playback commands](CLI.md#common-commands) |
+| Volume is **0** | Raise it to a low audible level. If Klicky is also paused, resume separately. [Volume and Pause](CLI.md#common-commands) |
+| The engine is stopped or playback is unknown | If the engine is stopped, use `klicky service start` for this session. For `playback: unknown` or an unresponsive process, check `klicky service status` and the platform steps below before trying to start it again. [Service commands](CLI.md#common-commands) |
+| Klicky is running, unpaused and above zero, but the output is unavailable | Check the intended device in the system sound settings. On a build with `klicky audio status`, check the requested output and its availability. If a remembered device is missing, reconnect it or choose an available output. **Retry audio** preserves Pause on these builds. [Output support by platform](CLI.md#audio-output-controls) |
+| The tray icon, menu or bar item is missing | Check `klicky status` first. If the engine is running, check for a hidden icon or reopen the configured helper. See [Windows](WINDOWS.md#everyday-controls), [macOS](#macos), [Omarchy](OMARCHY.md#troubleshooting) or [Linux tray compatibility](LINUX_TRAY.md#desktop-compatibility-and-qualification). |
+
+**Resume** clears manual Pause. **Start/Stop** controls the engine for this session. **Quit** in the macOS menu or optional Linux tray closes the helper and leaves the engine running. **Quit** in the Windows tray exits Klicky. Login startup controls what launches at sign-in. Use Start/Stop for the current session instead of `service enable` or `service disable`, which also change startup.
+
+The [v0.8.0 release](https://github.com/Muneer320/klicky/releases/tag/v0.8.0) includes the `audio` command group and matching output pickers. Older v0.7.0 installations have the basic playback controls. The optional Linux tray is a separate source helper that requires a compatible tray host. GNOME compatibility is tracked in [#204](https://github.com/Muneer320/klicky/issues/204).
 
 ## Windows
 
@@ -71,15 +85,28 @@ Older preview uninstallers need `klicky.exe` to stop the app and remove login st
 ## macOS
 
 <details>
+<summary><strong>A selected audio output is unavailable</strong></summary>
+
+In v0.8.0, `klicky audio status` shows the requested device and confirmed output. If the selected device disconnects, Klicky waits for it rather than unexpectedly playing through speakers. Reconnect it, use `klicky audio retry`, or choose normal system routing with `klicky audio follow-default`. Recovery does not undo Pause; use `klicky resume` when ready.
+
+Use `klicky audio outputs` to list current Core Audio IDs and `klicky audio select --backend core-audio --id "ID"` to choose one. Re-pairing or recreating an aggregate device can change its ID. Some Macs expose wired headphones and speakers as one route, so they cannot always be chosen separately. These controls require no virtual audio driver or additional microphone permission; existing keyboard-access permissions still apply.
+
+</details>
+
+<details>
 <summary><strong>No key sounds</strong></summary>
 
-Allow **`~/.local/bin/klicky`** in **System Settings → Privacy & Security → Accessibility**. Permission for a development copy under `target/release` is separate. After changing permission:
+For silent ordinary keys, check **System Settings → Privacy & Security → Input Monitoring**. If needed, use **+** to add the actual executable: `~/.local/bin/klicky` for a source install, or the executable reported by `brew info klicky`. A development copy under `target/release` has its own permission. If macOS prompts for **Accessibility** or **Device Control and Data Access**, use the same installed file.
+
+Restart after changing permission. The commands below are for a source install. If you installed through Homebrew, run the same commands with Homebrew’s `klicky` launcher on your `PATH`.
 
 ```bash
 ~/.local/bin/klicky service stop
 ~/.local/bin/klicky service start
 ~/.local/bin/klicky status
 ```
+
+A responsive service and an available stream confirm process and audio state. Check ordinary typing separately to verify keyboard access. Apple documents how [Input Monitoring controls keyboard access](https://support.apple.com/guide/mac-help/mchl4cedafb6/mac).
 
 Check pack, volume and the files under `~/Library/Application Support/klicky/sounds`. [Media and function keys](ARCHITECTURE.md#macos) use a separate input path.
 
@@ -124,6 +151,10 @@ journalctl --user -u klicky.service -n 50 --no-pager
 ```
 
 For input permission problems, confirm the keyboard-only udev rule was installed, then log out and back in to refresh access. Newly connected keyboards may need `systemctl --user restart klicky.service` because the Unix listener discovers devices at startup. For audio problems, check the selected pack, volume and your ALSA/PipeWire output.
+
+Klicky v0.8.0 exposes `klicky audio status` and `klicky audio outputs` for PulseAudio and PipeWire-Pulse. A disconnected remembered output stays selected and silent. Reconnect it, choose another listed sink with `audio select --backend pulse-audio --id 'SINK_ID'`, or use `audio follow-default`. `audio retry` reopens the requested route without clearing Pause. If your audio server restarts, Klicky retries its connection automatically; check status before resuming. A renamed sink needs to be selected again. Output selection does not change a card's profile or port; configure those through your desktop audio settings.
+
+On ALSA-only systems, only default-output playback is supported. This fallback is used only while following the system default, when the local desktop server is absent and Klicky has not yet connected to it successfully. An explicit `PULSE_SERVER` disables this fallback. It is never a substitute for a missing remembered device. If the desktop server starts later, `audio retry` can adopt it. Source builds need the `libpulse` development package as well as ALSA headers; the client library does not require running a separate PulseAudio daemon on PipeWire desktops.
 
 </details>
 

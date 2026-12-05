@@ -197,10 +197,10 @@ pub fn run(check_only: bool, yes: bool) -> Result<()> {
 fn detect(exe: &Path) -> Result<Route> {
     let scoop = std::env::var_os("SCOOP")
         .map(std::path::PathBuf::from)
-        .or_else(|| dirs::home_dir().map(|p| p.join("scoop")));
+        .or_else(|| crate::windows::profile_dir().map(|p| p.join("scoop")));
     windows_route(
         exe,
-        dirs::data_local_dir().as_deref(),
+        crate::windows::local_app_data().as_deref(),
         scoop.as_deref(),
         crate::windows::package::current()?,
     )

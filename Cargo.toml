@@ -1,6 +1,6 @@
 [package]
 name = "klicky"
-version = "0.7.0"
+version = "0.8.0"
 edition = "2021"
 rust-version = "1.87"
 authors = ["Muneer Alam"]
@@ -21,29 +21,32 @@ embed-resource = "=3.0.12"
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("cargo-clippy"))'] }
 
 [dependencies]
-rodio = { version = "0.22", default-features = false, features = ["playback"] }
+rodio = { version = "0.23", default-features = false, features = ["playback"] }
 symphonia = { version = "0.5", features = ["ogg", "vorbis"] }
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
-toml = "0.8"
+toml = "1.2"
 anyhow = "1"
-dirs = "5"
 serde_json = "1"
+
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+dirs = "7"
 libc = "0.2"
 
 [target.'cfg(target_os = "windows")'.dependencies]
-cpal-windows = { package = "cpal", version = "=0.18.2", default-features = false }
+cpal-native = { package = "cpal", version = "=0.18.2", default-features = false }
 crossbeam-channel = "=0.5.17"
 windows-core = "=0.62.2"
 windows-future = "=0.3.2"
 windows = { version = "=0.62.2", features = ["ApplicationModel", "Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Gdi", "Win32_Media_Audio", "Win32_Security_Authorization", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_Storage_Packaging_Appx", "Win32_System_Com", "Win32_System_Console", "Win32_System_IO", "Win32_System_LibraryLoader", "Win32_System_Pipes", "Win32_System_Registry", "Win32_System_RemoteDesktop", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_WinRT", "Win32_UI_Input", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-cocoa = "0.26"
+cpal-native = { package = "cpal", version = "=0.18.2", default-features = false }
 objc = "0.2"
 rdev = "0.5"
 
 [target.'cfg(target_os = "linux")'.dependencies]
+libpulse-sys = "=1.23.0"
 evdev = "0.13"
 
 [package.metadata.deb]

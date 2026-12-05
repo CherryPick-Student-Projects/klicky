@@ -4,11 +4,17 @@
 
 Use `klicky --help` or `klicky help COMMAND` to inspect the build you installed. Pick the command you need; you do not need to run every example.
 
+## Which build do you have?
+
+The examples describe [v0.8.0](https://github.com/Muneer320/klicky/releases/tag/v0.8.0), including the [audio-output controls](#audio-output-controls). Older releases can expose fewer commands or capabilities; check the installed version and help before using a command. Release and platform qualification limits are recorded in the release notes.
+
+Release v0.8.0 reports `klicky 0.8.0` and includes the audio controls. Earlier unreleased builds also reported 0.7.0, so use `klicky audio --help` when checking those builds. v0.7.0 rejects `audio` as an unrecognized subcommand; a build with the audio controls lists `status`, `outputs`, `select`, `follow-default` and `retry`.
+
 ## Find the executable
 
 - Linux package: `/usr/bin/klicky`.
 - Linux/macOS source installer: `~/.local/bin/klicky`; add `~/.local/bin` to your shell PATH if desired.
-- Windows installer: `%LOCALAPPDATA%\Programs\Klicky\klicky.exe`. It is not registered globally on PATH.
+- Windows installer: `%LOCALAPPDATA%\Programs\Klicky\klicky.exe`. v0.8.0 installers add that folder to your user PATH. Use the full path with the older v0.7.0 installer. If a new PowerShell window still uses the old PATH, see [Windows terminal setup](WINDOWS.md#everyday-controls).
 - Windows portable: `klicky.exe` inside the extracted bundle, alongside `klicky-desktop.exe` and `sounds`.
 - Microsoft Store or Scoop: `klicky` in a new terminal. For a missing Store alias, check **Settings → Apps → Advanced app settings → App execution aliases**.
 
@@ -64,7 +70,7 @@ Service commands manage systemd user units on Linux, LaunchAgents on macOS and a
 
 ## Audio-output controls
 
-The audio command group and Windows output picker are available in source builds after v0.7.0.
+Release v0.8.0 supports Windows WASAPI, macOS Core Audio and Linux PulseAudio/PipeWire-Pulse output selection. The running adapter advertises its supported operations. ALSA-only fallback playback remains system-default-only; it cannot enumerate or select devices.
 
 `klicky audio status` prints the running engine's confirmed audio state as JSON. It reports the requested policy, active endpoint when identifiable, output availability, manual pause and supported operations. It never substitutes saved settings for a live response. Existing `status`, `status --json` and Windows diagnostics retain their formats.
 
@@ -72,7 +78,7 @@ The audio command group and Windows output picker are available in source builds
 |---|---|
 | `audio status` | Query audio state without opening a new stream or changing settings. |
 | `audio follow-default` | Save system-default output policy, preserving pack, volume, pause and startup. Works offline for the next start too. |
-| `audio retry` | Request recovery on Windows; check status afterward for actual availability. Does not resume a manually paused session. |
+| `audio retry` | Request recovery on a running Windows, macOS or Linux engine. Check `audio status` for availability afterward. Retry preserves manual Pause. |
 | `audio outputs` | Enumerate outputs when the platform adapter advertises `can_enumerate`. |
 | `audio select --backend BACKEND --id ID` | Request a backend-scoped opaque device ID when `can_select` is true. |
 
@@ -80,15 +86,33 @@ Windows supports remembered WASAPI output selection. `audio outputs` returns JSO
 
 Selection confirms the saved/requested policy, while the audio worker opens the stream asynchronously. Check `audio status` for the confirmed active endpoint. If a remembered device disappears, Klicky waits silently for that exact ID and reconnects when it returns. It never falls back to another output, and reconnection never clears manual Pause. A new unavailable/invalid selection is rejected without replacing the preference. On a timeout, check status before retrying because the persistence outcome may be uncertain.
 
-Linux/macOS currently support system-default playback; selection, enumeration and retry return unsupported-operation errors without changing preferences. Stop/start the Unix service to reopen its output. Helpers must inspect capabilities instead of assuming every platform offers every action.
+On Linux, PipeWire's PulseAudio server and PulseAudio support remembered output selection through the same commands:
+
+```sh
+klicky audio outputs
+klicky audio select --backend pulse-audio --id 'SINK_ID'
+klicky audio status
+```
+
+Copy the sink's `id` from the list, including on PipeWire. The saved backend is `pulse_audio`; `pulse-audio` is its CLI spelling. Sink names are used instead of temporary numeric indexes or display names. Selection affects only Klicky, leaving other applications and the system default alone. System-default mode follows changes to the desktop server's default sink. The Linux adapter does not guess which device is the laptop speaker.
+
+If no local PulseAudio-compatible server exists at first startup, Linux retains ALSA system-default playback. This fallback cannot enumerate or select desktop outputs and reports no active device ID. It is not used when a remembered output disappears or a previously connected server fails. `audio retry` probes the server again and otherwise reopens the ALSA default. A configured `PULSE_SERVER` is respected without falling back around a connection failure. Native PipeWire node IDs and raw ALSA device selection are not supported.
+
+Linux output enumeration is limited to 64 devices and a 12-KiB JSON list. An oversized list makes `audio outputs` fail, but playback and selection of a known sink ID query that sink directly and remain independent of those list limits.
+
+macOS v0.8.0 also supports `audio outputs`, `audio select --backend core-audio --id "ID"`, `audio follow-default` and `audio retry`. IDs come from Core Audio's stable device UID, not the displayed name. Enumeration and selection work while stopped; retry requires a running engine. A selected device is pinned even if it was the system default when selected. If it disappears, Klicky waits silently and reconnects to that same ID. Pause, volume and sound pack remain separate from output availability. Device work runs on a background worker; an accepted selection confirms saved preferences, not that the stream is already available. Use `audio status` to inspect recovery. The matching macOS helper exposes these controls in **Audio Output** while the engine is running; the CLI also supports stopped-engine enumeration and selection.
 
 Audio JSON schema version 1 contains `requested` (`mode: system_default` or `mode: device` with `backend` and `id`), `active`, `availability`, `manual_paused`, `can_select`, `can_enumerate` and `can_retry`. `requested` is null while preferences have not yet loaded. Availability is `initializing`, `available`, `unavailable`, `recovering` or `inactive`; it is independent of manual pause. `active` is null when no endpoint can be confirmed, including Unix backends that cannot identify their desktop-server route. An open Unix stream is not a measured end-to-end audio-health check. Windows reports the confirmed WASAPI endpoint ID and its display name when available.
 
-IDs are opaque, backend-scoped and case-sensitive. Never select by enumeration index or display name: names can repeat. Unsupported, invalid or failed requests must not trigger a fallback to another device. Requests use the existing bounded control transport; there is no background enumeration or polling added by these commands. An older engine cannot serve the new audio commands and needs an upgrade.
+IDs are opaque, backend-scoped and case-sensitive. Never select by enumeration index or display name: names can repeat. Unsupported, invalid or failed requests must not trigger a fallback to another device. Requests use the existing bounded control transport. Linux supervises its connection and route on a separate audio worker; status queries read the cached state. An older engine cannot serve the new audio commands and needs an upgrade.
 
 ## Linux/macOS helper controls
 
-`status --json` emits schema version 1 with `running`, `process_exists`, `paused`, `sound_pack`, `volume`, `packs` and `autostart`. A responsive daemon supplies the live playback fields; when stopped, pack and volume come from saved preferences and `paused` is false. A live process that does not answer is reported as `running: false, process_exists: true`. Invalid or unsupported live responses fail rather than being replaced with saved preferences. IPC requests have a three-second deadline.
+The macOS menu's **Check for updates** action runs `klicky update --check` on demand. It shows the CLI's version and installation-channel guidance without starting an update; an unavailable network or older CLI is reported in the menu. Playback controls remain available during the check.
+
+On Linux and macOS, plain `klicky status` shows `playback: running` or `playback: paused` with the confirmed pack and volume. Running describes the playback state. A muted volume or unavailable output can still leave the engine running. When stopped, the pack and volume are labeled as saved settings for the next start. If playback cannot be confirmed, the command shows `playback: unknown` and omits the pack and volume. A failed playback query after a successful responsiveness check also returns an error.
+
+`status --json` emits schema version 1 with `running`, `process_exists`, `paused`, `sound_pack`, `volume`, `packs` and `autostart`. Its initial responsiveness probe waits up to 200 milliseconds. A matching live reply is followed by a playback-state request with a three-second deadline; a failed, invalid or unsupported response to that request is an error rather than saved preferences. If the initial probe receives no matching reply, pack and volume come from saved preferences and `paused` is false. A live process that does not answer is reported as `running: false, process_exists: true`.
 
 `service autostart enable` and `service autostart disable` change login startup without starting, stopping or resuming the current daemon. Existing `service enable` and `service disable` keep their start/stop behavior.
 
@@ -98,7 +122,7 @@ Pause is independent of volume and login startup, and resets on a daemon restart
 
 | Command | What it does |
 |---|---|
-| `retry-audio` | Reopen the requested output, preserving its selection and manual pause. |
+| `retry-audio` | v0.7.0 reopens the default multimedia output. v0.8.0 reopens the requested output, preserving its selection and manual pause. |
 | `diagnostics` | Read aggregate input/playback counters. No typed text or microphone recording. |
 | `service start --paused` | Launch a new background desktop instance paused. Does not pause an existing one. |
 

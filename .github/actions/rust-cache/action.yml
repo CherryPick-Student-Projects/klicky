@@ -1,0 +1,51 @@
+name: Rust dependency cache
+description: Reuse CI compilation by platform, compiler, profile and lockfile
+inputs:
+  toolchain:
+    default: ''
+    description: Rust toolchain used by this job
+  bucket:
+    required: true
+    description: Separate build profile and flags, including static CRT packaging
+  lockfile:
+    default: Cargo.lock
+    description: Lockfile belonging to this workspace
+  target:
+    default: target
+    description: This workspace's build directory
+runs:
+  using: composite
+  steps:
+    - id: compiler
+      shell: bash
+      env:
+        TOOLCHAIN: ${{ inputs.toolchain }}
+      run: |
+        compiler=(rustc)
+        if [[ -n "$TOOLCHAIN" ]]; then compiler+=("+$TOOLCHAIN"); fi
+        revision=$("${compiler[@]}" -vV | awk '/^commit-hash:/ { print $2 }')
+        test -n "$revision"
+        printf 'revision=%s\n' "$revision" >> "$GITHUB_OUTPUT"
+    # Only trusted master pushes create reusable caches. PRs restore, never save.
+    - uses: actions/cache@v6
+      if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git/db
+          ${{ inputs.target }}/debug
+          ${{ inputs.target }}/release
+          ${{ inputs.target }}/x86_64-pc-windows-msvc
+        key: rust-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.bucket }}-${{ steps.compiler.outputs.revision }}-${{ hashFiles(inputs.lockfile, '.cargo/config*') }}
+        restore-keys: rust-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.bucket }}-${{ steps.compiler.outputs.revision }}-
+    - uses: actions/cache/restore@v6
+      if: github.event_name != 'push' || github.ref != 'refs/heads/master'
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git/db
+          ${{ inputs.target }}/debug
+          ${{ inputs.target }}/release
+          ${{ inputs.target }}/x86_64-pc-windows-msvc
+        key: rust-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.bucket }}-${{ steps.compiler.outputs.revision }}-${{ hashFiles(inputs.lockfile, '.cargo/config*') }}
+        restore-keys: rust-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.bucket }}-${{ steps.compiler.outputs.revision }}-

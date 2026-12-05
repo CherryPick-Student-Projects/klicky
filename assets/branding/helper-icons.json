@@ -1,0 +1,12 @@
+{
+  "sources": {
+    "klicky.png": "d22ca51a526c6e77813d7d649d09fcd8185519e43e8b94d7842c1b7e6bf88ca5",
+    "klicky-monochrome.svg": "71459da6cbd17f7b07a1184b3f06888e3ccacd4e1a0148a6ad1e270bfd38718a",
+    "klicky-menu-template@2x.png": "15b2b00a2ff2eae00fbc8ec3f1223101a62dd80aaa10d4b058091635f8271143"
+  },
+  "generated": {
+    "klicky-tray-32.argb": "79461eb13bc5a2d1854c3aab983c11bb0fcffb574614f364c034325589794f85",
+    "klicky-tray-64.argb": "f1f0a1fc52981f2bacde88f8a29e09b8a46f0429344ec84758329a001d74e258"
+  },
+  "pixel_format": "ARGB32, network byte order"
+}

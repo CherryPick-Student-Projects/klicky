@@ -12,12 +12,97 @@ my-pack/
 └── sound.ogg
 ```
 
-Install a pack by copying its directory into the Klicky sound directory:
+Install a pack by copying its directory into your user sound directory, then select it. The steps below use a pack folder named `my-pack` in the current directory.
+
+### Linux
+
+Klicky uses `$XDG_CONFIG_HOME/klicky/sounds`, normally `~/.config/klicky/sounds`:
 
 ```bash
-cp -R my-pack ~/.config/klicky/sounds/
-klicky switch my-pack
+sounds="${XDG_CONFIG_HOME:-$HOME/.config}/klicky/sounds"
+if [ -e "$sounds/my-pack" ] || [ -L "$sounds/my-pack" ]; then
+    printf '%s\n' 'my-pack already exists; follow "Update a custom pack" below.'
+else
+    mkdir -p "$sounds" && cp -R my-pack "$sounds/" && klicky switch my-pack
+fi
 ```
+
+### macOS
+
+```bash
+sounds="$HOME/Library/Application Support/klicky/sounds"
+if [ -e "$sounds/my-pack" ] || [ -L "$sounds/my-pack" ]; then
+    printf '%s\n' 'my-pack already exists; follow "Update a custom pack" below.'
+else
+    mkdir -p "$sounds" && cp -R my-pack "$sounds/" && klicky switch my-pack
+fi
+```
+
+### Windows (PowerShell)
+
+Choose the setup block for your installation before running the shared copy commands.
+
+**Standalone installer, portable or Scoop:** these use `%LOCALAPPDATA%\Klicky\sounds`. Set `$klicky` to the CLI for your install method:
+
+```powershell
+$klicky = Join-Path $env:LOCALAPPDATA 'Programs\Klicky\klicky.exe'  # standalone installer (works without PATH)
+# $klicky = 'klicky'                                              # Scoop
+# $klicky = '.\klicky.exe'                                        # portable copy, run from its folder
+$sounds = Join-Path $env:LOCALAPPDATA 'Klicky\sounds'
+```
+
+**Microsoft Store:** for a new Store installation, use this setup block instead:
+
+```powershell
+$klicky = 'klicky'
+$sounds = Join-Path $env:LOCALAPPDATA 'Packages\MuneerAlam.Klicky_zj8ab2whxa2g0\LocalCache\Local\Klicky\sounds'
+```
+
+Store Reset and uninstall delete this [package-private folder](WINDOWS.md#files-and-custom-sounds), so back up your custom packs first. Existing standalone data can remain in the shared folder when switching installation methods; see that guide before choosing the path.
+
+With `$klicky` and `$sounds` set by the matching block above, copy the pack and select it. This block keeps your chosen sounds path:
+
+```powershell
+$destination = Join-Path $sounds 'my-pack'
+if (Test-Path -LiteralPath $destination -ErrorAction Stop) {
+    Write-Warning 'my-pack already exists; follow "Update a custom pack" below.'
+} else {
+    New-Item -ItemType Directory -Force -Path $sounds -ErrorAction Stop | Out-Null
+    Copy-Item -Recurse -LiteralPath '.\my-pack' -Destination $sounds -ErrorAction Stop
+    & $klicky switch my-pack
+}
+```
+
+### Remove a custom pack
+
+Switch to another pack first, and delete your pack's folder only if the switch succeeds. `klicky list` shows the available names. Never delete bundled or package-managed packs.
+
+Linux:
+
+```bash
+klicky switch eg-oreo && rm -r -- "${XDG_CONFIG_HOME:-$HOME/.config}/klicky/sounds/my-pack"
+```
+
+macOS:
+
+```bash
+klicky switch eg-oreo && rm -r -- "$HOME/Library/Application Support/klicky/sounds/my-pack"
+```
+
+Windows, with `$klicky` and `$sounds` set as above:
+
+```powershell
+& $klicky switch eg-oreo
+if ($? -and $LASTEXITCODE -eq 0) {
+    Remove-Item -Recurse -LiteralPath (Join-Path $sounds 'my-pack')
+} else {
+    Write-Warning 'Switch failed; my-pack was not removed.'
+}
+```
+
+### Update a custom pack
+
+Back up the old custom pack, remove it using the steps above, then copy the new version and switch back to it. The installation examples refuse an existing `my-pack` destination so that copying cannot merge into it, overwrite its files or leave stale files behind.
 
 Linux distribution packages can install shared packs under `/usr/share/klicky/sounds`. User packs take precedence over system packs with the same directory name. This allows local customization without modifying package-managed files.
 
@@ -46,7 +131,28 @@ Each value contains:
 [start time in milliseconds, duration in milliseconds]
 ```
 
-Ranges outside the decoded audio length are safely truncated or skipped.
+### Range validation and platform limits
+
+Both loaders clip a duration that extends beyond the available audio, but they do not accept every invalid definition in the same way. These rules apply to v0.8.0 and current source:
+
+| Definition | Linux/macOS | Windows |
+| --- | --- | --- |
+| Start is inside the audio; duration extends past its end | Clip to the available audio | Clip to the available audio |
+| Start is at or beyond the end of the audio | Skip that key definition | Reject the pack |
+| Duration produces an empty slice while the start is inside the audio | Can retain an empty, silent slice | Reject the pack |
+
+For a recording exactly 1,000 ms long, `"KeyA": [100, 120]` selects a valid slice, and `[900, 200]` is clipped at the recording's end. `[1100, 120]` is rejected on Windows and skipped on Linux/macOS. Do not rely on skipped or empty definitions: give every intended key a nonempty range inside the recording.
+
+Windows also requires mono or stereo audio with a sample rate from 8 to 192 kHz, inclusive, plus:
+
+- Between 1 and 512 entries in `defines`, with each key name between 1 and 64 bytes.
+- At most 1 MiB of JSON and 32 MiB of compressed audio.
+- At most 256 MiB of decoded 16-bit PCM, and a separate 256 MiB limit on the combined prepared key slices. Overlapping ranges count toward the prepared total each time they are copied.
+- One complete Vorbis OGG stream with valid page structure, checksums and an end-of-stream marker; malformed, truncated or chained streams are rejected.
+
+The Linux/macOS loader does not currently enforce these Windows preparation limits or the same container-integrity checks. Keep custom recordings small and verify the pack on each platform you intend to support.
+
+Selecting a pack while the engine is stopped can save the folder choice without loading its audio. A successful offline `klicky switch` is therefore not a validation result; use the [foreground validation steps](#validate-a-pack) below.
 
 ## Supported key names
 

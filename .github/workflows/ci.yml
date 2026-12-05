@@ -2,6 +2,13 @@ name: CI
 
 on:
   workflow_call:
+    inputs:
+      release:
+        type: boolean
+        default: false
+  workflow_dispatch:
+  schedule:
+    - cron: '41 4 * * 2'
   push:
     branches: [master]
   pull_request:
@@ -17,9 +24,34 @@ jobs:
   scope:
     uses: ./.github/workflows/ci-scope.yml
 
+  linux-tray:
+    needs: scope
+    if: needs.scope.outputs.tray != 'false'
+    name: Optional Linux tray (Rust 1.87)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install helper toolchain
+        run: rustup toolchain install 1.87.0 --profile minimal --component rustfmt --component clippy
+      - uses: ./.github/actions/rust-cache
+        if: inputs.release != true
+        with:
+          toolchain: 1.87.0
+          bucket: linux-tray-checks
+          lockfile: packaging/linux-tray/Cargo.lock
+          target: packaging/linux-tray/target
+      - name: Build, test and lint optional helper
+        run: |
+          cargo +1.87.0 fmt --manifest-path packaging/linux-tray/Cargo.toml --check
+          cargo +1.87.0 build --locked --manifest-path packaging/linux-tray/Cargo.toml
+          cargo +1.87.0 test --locked --manifest-path packaging/linux-tray/Cargo.toml
+          cargo +1.87.0 clippy --locked --manifest-path packaging/linux-tray/Cargo.toml --all-targets -- -D warnings
+          python3 -m py_compile scripts/install-linux-tray.py
+
   omarchy-plugin:
     needs: scope
-    if: needs.scope.outputs.native != 'false'
+    if: needs.scope.outputs.omarchy != 'false'
     name: Omarchy plugin export
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -38,10 +70,11 @@ jobs:
           name: klicky-bar-development-candidate
           path: ${{ runner.temp }}/klicky-bar/
           if-no-files-found: error
+          retention-days: ${{ github.event_name == 'pull_request' && 3 || 14 }}
 
   macos-installation:
     needs: scope
-    if: needs.scope.outputs.native != 'false'
+    if: needs.scope.outputs.macos_lifecycle != 'false'
     name: macOS lifecycle (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
@@ -51,6 +84,10 @@ jobs:
         os: [macos-15, macos-15-intel]
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/rust-cache
+        if: inputs.release != true
+        with:
+          bucket: macos-source-lifecycle
       - name: Install the native app and menu helper
         run: |
           uname -sm
@@ -84,7 +121,7 @@ jobs:
 
   powershell:
     needs: scope
-    if: needs.scope.outputs.native != 'false'
+    if: needs.scope.outputs.powershell != 'false'
     name: PowerShell syntax
     runs-on: windows-latest
     steps:
@@ -93,7 +130,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          foreach ($file in Get-ChildItem -Path scripts,src/update -Filter '*.ps1') {
+          foreach ($file in Get-ChildItem -Path scripts,src/update,tools/windows-qualification -Filter '*.ps1') {
             $tokens = $null
             $errors = $null
             $null = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$errors)
@@ -104,6 +141,7 @@ jobs:
     needs: scope
     if: ${{ !cancelled() }}
     name: ${{ matrix.os }}
+    timeout-minutes: 15
     # Keep required names without queueing a macOS VM for prose/website edits.
     runs-on: ${{ needs.scope.outputs.native == 'false' && 'ubuntu-latest' || matrix.os }}
     strategy:
@@ -123,10 +161,14 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y shellcheck
       - name: Install Linux dependencies
         if: matrix.os == 'ubuntu-latest' && needs.scope.outputs.native == 'true'
-        run: sudo apt-get install -y libasound2-dev
+        run: sudo apt-get install -y libasound2-dev libpulse-dev
       - name: Install Rust components
         if: matrix.os == 'ubuntu-latest' || needs.scope.outputs.native == 'true'
         run: rustup component add clippy rustfmt
+      - uses: ./.github/actions/rust-cache
+        if: needs.scope.outputs.native == 'true' && inputs.release != true
+        with:
+          bucket: native-checks
       - name: Check formatting
         if: matrix.os == 'ubuntu-latest'
         run: cargo fmt --check
@@ -134,10 +176,19 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: |
           python3 scripts/check-docs.py
-          python3 -B -m unittest scripts/test_check_docs.py scripts/test_ci_scope.py
+          python3 -B -m unittest scripts/test_check_docs.py scripts/test_ci_scope.py scripts/test_helper_icons.py scripts/test_omarchy_controller.py
       - name: Check Linux installer lifecycle
         if: matrix.os == 'ubuntu-latest'
         run: python3 -B -m unittest scripts/test_install_lifecycle.py
+      - name: Check i3blocks block
+        if: matrix.os == 'ubuntu-latest'
+        run: python3 -B -m unittest scripts/test_i3blocks_module.py
+      - name: Check Waybar module
+        if: matrix.os == 'ubuntu-latest'
+        run: python3 -B -m unittest scripts/test_waybar_module.py
+      - name: Check Polybar module
+        if: matrix.os == 'ubuntu-latest'
+        run: python3 -B -m unittest scripts/test_polybar_module.py
       - name: Check shell scripts
         if: matrix.os == 'ubuntu-latest'
         run: |

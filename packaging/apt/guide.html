@@ -182,6 +182,15 @@
             and <a href="#scoop">Scoop</a> packages are available.
             Chocolatey and Cargo installation are not published.
           </p>
+          <p>
+            These release downloads are <strong>v0.8.0</strong>, with remembered
+            audio outputs on Linux, macOS and Windows, matching desktop controls,
+            and stable Klicky branding. An optional source-built Linux tray and
+            Waybar/i3blocks adapters are also available.
+            <a href="https://github.com/Muneer320/klicky/releases/tag/v0.8.0">Release notes and qualification limits</a>
+            describe the tested coverage. Package-manager updates can arrive later;
+            check <code>klicky --version</code> after installation.
+          </p>
         </section>
         <section id="installation">
           <p class="eyebrow">Choose a doorway</p>
@@ -219,7 +228,7 @@
             The helper verifies the pinned APT key or Arch release checksum,
             installs the package and sounds, and enables/starts the systemd user
             service. Use a terminal with curl; APT setup installs GnuPG if
-            missing. Debian packages need glibc 2.39+, libasound2t64, systemd
+            missing. Debian packages need glibc 2.39+, libasound2t64, libpulse0, systemd
             and udev.
           </p>
           <p>
@@ -248,12 +257,12 @@ systemctl --user enable --now klicky.service</code></pre>
               additionally handles key/checksum verification.
             </p>
             <pre><code># Ubuntu / compatible Debian
-curl -fL --retry 2 -o klicky.deb https://klicky.muneer320.tech/pool/main/k/klicky/klicky_0.7.0-1_amd64.deb
+curl -fL --retry 2 -o klicky.deb https://klicky.muneer320.tech/pool/main/k/klicky/klicky_0.8.0-1_amd64.deb
 sudo apt install ./klicky.deb
 systemctl --user enable --now klicky.service
 
 # Arch / Omarchy
-curl -fL --retry 2 -o klicky.pkg.tar.zst https://github.com/Muneer320/klicky/releases/download/v0.7.0/klicky-0.7.0-1-x86_64.pkg.tar.zst
+curl -fL --retry 2 -o klicky.pkg.tar.zst https://github.com/Muneer320/klicky/releases/download/v0.8.0/klicky-0.8.0-1-x86_64.pkg.tar.zst
 sudo pacman -U ./klicky.pkg.tar.zst
 systemctl --user enable --now klicky.service</code></pre>
           </details>
@@ -271,8 +280,10 @@ systemctl --user enable --now klicky.service</code></pre>
 cd klicky
 ./scripts/install-linux.sh</code></pre>
           <p>
-            Checkouts need Rust 1.87+, Git, a compiler, pkg-config and ALSA
-            headers (libasound2-dev on Ubuntu/Debian; alsa-lib-devel on Fedora).
+            Checkouts need Rust 1.87+, Git, a compiler, pkg-config, ALSA
+            headers (libasound2-dev on Ubuntu/Debian; alsa-lib-devel on Fedora),
+            and PulseAudio client development files (libpulse-dev on
+            Ubuntu/Debian; pulseaudio-libs-devel on Fedora).
             For non-systemd setup or source-to-package migration, see
             <a
               href="https://github.com/Muneer320/klicky/blob/master/docs/INSTALLATION.md#linux-from-source"
@@ -307,8 +318,9 @@ cd klicky
 omarchy plugin remove io.github.muneer320.klicky-bar</code></pre>
           <p>
             Removing the plugin keeps the engine and your sound settings.
-            Audio currently follows the system output; selecting a separate
-            device for Klicky is planned.
+            Klicky v0.8.0 adds Audio output selection, availability
+            and Retry audio with the matching running engine. Follow the system
+            default or remember an output for Klicky alone; Retry keeps Pause set.
           </p>
         </section>
         <section id="macos">
@@ -332,10 +344,11 @@ omarchy plugin remove io.github.muneer320.klicky-bar</code></pre>
           </p>
           <div class="note">
             <p>
-              Grant Accessibility to
+              If ordinary keys are silent, allow
               <strong><code>~/.local/bin/klicky</code></strong> in System
-              Settings → Privacy &amp; Security → Accessibility. Setup opens the
-              pane, shows the installed file and retries while you approve it.
+              Settings → Privacy &amp; Security → Input Monitoring. If macOS asks
+              for Accessibility or Device Control and Data Access, use that same
+              file. Setup shows the installed file and retries startup.
             </p>
           </div>
           <p>Skip the helper:</p>
@@ -346,13 +359,17 @@ omarchy plugin remove io.github.muneer320.klicky-bar</code></pre>
           <p>
             The menu offers Pause/Resume, volume, sound packs, engine start/stop
             and login startup. Quitting the helper closes the menu, not the daemon.
+            Klicky v0.8.0 offers Audio Output: follow the system
+            default or remember a device, inspect availability and retry audio
+            while keeping Pause set. These controls require the matching running
+            engine; they do not change other applications' routing.
           </p>
         </section>
         <section id="homebrew">
           <h2>Homebrew on macOS.</h2>
           <p>On <strong>Apple Silicon</strong>, with Homebrew and Apple Command Line Tools installed:</p>
           <pre><code>brew install muneer320/tap/klicky &amp;&amp; brew services start muneer320/tap/klicky &amp;&amp; klicky service enable</code></pre>
-          <p>The tap builds the app, sounds and menu helper from source. Grant Accessibility to the actual binary shown by <code>brew info klicky</code>, then run <code>klicky service start</code>. To omit the menu, leave out <code>brew services start muneer320/tap/klicky</code>.</p>
+          <p>The tap builds the app, sounds and menu helper from source. Check Input Monitoring for the actual binary shown by <code>brew info klicky</code>, then run <code>klicky service start</code>. To omit the menu, leave out <code>brew services start muneer320/tap/klicky</code>.</p>
           <p>Intel Macs use the <a href="#macos">one-line source installer</a>. Klicky still supports Intel; Homebrew has <a href="https://docs.brew.sh/Support-Tiers#future-macos-support">ended its supported Intel coverage</a>. Remove a previous source installation without purge before switching. Keep one installation and one menu helper.</p>
           <details><summary>Update or remove Homebrew Klicky</summary>
             <p>Update:</p>
@@ -410,12 +427,12 @@ klicky service start</code></pre>
           <p>
             Download the
             <a
-              href="https://github.com/Muneer320/klicky/releases/download/v0.7.0/klicky-0.7.0-windows-x64-setup.exe"
+              href="https://github.com/Muneer320/klicky/releases/download/v0.8.0/klicky-0.8.0-windows-x64-setup.exe"
               >setup EXE</a
             >
             or
             <a
-              href="https://github.com/Muneer320/klicky/releases/download/v0.7.0/klicky-0.7.0-windows-x64.zip"
+              href="https://github.com/Muneer320/klicky/releases/download/v0.8.0/klicky-0.8.0-windows-x64.zip"
               >portable ZIP</a
             >. For portable use, extract everything into a stable folder and
             open <code>klicky-desktop.exe</code>. Keep both executables, sounds
@@ -467,9 +484,10 @@ klicky volume 0.5</code></pre>
           <h2>CLI reference.</h2>
           <p>
             Common commands below work on Unix and Windows. Microsoft Store and
-            Scoop expose <code>klicky</code> in a new terminal. For the standalone
-            installer, use the path above; portable copies use <code>.\klicky.exe</code>
-            from their folder. Standalone setup does not add the CLI to PATH.
+            Scoop expose <code>klicky</code> in a new terminal. The v0.8.0 standalone
+            installer adds the CLI to your user PATH; open a new terminal or use
+            the full path above. Older v0.7.0 installers do not add it to PATH.
+            Portable copies use <code>.\klicky.exe</code> from their folder.
           </p>
           <div
             class="table-scroll"
@@ -660,11 +678,24 @@ volume = 0.8</code></pre>
   },
   "name": "My Pack"
 }</code></pre>
-          <p>Copy it into your sounds folder, then select it:</p>
-          <pre><code># Linux example; use the corresponding macOS/Windows path above.
-mkdir -p ~/.config/klicky/sounds
-cp -R my-pack ~/.config/klicky/sounds/
-klicky switch my-pack</code></pre>
+          <p>
+            Use your own keyboard recordings or something else entirely, such
+            as a cat meow. For a new Linux pack, copy it without overwriting an
+            existing pack, then select it only if the copy succeeds:
+          </p>
+          <pre><code>sounds="${XDG_CONFIG_HOME:-$HOME/.config}/klicky/sounds"
+if [ -e "$sounds/my-pack" ] || [ -L "$sounds/my-pack" ]; then
+  printf '%s\n' 'my-pack already exists; back it up before replacing it.'
+else
+  mkdir -p "$sounds" &amp;&amp;
+    cp -R ./my-pack "$sounds/" &amp;&amp;
+    klicky switch my-pack
+fi</code></pre>
+          <p>
+            The <a href="https://github.com/Muneer320/klicky/blob/master/docs/SOUND_PACKS.md#directory-layout">platform-specific guide</a>
+            covers macOS, standalone Windows and Store data paths, backups,
+            updates and safe removal. The folder name is the CLI pack name.
+          </p>
           <p>
             A malformed or undecodable pack leaves the current one active.
             Include common keys, avoid clipping and redistribute only recordings
@@ -713,11 +744,14 @@ klicky switch my-pack</code></pre>
               </thead>
               <tbody>
                 <tr>
-                  <td>Linux/macOS</td>
-                  <td>
-                    Unix daemon, channels, Unix socket IPC; systemd/launchd.
-                  </td>
-                  <td>Rodio MixerDeviceSink.</td>
+                  <td>Linux</td>
+                  <td>Unix daemon, bounded socket IPC; user systemd.</td>
+                  <td>Rodio mixing with PulseAudio/PipeWire-Pulse routing; ALSA-only system-default fallback.</td>
+                </tr>
+                <tr>
+                  <td>macOS</td>
+                  <td>Unix daemon, bounded socket IPC; user LaunchAgent.</td>
+                  <td>Rodio mixing with a native Core Audio CPAL renderer.</td>
                 </tr>
                 <tr>
                   <td>Windows</td>
@@ -751,7 +785,7 @@ klicky switch my-pack</code></pre>
             download files; the running app needs no cloud service.
           </p>
           <p>
-            Global keyboard access is sensitive. macOS requires Accessibility;
+            Global keyboard access is sensitive. macOS uses Input Monitoring and may request additional keyboard-access permission;
             Linux uses a keyboard-only udev rule; Windows receives passive Raw
             Input without elevation. Grant access only to software you trust. Do
             not make input devices world-readable.
@@ -821,8 +855,8 @@ journalctl --user -u klicky.service -n 50 --no-pager</code></pre>
             <details>
               <summary>macOS input or missing menu</summary>
               <p>
-                Grant Accessibility to the installed
-                <code>~/.local/bin/klicky</code>, not a development copy. Then
+                Check Input Monitoring for the installed
+                <code>~/.local/bin/klicky</code> and any additional macOS prompt. Then
                 stop/start its service. Inspect daemon and helper separately:
               </p>
               <pre><code>~/.local/bin/klicky service status
@@ -938,7 +972,7 @@ systemctl --user start klicky.service</code></pre>
             For Arch, install the newer release package instead of the APT
             command. For source installs, rerun the download installer or update
             the checkout and rerun the platform scripts, including the macOS
-            helper. Check Accessibility again if replacement stops macOS input.
+            helper. Check Input Monitoring and any additional macOS permission again if replacement stops input.
           </p>
           <p>
             Microsoft Store manages updates for its copy. For standalone Windows setup, run the newer installer. It verifies shutdown and preserves
@@ -979,7 +1013,7 @@ systemctl --user start klicky.service</code></pre>
             source/key and supported Omarchy control. Other signed-in users must
             stop packaged copies first. macOS unloads daemon/helper and removes
             their binaries, LaunchAgents and menu images. Rust and Apple tools
-            remain; Accessibility permission can be removed manually.
+            remain; macOS keyboard-access permissions can be removed manually.
           </p>
           <h3>Windows installer setup</h3>
           <div class="command">

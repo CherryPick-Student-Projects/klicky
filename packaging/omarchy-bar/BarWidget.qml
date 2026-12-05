@@ -87,14 +87,14 @@ Ui.BarWidget {
     executable: root.setting("executable", "klicky")
     panelOpen: popup.opened
   }
-  Ui.WidgetButton {
+  Ui.BarIconButton {
     id: button
     anchors.fill: parent
     bar: root.bar
-    text: "󰌌"
-    active: engineController.known && engineController.running && !engineController.paused
+    iconComponent: Component { KlickyIcon { color: button.active && button.useActiveColor ? button.activeColor : button.foreground } }
+    active: engineController.known && engineController.running && !engineController.paused && !engineController.audioUnavailable
     dimmed: !active
-    tooltipText: "Klicky Bar · " + (!engineController.known ? "Check engine" : !engineController.running ? "Stopped" : engineController.paused ? "Paused" : "Ready")
+    tooltipText: "Klicky Bar · " + (!engineController.known ? "Check engine" : !engineController.running ? "Stopped" : engineController.paused ? "Paused" : engineController.audioUnavailable ? "Audio unavailable" : "Ready")
     onPressed: function(mouseButton) {
       if (mouseButton === Qt.LeftButton || mouseButton === Qt.RightButton) root.toggle()
     }
