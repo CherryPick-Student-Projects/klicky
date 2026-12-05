@@ -124,7 +124,16 @@ Pause is independent of volume and login startup, and resets on a daemon restart
 |---|---|
 | `retry-audio` | v0.7.0 reopens the default multimedia output. v0.8.0 reopens the requested output, preserving its selection and manual pause. |
 | `diagnostics` | Read aggregate input/playback counters. No typed text or microphone recording. |
+| `validate-pack DIRECTORY` | Unreleased: v0.8.0 does not include it, so a released install reports an unknown subcommand. Check a sound-pack folder (`config.json` and `sound.ogg`) with the same bounded loader the app uses. Prints a plain success line, or exits nonzero with the error. It works with Klicky stopped and does not open audio, capture keys, change settings or modify the pack. |
 | `service start --paused` | Launch a new background desktop instance paused. Does not pause an existing one. |
+
+Unreleased: this example works only on a source build until a release includes `validate-pack`.
+
+```powershell
+klicky validate-pack "C:\Users\me\My Sounds\my-pack"
+```
+
+Success means the pack loaded and decoded within the existing limits; it says nothing about how it sounds or about audio output hardware.
 
 Windows foreground `start` also accepts:
 
