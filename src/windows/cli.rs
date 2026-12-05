@@ -1,3 +1,4 @@
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use anyhow::{bail, Context, Result};
@@ -7,6 +8,7 @@ use super::control::{Client, ControlError, COMMAND_TIMEOUT};
 use super::protocol::{Command, Outcome, Snapshot};
 use super::runtime::Options;
 use super::{ConfigStore, InstanceOwner, Paths};
+use crate::soundpack::SoundPack;
 
 #[derive(Parser)]
 #[command(
@@ -50,6 +52,11 @@ enum Commands {
     Stop,
     /// List installed and user sound packs
     List,
+    /// Check a sound-pack directory without starting Klicky or changing settings
+    ValidatePack {
+        /// Directory containing config.json and sound.ogg
+        directory: PathBuf,
+    },
     /// Activate a pack, or save it for next start when no instance exists
     Switch { name: String },
     /// Set volume between 0.0 and 1.0
@@ -131,6 +138,7 @@ pub fn run() -> Result<()> {
             }
             Ok(())
         }
+        Commands::ValidatePack { directory } => validate_pack(&directory),
         Commands::Status => match Client::current()?.command(Command::Status {}, deadline()) {
             Ok(reply) => print_outcome(reply.response.outcome),
             Err(ControlError::Absent) => {
@@ -169,6 +177,17 @@ pub fn run() -> Result<()> {
         Commands::RetryAudio => live(Command::RetryAudio {}),
         Commands::Service { action } => service(action),
     }
+}
+
+/// Offline check: no instance, audio output, keyboard capture or configuration is involved.
+fn validate_pack(directory: &Path) -> Result<()> {
+    if !directory.is_dir() {
+        bail!("{} is not a directory", directory.display());
+    }
+    SoundPack::load_bounded(directory, &|| false)
+        .with_context(|| format!("sound pack {} is not valid", directory.display()))?;
+    println!("Sound pack is valid: {}", directory.display());
+    Ok(())
 }
 
 fn audio(action: crate::audio::AudioCommand) -> Result<()> {
