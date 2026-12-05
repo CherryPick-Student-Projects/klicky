@@ -41,7 +41,12 @@ The pinned resvg exporter uses the colour mark for PNG/ICO and the monochrome ma
 python -B scripts/check-website.py --serve
 ```
 
-Open the printed URL. It serves real pages/assets/scripts, not installers or placeholder package downloads. Stop with Ctrl+C.
+Open the printed URL. The preview stages pages, assets and install/remove scripts
+with the publisher's `copy_site_assets` function, serving the same files at `/`
+and `/klicky/`. Unknown paths return the branded page with HTTP 404 status;
+the 404 page's root-relative links work in this preview. Signed archive/package
+downloads are not staged, and no installer is executed. Restart the preview after
+editing templates or assets to refresh its staged copy. Stop with Ctrl+C.
 
 ```bash
 python -B scripts/check-docs.py

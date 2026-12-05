@@ -17,6 +17,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Reuse the publisher's staged website files for local previews, including root and `/klicky/` routes and the branded HTTP 404 page ([#307](https://github.com/Muneer320/klicky/pull/307), related to [#254](https://github.com/Muneer320/klicky/issues/254)).
+
 - Ask authors of app or website UI changes to include screenshots or a short recording in the pull request description, with platform context and clearly labelled previews ([#294](https://github.com/Muneer320/klicky/pull/294)).
 - Keep published benchmark evidence focused on aggregate measurements and reproducible methodology (part of [#254](https://github.com/Muneer320/klicky/issues/254))
 - Use a single contribution workflow and retire automated cross-repository integration while retaining the contribution board ([#290](https://github.com/Muneer320/klicky/issues/290))

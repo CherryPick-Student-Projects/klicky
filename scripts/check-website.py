@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Optional browser check: pip install playwright; playwright install chromium.
 
-Renders the real APT template at /klicky/ without signing or publishing anything.
+Renders the real APT template at / and /klicky/ without signing or publishing anything.
 Screenshots go to ignored target/website-review/. No production dependencies.
 """
 import importlib.util
 import mimetypes
 import sys
+import tempfile
+from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
@@ -25,36 +27,26 @@ PAGE = apt.render_index(
 
 
 class Preview(BaseHTTPRequestHandler):
+    def __init__(self, *args, directory: Path, **kwargs):
+        self.directory = directory.resolve()
+        super().__init__(*args, **kwargs)
+
     def do_GET(self):
         path = unquote(urlsplit(self.path).path)
-        content = PAGE
-        content_type = "text/html; charset=utf-8"
-        if path != "/klicky/":
-            asset = None
-            if path in ("/klicky/guide.html", "/klicky/privacy.html",
-                        "/klicky/sitemap.xml", "/klicky/robots.txt"):
-                asset = ROOT / "packaging/apt" / path.rsplit("/", 1)[1]
-            elif path in ("/klicky/install.sh", "/klicky/install.ps1",
-                        "/klicky/uninstall.sh", "/klicky/uninstall.ps1"):
-                asset = ROOT / "scripts" / path.rsplit("/", 1)[1]
-            elif path in ("/klicky/assets/social-preview.png", "/klicky/assets/social-preview.jpg"):
-                asset = ROOT / "assets/branding" / path.rsplit("/", 1)[1]
-            elif path.startswith("/klicky/assets/branding/"):
-                folder = (ROOT / "assets/branding").resolve()
-                candidate = (folder / path.removeprefix("/klicky/assets/branding/")).resolve()
-                if candidate.is_relative_to(folder):
-                    asset = candidate
-            elif path.startswith("/klicky/assets/"):
-                folder = (ROOT / "assets/website").resolve()
-                candidate = (folder / path.removeprefix("/klicky/assets/")).resolve()
-                if candidate.is_relative_to(folder):
-                    asset = candidate
-            if asset is None or not asset.is_file():
-                self.send_error(404)
-                return
-            content = asset.read_bytes()
-            content_type = mimetypes.guess_type(asset)[0] or "application/octet-stream"
-        self.send_response(200)
+        if path == "/klicky" or path.startswith("/klicky/"):
+            path = path.removeprefix("/klicky")
+        asset = (self.directory / path.lstrip("/")).resolve()
+        if asset == self.directory:
+            asset /= "index.html"
+        status = 200
+        if not asset.is_relative_to(self.directory) or not asset.is_file():
+            asset = self.directory / "404.html"
+            status = 404
+        content = asset.read_bytes()
+        content_type = mimetypes.guess_type(asset)[0] or "application/octet-stream"
+        if asset.suffix == ".html":
+            content_type += "; charset=utf-8"
+        self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(content)))
         self.end_headers()
@@ -65,14 +57,23 @@ class Preview(BaseHTTPRequestHandler):
 
 
 def main():
+    with tempfile.TemporaryDirectory(prefix="klicky-website-") as directory:
+        site = Path(directory)
+        apt.copy_site_assets(site)
+        (site / "index.html").write_bytes(PAGE)
+        check_site(site)
+
+
+def check_site(site: Path):
     output = ROOT / "target/website-review"
     output.mkdir(parents=True, exist_ok=True)
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Preview)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Preview, directory=site))
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
         if "--serve" in sys.argv:
             print(f"Preview: http://127.0.0.1:{server.server_port}/klicky/", flush=True)
+            print(f"Root layout: http://127.0.0.1:{server.server_port}/", flush=True)
             print("Press Ctrl+C to stop. Media and installer scripts are served; archive downloads are not.", flush=True)
             try:
                 thread.join()
