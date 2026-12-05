@@ -16,6 +16,11 @@ Item {
   property var packs: []
   property string error: ""
   property string actionError: ""
+  property bool checkingUpdates: false
+  property string updateResult: ""
+  property string updateError: ""
+  property string updateExecutable: ""
+  property bool updateOverflow: false
   property bool actionInFlight: false
   property bool statusInFlight: false
   property bool awaitingConfirmation: false
@@ -43,6 +48,10 @@ Item {
     pendingActions = []
     known = false
     clearAudio()
+    updateResult = ""
+    updateError = ""
+    updateExecutable = ""
+    if (checkingUpdates) updateCheck.running = false
     Qt.callLater(root.refresh)
   }
   onPanelOpenChanged: if (panelOpen) { forceOutputs = true; refresh() }
@@ -58,6 +67,44 @@ Item {
 
   function bounded(args, limit) {
     return ["timeout", "--kill-after=1s", limit, executable].concat(args)
+  }
+
+  function checkForUpdates() {
+    if (checkingUpdates) return false
+    updateResult = ""
+    updateError = ""
+    updateOverflow = false
+    updateCheck.output = ""
+    updateCheck.diagnostic = ""
+    updateExecutable = executable
+    checkingUpdates = true
+    updateCheck.command = bounded(["update", "--check"], "25s")
+    updateCheck.running = true
+    return true
+  }
+
+  function boundUpdateOutput(text) {
+    if (updateCheck.running && !updateOverflow && text.length > 4096) {
+      updateOverflow = true
+      updateCheck.running = false
+    }
+  }
+
+  function acceptUpdate(output, diagnostic, code) {
+    checkingUpdates = false
+    if (updateExecutable !== executable) return
+    const summary = output.trim()
+    if (updateOverflow || output.length > 4096 || diagnostic.length > 4096) {
+      updateError = "update.invalid"
+    } else if (code === 124 || code === 137) {
+      updateError = "update.timeout"
+    } else if (code !== 0) {
+      updateError = /unrecognized subcommand ['"]update['"]/i.test(diagnostic) ? "update.older" : "update.failed"
+    } else if (!/^Installed: [^\n]+\nLatest stable: [^\n]+\nInstallation: [^\n]+\n\S/.test(summary)) {
+      updateError = "update.invalid"
+    } else {
+      updateResult = summary
+    }
   }
 
   function acceptStatus(text, code) {
@@ -236,6 +283,27 @@ Item {
     onTriggered: root.refresh()
   }
   Timer { id: afterAction; interval: 50; onTriggered: root.refresh() }
+  Process {
+    id: updateCheck
+    // A streaming collector can retain its previous text when a stream is silent.
+    property string output: ""
+    property string diagnostic: ""
+    stdout: StdioCollector {
+      waitForEnd: false
+      onTextChanged: {
+        updateCheck.output = text
+        root.boundUpdateOutput(text)
+      }
+    }
+    stderr: StdioCollector {
+      waitForEnd: false
+      onTextChanged: {
+        updateCheck.diagnostic = text
+        root.boundUpdateOutput(text)
+      }
+    }
+    onExited: function(code) { root.acceptUpdate(output, diagnostic, code) }
+  }
   Process {
     id: audioQuery
     stdout: StdioCollector { id: audioOutput; waitForEnd: false; onTextChanged: root.boundAudioOutput(text) }

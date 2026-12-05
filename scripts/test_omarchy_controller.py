@@ -13,6 +13,42 @@ ROOT = Path(__file__).resolve().parent.parent
 
 class ControllerTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("quickshell"), "requires the Omarchy Quickshell runtime")
+    def test_update_checks_are_explicit_and_independent_of_playback(self):
+        with tempfile.TemporaryDirectory(prefix="klicky-update-qml-") as directory:
+            root = Path(directory)
+            controller = root / "controller"
+            controller.mkdir()
+            for name in ("Controller.qml", "Audio.js"):
+                shutil.copy2(ROOT / "packaging/omarchy-bar" / name, controller / name)
+            shutil.copy2(ROOT / "scripts/fixtures/omarchy-update.qml", root / "shell.qml")
+            cli = root / "fixture-cli"
+            cli.write_text(f"#!{sys.executable}\n" + (ROOT / "scripts/fixtures/omarchy-cli.py").read_text())
+            cli.chmod(0o700)
+            state = json.dumps(dict(schema_version=1, running=True, process_exists=True,
+                                    paused=True, autostart=True, volume=0.1,
+                                    sound_pack="eg-oreo", packs=["eg-oreo"]))
+            (root / "state.json").write_text(state)
+            modes = ["current", "offline", "oversize", "stalled", "available", "older",
+                     "invalid", "oversize_stderr", "current"]
+            (root / "update-modes.json").write_text(json.dumps(modes))
+            runtime = root / "runtime"
+            runtime.mkdir(mode=0o700)
+            env = dict(os.environ, XDG_RUNTIME_DIR=str(runtime), QT_QPA_PLATFORM="offscreen",
+                       KLICKY_TEST_CLI=str(cli), KLICKY_TEST_FIXTURE_DIR=str(root))
+            result = subprocess.run(
+                ["quickshell", "--no-color", "-p", str(root / "shell.qml")],
+                env=env, text=True, capture_output=True, timeout=45,
+            )
+            output = result.stdout + result.stderr
+            self.assertIn("KLICKY-UPDATE-PASS", output, output)
+            for failure in ("KLICKY-UPDATE-FAIL", "TypeError", "ReferenceError"):
+                self.assertNotIn(failure, output, output)
+            updates = [json.loads(line) for line in (root / "updates.jsonl").read_text().splitlines()]
+            self.assertEqual(updates, [["update", "--check"]] * len(modes))
+            self.assertFalse((root / "actions.jsonl").exists())
+            self.assertEqual((root / "state.json").read_text(), state)
+
+    @unittest.skipUnless(shutil.which("quickshell"), "requires the Omarchy Quickshell runtime")
     def test_open_audio_choices_keep_keyboard_selection_during_refresh(self):
         source = (ROOT / "packaging/omarchy-bar/ControlsPanel.qml").read_text()
         update = source.split("  function updateAudioOptions() {", 1)[1].split("\n  }", 1)[0]

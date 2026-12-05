@@ -57,14 +57,16 @@ Ui.Panel {
 
   Component.onCompleted: updateAudioOptions()
 
-  function reveal(control) {
+  function reveal(control, feedback) {
     if (!control || !control.activeFocus || packSelect.popupOpen || audioSelect.popupOpen) return
     const point = control.mapToItem(layout, 0, 0)
     const viewport = scroll.contentItem as Flickable
     if (!viewport) return
+    const bottom = feedback && feedback.visible
+        ? feedback.mapToItem(layout, 0, feedback.height).y : point.y + control.height
     if (point.y < viewport.contentY) viewport.contentY = point.y
-    else if (point.y + control.height > viewport.contentY + scroll.availableHeight)
-      viewport.contentY = point.y + control.height - scroll.availableHeight
+    else if (bottom > viewport.contentY + scroll.availableHeight)
+      viewport.contentY = Math.min(point.y, bottom - scroll.availableHeight)
   }
   function packLabel(name) {
     if (name === "eg-oreo") return "Oreo"
@@ -342,6 +344,27 @@ Ui.Panel {
             }
           }
           PanelText { Layout.fillWidth: true; text: strings.t("audio.detail"); color: root.muted; font.pixelSize: Commons.Style.font.caption }
+          Ui.PanelSeparator { Layout.fillWidth: true }
+          Ui.Button {
+            id: checkUpdates
+            objectName: "klickyCheckUpdates"
+            text: strings.t("update.check")
+            focusable: true; bordered: true
+            Accessible.description: root.engine.checkingUpdates ? strings.t("update.checking") : ""
+            onActiveFocusChanged: root.reveal(this, updateFeedback)
+            onClicked: root.engine.checkForUpdates()
+          }
+          PanelText {
+            id: updateFeedback
+            Layout.fillWidth: true
+            visible: text.length > 0
+            text: root.engine.checkingUpdates ? strings.t("update.checking")
+                : root.engine.updateError ? strings.t(root.engine.updateError)
+                : root.engine.updateResult
+            color: root.engine.updateError ? Commons.Color.urgent : root.foreground
+            font.pixelSize: Commons.Style.font.caption
+            onHeightChanged: Qt.callLater(root.reveal, checkUpdates, updateFeedback)
+          }
         }
       }
     }

@@ -39,5 +39,11 @@
   "audio.state.inactive": "Audio output is inactive",
   "audio.retry": "Retry audio",
   "audio.refresh": "Refresh outputs",
-  "audio.detail": "Output selection affects Klicky only. Retry keeps Pause set."
+  "audio.detail": "Output selection affects Klicky only. Retry keeps Pause set.",
+  "update.check": "Check for updates",
+  "update.checking": "Checking for updates…",
+  "update.failed": "Could not check for updates. Check your connection and try again.",
+  "update.timeout": "The update check timed out. Try again.",
+  "update.older": "Update your Klicky engine through its original installer or package manager to use update checks.",
+  "update.invalid": "Klicky returned an invalid update summary."
 }
