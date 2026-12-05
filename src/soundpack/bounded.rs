@@ -16,11 +16,10 @@ impl SoundPack {
     /// Blocking and cancellable between file chunks, pages, packets and slices.
     /// Cancellation cannot forcibly interrupt an OS file read or codec call.
     pub(crate) fn load_bounded(dir: &Path, cancelled: &impl Fn() -> bool) -> Result<Self> {
-        let config: SoundConfig = serde_json::from_slice(&read_bounded(
-            &dir.join("config.json"),
-            MAX_JSON,
-            cancelled,
-        )?)?;
+        let config_path = dir.join("config.json");
+        let config_bytes = read_bounded(&config_path, MAX_JSON, cancelled)?;
+        let config: SoundConfig = serde_json::from_slice(&config_bytes)
+            .with_context(|| format!("parse {}", config_path.display()))?;
         if config.defines.is_empty() || config.defines.len() > MAX_DEFINITIONS {
             bail!("sound pack must define between 1 and 512 keys");
         }
@@ -31,9 +30,12 @@ impl SoundPack {
         {
             bail!("sound-pack key names must contain 1 to 64 bytes");
         }
-        let encoded = read_bounded(&dir.join("sound.ogg"), MAX_COMPRESSED, cancelled)?;
-        validate_ogg(&encoded, cancelled)?;
-        let (pcm, channels, sample_rate) = decode(encoded, cancelled)?;
+        let ogg_path = dir.join("sound.ogg");
+        let encoded = read_bounded(&ogg_path, MAX_COMPRESSED, cancelled)?;
+        validate_ogg(&encoded, cancelled)
+            .with_context(|| format!("validate {}", ogg_path.display()))?;
+        let (pcm, channels, sample_rate) =
+            decode(encoded, cancelled).with_context(|| format!("decode {}", ogg_path.display()))?;
         let mut samples = HashMap::new();
         let mut prepared = 0usize;
         for (name, [start_ms, duration_ms]) in config.defines {
@@ -76,7 +78,9 @@ fn read_bounded(path: &Path, limit: usize, cancelled: &impl Fn() -> bool) -> Res
     let mut chunk = [0u8; 16 * 1024];
     loop {
         check(cancelled)?;
-        let count = file.read(&mut chunk)?;
+        let count = file
+            .read(&mut chunk)
+            .with_context(|| format!("read {}", path.display()))?;
         if count == 0 {
             return Ok(bytes);
         }
