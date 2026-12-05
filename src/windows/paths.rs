@@ -1,15 +1,91 @@
+use std::ffi::OsString;
 use std::fs;
 use std::io;
+use std::os::windows::ffi::OsStringExt;
 use std::path::{Component, Path, PathBuf};
 
+use ::windows::core::{GUID, HRESULT, PWSTR};
+use ::windows::Win32::Foundation::HANDLE;
 use ::windows::Win32::Globalization::{CompareStringOrdinal, CSTR_EQUAL};
+use ::windows::Win32::System::Com::CoTaskMemFree;
 use ::windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
 use ::windows::Win32::System::Threading::GetCurrentProcessId;
+use ::windows::Win32::UI::Shell::{
+    FOLDERID_LocalAppData, FOLDERID_Profile, KF_FLAG_DEFAULT, KNOWN_FOLDER_FLAG,
+};
 use anyhow::{bail, Context, Result};
 
 use super::files;
 
 pub(super) const MAX_DISCOVERED_PACKS: usize = 512;
+
+pub(crate) fn local_app_data() -> Option<PathBuf> {
+    known_folder(&FOLDERID_LocalAppData, KF_FLAG_DEFAULT)
+        .ok()
+        .flatten()
+}
+
+pub(crate) fn profile_dir() -> Option<PathBuf> {
+    known_folder(&FOLDERID_Profile, KF_FLAG_DEFAULT)
+        .ok()
+        .flatten()
+}
+
+pub(super) fn known_folder(
+    id: &GUID,
+    flags: KNOWN_FOLDER_FLAG,
+) -> ::windows::core::Result<Option<PathBuf>> {
+    // Free the out-pointer even on failure. The generated wrapper hides it on error.
+    #[link(name = "shell32")]
+    extern "system" {
+        #[link_name = "SHGetKnownFolderPath"]
+        fn get_path(id: *const GUID, flags: u32, token: HANDLE, path: *mut PWSTR) -> HRESULT;
+    }
+    struct Buffer(PWSTR);
+    impl Drop for Buffer {
+        fn drop(&mut self) {
+            unsafe { CoTaskMemFree(Some(self.0.as_ptr().cast())) };
+        }
+    }
+
+    let mut buffer = Buffer(PWSTR::null());
+    unsafe { get_path(id, flags.0 as u32, HANDLE::default(), &mut buffer.0) }.ok()?;
+    Ok((!buffer.0.is_null())
+        .then(|| unsafe { PathBuf::from(OsString::from_wide(buffer.0.as_wide())) }))
+}
+
+#[cfg(test)]
+mod known_folder_tests {
+    use super::*;
+    use ::windows::Win32::UI::Shell::{
+        FOLDERID_Startup, SHGetKnownFolderPath, KF_FLAG_DONT_VERIFY,
+    };
+
+    #[test]
+    fn lookups_match_shell_known_folders() -> ::windows::core::Result<()> {
+        for (id, flags, actual) in [
+            (FOLDERID_LocalAppData, KF_FLAG_DEFAULT, local_app_data()),
+            (FOLDERID_Profile, KF_FLAG_DEFAULT, profile_dir()),
+            (
+                FOLDERID_Startup,
+                KF_FLAG_DONT_VERIFY,
+                known_folder(&FOLDERID_Startup, KF_FLAG_DONT_VERIFY)?,
+            ),
+        ] {
+            let path = unsafe { SHGetKnownFolderPath(&id, flags, None)? };
+            assert!(!path.is_null());
+            let expected = unsafe {
+                let expected = PathBuf::from(OsString::from_wide(path.as_wide()));
+                CoTaskMemFree(Some(path.as_ptr().cast()));
+                expected
+            };
+            assert!(expected.is_absolute());
+            assert!(actual.as_ref() == Some(&expected), "folder {id:?} differs");
+        }
+        assert!(known_folder(&GUID::zeroed(), KF_FLAG_DEFAULT).is_err());
+        Ok(())
+    }
+}
 
 #[derive(Clone, Debug)]
 pub struct Paths {
@@ -21,7 +97,7 @@ pub struct Paths {
 impl Paths {
     /// Resolve known per-user data and the real executable directory; no CWD fallback.
     pub fn discover() -> Result<Self> {
-        let local = dirs::data_local_dir().context("LocalAppData is unavailable")?;
+        let local = local_app_data().context("LocalAppData is unavailable")?;
         if !local.is_absolute() {
             bail!("LocalAppData must be an absolute path");
         }

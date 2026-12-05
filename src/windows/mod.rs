@@ -22,4 +22,5 @@ pub mod transactions;
 pub use config::ConfigStore;
 pub use lifecycle::InstanceOwner;
 pub use paths::Paths;
+pub(crate) use paths::{local_app_data, profile_dir};
 pub use process::ServerProcess;
