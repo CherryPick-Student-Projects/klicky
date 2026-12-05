@@ -17,6 +17,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Build Arch CI packages from the repository owning the tested commit, including fork pull requests and fork-only merge commits, while retaining canonical release metadata ([#309](https://github.com/Muneer320/klicky/pull/309)).
 - Use Windows Known Folders through the existing Windows bindings to reduce dependencies while preserving data paths and update routing ([#308](https://github.com/Muneer320/klicky/pull/308), part of [#251](https://github.com/Muneer320/klicky/issues/251)).
 - Reuse the publisher's staged website files for local previews, including root and `/klicky/` routes and the branded HTTP 404 page ([#307](https://github.com/Muneer320/klicky/pull/307), related to [#254](https://github.com/Muneer320/klicky/issues/254)).
 
