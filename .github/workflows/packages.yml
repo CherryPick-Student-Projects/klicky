@@ -107,6 +107,7 @@ jobs:
     container: archlinux:latest
     env:
       SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      SOURCE_URL: ${{ github.event.pull_request.head.repo.clone_url || format('{0}/{1}.git', github.server_url, github.repository) }}
     steps:
       - name: Require successful scope detection
         env:
@@ -133,10 +134,10 @@ jobs:
           import sys
           path = Path("packaging/arch/PKGBUILD")
           text = path.read_text()
-          marker = "#tag=v$pkgver"
+          marker = "$url.git#tag=v$pkgver"
           assert marker in text
-          path.write_text(text.replace(marker, f"#commit={sys.argv[1]}"))
-          ' "$SOURCE_SHA"
+          path.write_text(text.replace(marker, f"{sys.argv[2]}#commit={sys.argv[1]}"))
+          ' "$SOURCE_SHA" "$SOURCE_URL"
           runuser -u builder -- bash -lc '
             cd "$GITHUB_WORKSPACE/packaging/arch"
             makepkg --cleanbuild --noconfirm
