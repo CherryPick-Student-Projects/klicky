@@ -144,29 +144,29 @@
             aria-label="Platform support and distribution"
             tabindex="0"
           >
-            <table>
-              <thead>
-                <tr>
-                  <th>System</th>
-                  <th>Current distribution</th>
-                  <th>Controls</th>
+            <table role="table">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader">System</th>
+                  <th role="columnheader">Current distribution</th>
+                  <th role="columnheader">Controls</th>
                 </tr>
               </thead>
-              <tbody>
-                <tr>
-                  <td>Linux</td>
-                  <td>Debian/Arch packages; source installer</td>
-                  <td>CLI, systemd; optional Klicky Bar or older Omarchy toggle</td>
+              <tbody role="rowgroup">
+                <tr role="row">
+                  <td role="cell" data-label="System">Linux</td>
+                  <td role="cell" data-label="Current distribution">Debian/Arch packages; source installer</td>
+                  <td role="cell" data-label="Controls">CLI, systemd; optional Klicky Bar or older Omarchy toggle</td>
                 </tr>
-                <tr>
-                  <td>macOS</td>
-                  <td>Source installer; Homebrew tap on Apple Silicon</td>
-                  <td>Menu bar, CLI, launchd</td>
+                <tr role="row">
+                  <td role="cell" data-label="System">macOS</td>
+                  <td role="cell" data-label="Current distribution">Source installer; Homebrew tap on Apple Silicon</td>
+                  <td role="cell" data-label="Controls">Menu bar, CLI, launchd</td>
                 </tr>
-                <tr>
-                  <td>Windows 11 x64</td>
-                  <td>Microsoft Store, Scoop, standalone installer/ZIP</td>
-                  <td>Native tray and CLI</td>
+                <tr role="row">
+                  <td role="cell" data-label="System">Windows 11 x64</td>
+                  <td role="cell" data-label="Current distribution">Microsoft Store, Scoop, standalone installer/ZIP</td>
+                  <td role="cell" data-label="Controls">Native tray and CLI</td>
                 </tr>
               </tbody>
             </table>
@@ -495,71 +495,79 @@ klicky volume 0.5</code></pre>
             aria-label="CLI commands"
             tabindex="0"
           >
-            <table>
-              <thead>
-                <tr>
-                  <th>Command</th>
-                  <th>Purpose</th>
+            <table role="table">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader">Command</th>
+                  <th role="columnheader">Purpose</th>
                 </tr>
               </thead>
-              <tbody>
-                <tr>
-                  <td><code>update --check</code></td>
-                  <td>Check the latest stable release and show the installation channel.</td>
+              <tbody role="rowgroup">
+                <tr role="row">
+                  <td role="cell" data-label="Command"><code>update --check</code></td>
+                  <td role="cell" data-label="Purpose">Check the latest stable release and show the installation channel.</td>
                 </tr>
-                <tr>
-                  <td><code>update</code></td>
-                  <td>Explain and confirm the supported installer or package-manager handoff.</td>
+                <tr role="row">
+                  <td role="cell" data-label="Command"><code>update</code></td>
+                  <td role="cell" data-label="Purpose">Explain and confirm the supported installer or package-manager handoff.</td>
                 </tr>
-                <tr>
-                  <td><code>list</code></td>
-                  <td>List bundled/system and user packs.</td>
+                <tr role="row">
+                  <td role="cell" data-label="Command"><code>list</code></td>
+                  <td role="cell" data-label="Purpose">List bundled/system and user packs.</td>
                 </tr>
-                <tr>
-                  <td><code>switch NAME</code></td>
-                  <td>Choose a pack; save for next start if stopped.</td>
+                <tr role="row">
+                  <td role="cell" data-label="Command"><code>switch NAME</code></td>
+                  <td role="cell" data-label="Purpose">Choose a pack; save for next start if stopped.</td>
                 </tr>
-                <tr>
-                  <td><code>volume LEVEL</code></td>
-                  <td>Set a finite value from 0.0 (mute) to 1.0.</td>
+                <tr role="row">
+                  <td role="cell" data-label="Command"><code>volume LEVEL</code></td>
+                  <td role="cell" data-label="Purpose">Set a finite value from 0.0 (mute) to 1.0.</td>
                 </tr>
-                <tr>
-                  <td><code>pause</code></td>
-                  <td>Silence playback without stopping the engine.</td>
+                <tr role="row">
+                  <td role="cell" data-label="Command"><code>audio status</code>, <code>audio outputs</code></td>
+                  <td role="cell" data-label="Purpose">Show Klicky's confirmed audio state; list selectable outputs where the platform supports it. v0.8.0 or later.</td>
                 </tr>
-                <tr>
-                  <td><code>resume</code></td>
-                  <td>Resume playback without replaying paused keypresses.</td>
+                <tr role="row">
+                  <td role="cell" data-label="Command"><code>audio select --backend BACKEND --id ID</code>, <code>audio follow-default</code>, <code>audio retry</code></td>
+                  <td role="cell" data-label="Purpose">Where the platform supports selection, remember an output for Klicky only. Also return to system routing, or ask a running engine to reopen it. Linux's ALSA-only fallback plays on the system default and cannot select a device. v0.8.0 or later.</td>
                 </tr>
-                <tr>
-                  <td><code>status</code></td>
-                  <td>Show settings and responsive live state.</td>
+                <tr role="row">
+                  <td role="cell" data-label="Command"><code>pause</code></td>
+                  <td role="cell" data-label="Purpose">Silence playback without stopping the engine.</td>
                 </tr>
-                <tr>
-                  <td><code>start</code></td>
-                  <td>Run in the foreground; stop a managed instance first.</td>
+                <tr role="row">
+                  <td role="cell" data-label="Command"><code>resume</code></td>
+                  <td role="cell" data-label="Purpose">Resume playback without replaying paused keypresses.</td>
                 </tr>
-                <tr>
-                  <td><code>stop</code></td>
-                  <td>Stop and confirm process exit.</td>
+                <tr role="row">
+                  <td role="cell" data-label="Command"><code>status</code></td>
+                  <td role="cell" data-label="Purpose">Show settings and responsive live state.</td>
                 </tr>
-                <tr>
-                  <td><code>service start</code> / <code>stop</code></td>
-                  <td>Change this session; keep the login-startup choice.</td>
+                <tr role="row">
+                  <td role="cell" data-label="Command"><code>start</code></td>
+                  <td role="cell" data-label="Purpose">Run in the foreground; stop a managed instance first.</td>
                 </tr>
-                <tr>
-                  <td><code>service enable</code> / <code>disable</code></td>
-                  <td>
+                <tr role="row">
+                  <td role="cell" data-label="Command"><code>stop</code></td>
+                  <td role="cell" data-label="Purpose">Stop and confirm process exit.</td>
+                </tr>
+                <tr role="row">
+                  <td role="cell" data-label="Command"><code>service start</code> / <code>stop</code></td>
+                  <td role="cell" data-label="Purpose">Change this session; keep the login-startup choice.</td>
+                </tr>
+                <tr role="row">
+                  <td role="cell" data-label="Command"><code>service enable</code> / <code>disable</code></td>
+                  <td role="cell" data-label="Purpose">
                     Start now and at login / stop now and disable startup.
                   </td>
                 </tr>
-                <tr>
-                  <td><code>service status</code></td>
-                  <td>Show login startup and app state.</td>
+                <tr role="row">
+                  <td role="cell" data-label="Command"><code>service status</code></td>
+                  <td role="cell" data-label="Purpose">Show login startup and app state.</td>
                 </tr>
-                <tr>
-                  <td><code>--help</code> / <code>--version</code></td>
-                  <td>Inspect the CLI and build.</td>
+                <tr role="row">
+                  <td role="cell" data-label="Command"><code>--help</code> / <code>--version</code></td>
+                  <td role="cell" data-label="Purpose">Inspect the CLI and build.</td>
                 </tr>
               </tbody>
             </table>
@@ -574,6 +582,17 @@ klicky volume 0.5</code></pre>
             route does not fetch GitHub package files.
             The Windows tray also offers <strong>Check for updates</strong>.
             <a href="https://github.com/Muneer320/klicky/blob/master/docs/INSTALLATION.md#centralized-update-command">Update routes and behavior</a>.
+          </p>
+          <p>
+            Pause, mute, Stop and Quit are different.
+            <code>pause</code> silences keypresses and keeps the engine running;
+            <code>volume 0</code> mutes it; <code>stop</code> ends the engine.
+            <strong>Quit</strong> in the macOS menu or optional Linux tray
+            closes only the helper, while <strong>Quit</strong> in the Windows
+            tray exits Klicky. Login startup is a separate choice. A running
+            older engine cannot serve the audio commands and needs an upgrade.
+            Details:
+            <a href="https://github.com/Muneer320/klicky/blob/master/docs/CLI.md#audio-output-controls">audio-output controls</a>.
           </p>
           <h3>Windows additions</h3>
           <p>
@@ -602,41 +621,51 @@ klicky volume 0.5</code></pre>
         </section>
         <section id="configuration">
           <h2>Configuration.</h2>
-          <p>Two fields in <code>config.toml</code>:</p>
+          <p>Two everyday fields in <code>config.toml</code>:</p>
           <pre><code>sound_pack = "eg-oreo"
 volume = 0.8</code></pre>
+          <p>
+            From v0.8.0 an optional <code>[audio_output]</code> table can also
+            remember an output device where the platform supports selection.
+            Set it with <code>klicky audio select</code> rather than by hand;
+            leaving it out follows the system default. Linux's ALSA-only
+            fallback supports only the system default, not a remembered device;
+            see the
+            <a href="https://github.com/Muneer320/klicky/blob/master/docs/CLI.md#audio-output-controls">audio-output controls</a>
+            for the fallback boundaries.
+          </p>
           <div
             class="table-scroll"
             role="region"
             aria-label="Configuration paths"
             tabindex="0"
           >
-            <table>
-              <thead>
-                <tr>
-                  <th>System</th>
-                  <th>User settings and sounds</th>
+            <table role="table">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader">System</th>
+                  <th role="columnheader">User settings and sounds</th>
                 </tr>
               </thead>
-              <tbody>
-                <tr>
-                  <td>Linux</td>
-                  <td>
+              <tbody role="rowgroup">
+                <tr role="row">
+                  <td role="cell" data-label="System">Linux</td>
+                  <td role="cell" data-label="User settings and sounds">
                     <code>~/.config/klicky</code> /
                     <code>$XDG_CONFIG_HOME/klicky</code>
                   </td>
                 </tr>
-                <tr>
-                  <td>macOS</td>
-                  <td><code>~/Library/Application Support/klicky</code></td>
+                <tr role="row">
+                  <td role="cell" data-label="System">macOS</td>
+                  <td role="cell" data-label="User settings and sounds"><code>~/Library/Application Support/klicky</code></td>
                 </tr>
-                <tr>
-                  <td>Windows standalone / Scoop</td>
-                  <td><code>%LOCALAPPDATA%\Klicky</code></td>
+                <tr role="row">
+                  <td role="cell" data-label="System">Windows standalone / Scoop</td>
+                  <td role="cell" data-label="User settings and sounds"><code>%LOCALAPPDATA%\Klicky</code></td>
                 </tr>
-                <tr>
-                  <td>Windows Microsoft Store</td>
-                  <td><a href="https://github.com/Muneer320/klicky/blob/master/docs/WINDOWS.md#files-and-custom-sounds">Package-private app data</a> for new settings</td>
+                <tr role="row">
+                  <td role="cell" data-label="System">Windows Microsoft Store</td>
+                  <td role="cell" data-label="User settings and sounds"><a href="https://github.com/Muneer320/klicky/blob/master/docs/WINDOWS.md#files-and-custom-sounds">Package-private app data</a> for new settings</td>
                 </tr>
               </tbody>
             </table>
@@ -734,32 +763,32 @@ fi</code></pre>
             aria-label="Platform runtime architecture"
             tabindex="0"
           >
-            <table>
-              <thead>
-                <tr>
-                  <th>Platform</th>
-                  <th>Runtime / control</th>
-                  <th>Audio</th>
+            <table role="table">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader">Platform</th>
+                  <th role="columnheader">Runtime / control</th>
+                  <th role="columnheader">Audio</th>
                 </tr>
               </thead>
-              <tbody>
-                <tr>
-                  <td>Linux</td>
-                  <td>Unix daemon, bounded socket IPC; user systemd.</td>
-                  <td>Rodio mixing with PulseAudio/PipeWire-Pulse routing; ALSA-only system-default fallback.</td>
+              <tbody role="rowgroup">
+                <tr role="row">
+                  <td role="cell" data-label="Platform">Linux</td>
+                  <td role="cell" data-label="Runtime / control">Unix daemon, bounded socket IPC; user systemd.</td>
+                  <td role="cell" data-label="Audio">Rodio mixing with PulseAudio/PipeWire-Pulse routing; ALSA-only system-default fallback.</td>
                 </tr>
-                <tr>
-                  <td>macOS</td>
-                  <td>Unix daemon, bounded socket IPC; user LaunchAgent.</td>
-                  <td>Rodio mixing with a native Core Audio CPAL renderer.</td>
+                <tr role="row">
+                  <td role="cell" data-label="Platform">macOS</td>
+                  <td role="cell" data-label="Runtime / control">Unix daemon, bounded socket IPC; user LaunchAgent.</td>
+                  <td role="cell" data-label="Audio">Rodio mixing with a native Core Audio CPAL renderer.</td>
                 </tr>
-                <tr>
-                  <td>Windows</td>
-                  <td>
+                <tr role="row">
+                  <td role="cell" data-label="Platform">Windows</td>
+                  <td role="cell" data-label="Runtime / control">
                     Event-driven coordinator, bounded input/control work, pack
                     worker, native tray and current-logon-protected named pipes.
                   </td>
-                  <td>
+                  <td role="cell" data-label="Audio">
                     Rodio mixer, supervised Windows CPAL renderer and bounded
                     voices.
                   </td>
