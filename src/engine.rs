@@ -54,10 +54,16 @@ pub fn run(benchmark: bool) -> Result<()> {
 struct Resources {
     player: audio_backend::Player,
     settings: settings::Worker,
+    #[cfg(target_os = "macos")]
+    media_keys: Option<media_keys::Listener>,
 }
 impl Drop for Resources {
     fn drop(&mut self) {
         self.settings.cancel();
+        #[cfg(target_os = "macos")]
+        if let Some(listener) = &self.media_keys {
+            listener.request_stop();
+        }
         self.player.stop();
     }
 }
@@ -71,6 +77,8 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
     let mut resources = Resources {
         player: audio_backend::Player::with_config(&cfg)?,
         settings: settings::Worker::spawn(sound_roots)?,
+        #[cfg(target_os = "macos")]
+        media_keys: None,
     };
     resources.player.set_volume(cfg.volume);
 
@@ -88,7 +96,15 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
     });
 
     #[cfg(target_os = "macos")]
-    media_keys::start_media_key_listener(media_key_tx);
+    {
+        resources.media_keys = match media_keys::Listener::spawn(media_key_tx) {
+            Ok(listener) => Some(listener),
+            Err(error) => {
+                eprintln!("Cannot start supplementary media-key worker: {error}; ordinary-key playback continues");
+                None
+            }
+        };
+    }
 
     let mut latencies: Vec<f64> = Vec::new();
 

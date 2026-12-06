@@ -41,6 +41,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Own the macOS supplementary media-key worker and native resources, report nonfatal setup failures, and recover from the correct timeout event (fixes [#327](https://github.com/Muneer320/klicky/issues/327)).
+
 - Bootstrap migrated macOS LaunchAgents after unloading their old definition so `service start` can restore playback ([#322](https://github.com/Muneer320/klicky/pull/322), fixes [#315](https://github.com/Muneer320/klicky/issues/315)).
 - Bound service-command pipe reads and output after leader exit, retaining process-group ownership through cleanup ([#323](https://github.com/Muneer320/klicky/pull/323), fixes [#317](https://github.com/Muneer320/klicky/issues/317)).
 - Prepare Unix pack/volume changes off the control loop with bounded queues, cancellation and serialized settings writes; silence playback before waiting for workers during shutdown, and share Linux/macOS playback dispatch while retaining native recovery ([#326](https://github.com/Muneer320/klicky/pull/326), fixes [#316](https://github.com/Muneer320/klicky/issues/316) and [#320](https://github.com/Muneer320/klicky/issues/320)).
