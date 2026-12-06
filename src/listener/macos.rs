@@ -5,14 +5,16 @@ use super::{KeyEvent, KeySender};
 
 pub fn start_listening(sender: KeySender) -> Result<()> {
     listen(move |event: Event| {
-        if let EventType::KeyPress(key) = event.event_type {
-            if let Some(key_name) = key_to_name(key) {
-                let _ = sender.send(KeyEvent {
-                    key_name,
-                    timestamp: std::time::Instant::now(),
-                });
-            }
-        }
+        let EventType::KeyPress(key) = event.event_type else {
+            return;
+        };
+        let Some(key_name) = key_to_name(key) else {
+            return;
+        };
+        let _ = sender.send(KeyEvent {
+            key_name,
+            timestamp: std::time::Instant::now(),
+        });
     })
     .map_err(|error| anyhow!("failed to start macOS key listener: {error:?}"))
 }

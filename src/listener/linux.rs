@@ -81,18 +81,20 @@ fn read_device(path: &Path, mut device: Device, sender: KeySender) -> Result<()>
             .with_context(|| format!("lost input device {}", path.display()))?;
 
         for event in events {
-            if let EventSummary::Key(_, key, value) = event.destructure() {
-                if let Some(key_name) = pressed_key_name(key, value) {
-                    if sender
-                        .send(KeyEvent {
-                            key_name,
-                            timestamp: Instant::now(),
-                        })
-                        .is_err()
-                    {
-                        return Ok(());
-                    }
-                }
+            let EventSummary::Key(_, key, value) = event.destructure() else {
+                continue;
+            };
+            let Some(key_name) = pressed_key_name(key, value) else {
+                continue;
+            };
+            if sender
+                .send(KeyEvent {
+                    key_name,
+                    timestamp: Instant::now(),
+                })
+                .is_err()
+            {
+                return Ok(());
             }
         }
     }

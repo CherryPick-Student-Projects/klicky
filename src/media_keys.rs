@@ -78,28 +78,32 @@ extern "C" fn tap_callback(
         }
 
         // NX_SYSDEFINED = 14 - media key events
-        if event_type == 14 {
-            let ns_event: *mut c_void = msg_send![class!(NSEvent), eventWithCGEvent: event];
-            if !ns_event.is_null() {
-                let subtype: i16 = msg_send![ns_event as *mut objc::runtime::Object, subtype];
-                if subtype == 8 {
-                    let data1: i64 = msg_send![ns_event as *mut objc::runtime::Object, data1];
-                    let key_code = (data1 >> 16) & 0xFF;
-                    let key_flags = (data1 & 0xFF00) >> 8;
-                    let is_key_down = (key_flags & 0x0A) != 0 && (key_flags & 0x01) == 0;
-
-                    if is_key_down {
-                        if let Some(name) = media_key_to_name(key_code) {
-                            if let Some(ref sender) = MEDIA_SENDER {
-                                let _ = sender.send(KeyEvent {
-                                    key_name: name,
-                                    timestamp: Instant::now(),
-                                });
-                            }
-                        }
-                    }
-                }
-            }
+        if event_type != 14 {
+            return event;
+        }
+        let ns_event: *mut c_void = msg_send![class!(NSEvent), eventWithCGEvent: event];
+        if ns_event.is_null() {
+            return event;
+        }
+        let subtype: i16 = msg_send![ns_event as *mut objc::runtime::Object, subtype];
+        if subtype != 8 {
+            return event;
+        }
+        let data1: i64 = msg_send![ns_event as *mut objc::runtime::Object, data1];
+        let key_code = (data1 >> 16) & 0xFF;
+        let key_flags = (data1 & 0xFF00) >> 8;
+        let is_key_down = (key_flags & 0x0A) != 0 && (key_flags & 0x01) == 0;
+        if !is_key_down {
+            return event;
+        }
+        let Some(name) = media_key_to_name(key_code) else {
+            return event;
+        };
+        if let Some(ref sender) = MEDIA_SENDER {
+            let _ = sender.send(KeyEvent {
+                key_name: name,
+                timestamp: Instant::now(),
+            });
         }
     }
     event

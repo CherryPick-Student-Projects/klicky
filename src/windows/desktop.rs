@@ -591,16 +591,17 @@ fn refresh_outputs(hwnd: HWND) {
             && !state.view.finished
             && state.view.snapshot.state != EngineState::Stopping
     };
-    if allowed {
-        state_ref(hwnd).borrow_mut().outputs_requested = true;
-        if let Err(error) = submit(
-            hwnd,
-            Command::Audio {
-                command: crate::audio::AudioCommand::Outputs,
-            },
-        ) {
-            state_ref(hwnd).borrow_mut().outputs_error = Some(format!("{error:#}"));
-        }
+    if !allowed {
+        return;
+    }
+    state_ref(hwnd).borrow_mut().outputs_requested = true;
+    if let Err(error) = submit(
+        hwnd,
+        Command::Audio {
+            command: crate::audio::AudioCommand::Outputs,
+        },
+    ) {
+        state_ref(hwnd).borrow_mut().outputs_error = Some(format!("{error:#}"));
     }
 }
 

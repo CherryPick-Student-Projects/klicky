@@ -46,26 +46,21 @@ pub fn run(benchmark: bool) -> Result<()> {
     // The daemon owns the lifecycle lock, so only it initializes missing settings.
     cfg.initialize_if_missing()?;
 
-    run_daemon(cfg, benchmark)?;
-
-    Ok(())
+    run_daemon(cfg, benchmark)
 }
 
 fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
     let sound_roots = config::sound_roots();
 
-    // Load sound pack
     let pack_path = config::resolve_sound_pack(&cfg.sound_pack, &sound_roots)
         .with_context(|| format!("Sound pack '{}' not found", cfg.sound_pack))?;
     let mut pack = soundpack::SoundPack::load(&pack_path)?;
     let mut player = audio_backend::Player::with_config(&cfg)?;
     player.set_volume(cfg.volume);
 
-    // IPC channel
     let (ipc_tx, ipc_rx) = mpsc::channel();
     ipc::start_server(ipc_tx)?;
 
-    // Key listener channel
     let (key_tx, key_rx) = mpsc::channel();
     let (listener_error_tx, listener_error_rx) = mpsc::channel();
     #[cfg(target_os = "macos")]
@@ -79,7 +74,6 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
     #[cfg(target_os = "macos")]
     media_keys::start_media_key_listener(media_key_tx);
 
-    // Latency tracking
     let mut latencies: Vec<f64> = Vec::new();
 
     println!(
@@ -90,7 +84,6 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
     let mut playback = PlaybackControl::default();
     let mut audio_pending: Option<(Option<ipc::Request>, audio_backend::PendingReply)> = None;
 
-    // Main event loop
     loop {
         {
             refresh_audio(&mut player, &mut playback);
@@ -144,7 +137,6 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
         if let Ok(error) = listener_error_rx.try_recv() {
             return Err(error.context("key listener stopped"));
         }
-        // Check for IPC commands (non-blocking)
         while let Ok(mut request) = ipc_rx.try_recv() {
             #[cfg(any(target_os = "linux", target_os = "macos"))]
             if audio_pending.is_some()
@@ -240,37 +232,37 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
             }
         }
 
-        // Play sounds for key events (non-blocking, drain all pending)
         while let Ok(key_event) = key_rx.try_recv() {
             if !playback.accepts(key_event.timestamp) {
                 continue;
             }
-            if let Some(samples) = pack.samples.get(key_event.key_name) {
-                if is_function_key(key_event.key_name) {
-                    player.play_with_volume(
-                        samples,
-                        pack.channels,
-                        pack.sample_rate,
-                        key_playback_volume(cfg.volume, key_event.key_name),
-                    );
-                } else {
-                    player.play(samples, pack.channels, pack.sample_rate);
-                }
+            let Some(samples) = pack.samples.get(key_event.key_name) else {
+                continue;
+            };
+            if is_function_key(key_event.key_name) {
+                player.play_with_volume(
+                    samples,
+                    pack.channels,
+                    pack.sample_rate,
+                    key_playback_volume(cfg.volume, key_event.key_name),
+                );
+            } else {
+                player.play(samples, pack.channels, pack.sample_rate);
+            }
 
-                if benchmark {
-                    let latency_us = key_event.timestamp.elapsed().as_micros() as f64;
-                    let latency_ms = latency_us / 1000.0;
-                    latencies.push(latency_ms);
-                    eprintln!(
-                        "[{}] {:.2}ms  (avg: {:.2}ms, min: {:.2}ms, max: {:.2}ms, n={})",
-                        key_event.key_name,
-                        latency_ms,
-                        latencies.iter().sum::<f64>() / latencies.len() as f64,
-                        latencies.iter().cloned().fold(f64::INFINITY, f64::min),
-                        latencies.iter().cloned().fold(f64::NEG_INFINITY, f64::max),
-                        latencies.len(),
-                    );
-                }
+            if benchmark {
+                let latency_us = key_event.timestamp.elapsed().as_micros() as f64;
+                let latency_ms = latency_us / 1000.0;
+                latencies.push(latency_ms);
+                eprintln!(
+                    "[{}] {:.2}ms  (avg: {:.2}ms, min: {:.2}ms, max: {:.2}ms, n={})",
+                    key_event.key_name,
+                    latency_ms,
+                    latencies.iter().sum::<f64>() / latencies.len() as f64,
+                    latencies.iter().cloned().fold(f64::INFINITY, f64::min),
+                    latencies.iter().cloned().fold(f64::NEG_INFINITY, f64::max),
+                    latencies.len(),
+                );
             }
         }
 

@@ -1045,21 +1045,22 @@ impl State {
         let (Some(pack), Some(output)) = (&self.pack, &self.output) else {
             return;
         };
-        if let Some(samples) = pack.samples.get(press.key.key_name) {
-            let volume =
-                crate::playback::key_playback_volume(self.config.volume, press.key.key_name);
-            if output.play(samples, pack.channels, pack.sample_rate, volume) {
-                self.diagnostics.dispatched += 1;
-                if self.options.benchmark {
-                    let micros = press
-                        .observed_at
-                        .elapsed()
-                        .as_micros()
-                        .min(u128::from(u64::MAX)) as u64;
-                    self.diagnostics.dispatch_buckets_10us[(micros / 10).min(1000) as usize] += 1;
-                    self.diagnostics.dispatch_max_us = self.diagnostics.dispatch_max_us.max(micros);
-                }
-            }
+        let Some(samples) = pack.samples.get(press.key.key_name) else {
+            return;
+        };
+        let volume = crate::playback::key_playback_volume(self.config.volume, press.key.key_name);
+        if !output.play(samples, pack.channels, pack.sample_rate, volume) {
+            return;
+        }
+        self.diagnostics.dispatched += 1;
+        if self.options.benchmark {
+            let micros = press
+                .observed_at
+                .elapsed()
+                .as_micros()
+                .min(u128::from(u64::MAX)) as u64;
+            self.diagnostics.dispatch_buckets_10us[(micros / 10).min(1000) as usize] += 1;
+            self.diagnostics.dispatch_max_us = self.diagnostics.dispatch_max_us.max(micros);
         }
     }
 

@@ -162,19 +162,21 @@ pub fn start_server(sender: Sender<Request>) -> Result<()> {
                 continue;
             }
             let deadline = Instant::now() + Duration::from_millis(200);
-            if let Ok(line) = read_line(&mut stream, deadline) {
-                if let Ok(command) = serde_json::from_slice::<Command>(&line) {
-                    if sender
-                        .send(Request {
-                            command,
-                            stream,
-                            replies: replies.clone(),
-                        })
-                        .is_err()
-                    {
-                        break;
-                    }
-                }
+            let Ok(line) = read_line(&mut stream, deadline) else {
+                continue;
+            };
+            let Ok(command) = serde_json::from_slice::<Command>(&line) else {
+                continue;
+            };
+            if sender
+                .send(Request {
+                    command,
+                    stream,
+                    replies: replies.clone(),
+                })
+                .is_err()
+            {
+                break;
             }
         }
     });

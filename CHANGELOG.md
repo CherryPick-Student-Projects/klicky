@@ -19,6 +19,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Simplify input, IPC, playback and Windows pack-discovery control flow while preserving filtering, deadlines and playback state, and remove repetitive engine comments ([#255](https://github.com/Muneer320/klicky/issues/255)).
 - Add the released v0.8.0 audio-output commands, the optional `[audio_output]` setting and a short Pause, mute, Stop and Quit summary to the field guide's CLI and configuration sections, and stack the four guide tables' rows on narrow screens instead of scrolling sideways ([#223](https://github.com/Muneer320/klicky/issues/223)).
 - Build Arch CI packages from the repository owning the tested commit, including fork pull requests and fork-only merge commits, while retaining canonical release metadata ([#309](https://github.com/Muneer320/klicky/pull/309)).
 - Use Windows Known Folders through the existing Windows bindings to reduce dependencies while preserving data paths and update routing ([#308](https://github.com/Muneer320/klicky/pull/308), part of [#251](https://github.com/Muneer320/klicky/issues/251)).
