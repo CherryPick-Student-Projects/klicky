@@ -49,6 +49,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Bound Linux update ownership probes with one two-second budget, capped output and owned process cleanup; report limit failures with retry guidance instead of guessing an installation route ([#340](https://github.com/Muneer320/klicky/pull/340), fixes [#336](https://github.com/Muneer320/klicky/issues/336)).
+
 - Own the macOS supplementary media-key worker and native resources, report nonfatal setup failures, and recover from the correct timeout event (fixes [#327](https://github.com/Muneer320/klicky/issues/327)).
 
 - Bootstrap migrated macOS LaunchAgents after unloading their old definition so `service start` can restore playback ([#322](https://github.com/Muneer320/klicky/pull/322), fixes [#315](https://github.com/Muneer320/klicky/issues/315)).

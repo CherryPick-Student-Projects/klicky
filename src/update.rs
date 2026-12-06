@@ -289,22 +289,39 @@ fn detect(exe: &Path) -> Result<Route> {
     }
     #[cfg(target_os = "linux")]
     if exe == Path::new("/usr/bin/klicky") {
-        if Command::new("dpkg-query")
-            .args(["-S", "/usr/bin/klicky"])
-            .output()
-            .is_ok_and(|o| {
-                o.status.success()
-                    && String::from_utf8_lossy(&o.stdout)
-                        .lines()
-                        .any(|s| s == "klicky: /usr/bin/klicky")
-            })
-        {
+        use std::time::{Duration, Instant};
+        let deadline = Instant::now() + Duration::from_secs(2);
+        let query = |program, args: &[&str]| -> Result<Option<std::process::Output>> {
+            match crate::unix_command::output(
+                program,
+                args,
+                deadline.saturating_duration_since(Instant::now()),
+            ) {
+                Ok(output) => Ok(Some(output)),
+                Err(error)
+                    if error.downcast_ref::<io::Error>().is_some_and(|cause| {
+                        matches!(cause.kind(), io::ErrorKind::TimedOut | io::ErrorKind::InvalidData)
+                    }) =>
+                {
+                    Err(error).context(
+                        "Could not determine the update installation owner; retry the update check. Nothing was changed",
+                    )
+                }
+                // Missing tools and ordinary execution failures retain the
+                // existing conservative fallback to the next owner or Manual.
+                Err(_) => Ok(None),
+            }
+        };
+        if query("dpkg-query", &["-S", "/usr/bin/klicky"])?.is_some_and(|output| {
+            output.status.success()
+                && String::from_utf8_lossy(&output.stdout)
+                    .lines()
+                    .any(|line| line == "klicky: /usr/bin/klicky")
+        }) {
             return Ok(Route::Apt);
         }
-        if Command::new("pacman")
-            .args(["-Qoq", "/usr/bin/klicky"])
-            .output()
-            .is_ok_and(|o| o.status.success() && o.stdout == b"klicky\n")
+        if query("pacman", &["-Qoq", "/usr/bin/klicky"])?
+            .is_some_and(|output| output.status.success() && output.stdout == b"klicky\n")
         {
             return Ok(Route::Pacman);
         }

@@ -8,6 +8,8 @@ The optional [Linux tray helper](LINUX_TRAY.md) is a separate Rust crate in `pac
 
 `src/update.rs` supplies both CLIs and the Windows tray with stable-release checks and installation-channel detection. Checks use a bounded HTTPS curl request only after an explicit action. Windows tray network work runs on the metadata worker, away from input, audio and GUI callbacks. Confirmed updates are handed to the installation owner; source and unknown copies receive manual guidance. The update command never becomes a second package manager. Explicit checks also offer schema-versioned JSON; the shared Python bar client and Omarchy validate release facts independently of display wording. Compatibility retries are limited to a CLI that explicitly rejects the JSON flag, using the remaining original deadline.
 
+Linux package-ownership probes share a two-second budget and the Unix command module's 64 KiB cap per output stream. Missing tools and ordinary non-owner responses retain manual-route fallback; a deadline or output-limit failure aborts the check with retry guidance rather than guessing the installation owner. The existing curl limits and installation-owner handoffs remain separate.
+
 ## Data flow
 
 ```mermaid
@@ -41,7 +43,7 @@ flowchart LR
 | `src/config/unix.rs` | Unix configuration persistence, pack roots and runtime paths |
 | `src/lifecycle.rs` | Persistent ownership lock, runtime cleanup, bounded shutdown and IPC readiness |
 | `src/service.rs` | systemd user service and macOS LaunchAgent management |
-| `src/service/command.rs` | Bounded service subprocess output, deadlines and process-group cleanup |
+| `src/unix_command.rs` | Bounded native lifecycle and update-probe subprocess output, deadlines and process-group cleanup |
 | `src/ipc.rs` | JSON commands over a Unix domain socket |
 | `src/listener.rs` | Shared `KeyEvent` contract and platform backend selection |
 | `src/listener/linux.rs` | Linux device discovery, evdev reading, key mapping, key-down filtering |

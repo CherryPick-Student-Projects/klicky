@@ -1,4 +1,4 @@
-//! Bound service-command output and retain the leader until group cleanup.
+//! Bound Unix command output and retain the leader until group cleanup.
 use std::io::{self, Read};
 use std::os::fd::AsRawFd;
 use std::os::unix::process::CommandExt;
@@ -6,7 +6,7 @@ use std::process::{Child, Command, Output, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result};
 
 const MAX_OUTPUT: usize = 64 * 1024;
 const POLL: Duration = Duration::from_millis(10);
@@ -51,7 +51,7 @@ fn read_available(stream: &mut impl Read, bytes: &mut Vec<u8>) -> io::Result<boo
                 if count > MAX_OUTPUT.saturating_sub(bytes.len()) {
                     return Err(io::Error::new(
                         io::ErrorKind::InvalidData,
-                        "service command output exceeds 64 KiB per stream",
+                        "command output exceeds 64 KiB per stream",
                     ));
                 }
                 bytes.extend_from_slice(&chunk[..count]);
@@ -83,7 +83,8 @@ fn exited(pid: u32) -> io::Result<bool> {
     Ok(unsafe { info.assume_init().si_signo } != 0)
 }
 
-pub(super) fn output(program: &str, args: &[&str], timeout: Duration) -> Result<Output> {
+/// Deadline and output-limit failures use TimedOut and InvalidData respectively.
+pub(crate) fn output(program: &str, args: &[&str], timeout: Duration) -> Result<Output> {
     let deadline = Instant::now() + timeout;
     let mut command = Command::new(program);
     command
@@ -94,7 +95,7 @@ pub(super) fn output(program: &str, args: &[&str], timeout: Duration) -> Result<
     #[cfg(target_os = "linux")]
     {
         let parent = std::process::id() as libc::pid_t;
-        // A cancelled CLI must not orphan its separately grouped systemctl child.
+        // A cancelled CLI must not orphan its separately grouped command child.
         unsafe {
             command.pre_exec(move || {
                 if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL) != 0 {
@@ -115,12 +116,12 @@ pub(super) fn output(program: &str, args: &[&str], timeout: Duration) -> Result<
         .child
         .stdout
         .take()
-        .context("service command stdout unavailable")?;
+        .context("command stdout unavailable")?;
     let mut stderr = process
         .child
         .stderr
         .take()
-        .context("service command stderr unavailable")?;
+        .context("command stderr unavailable")?;
     nonblocking(&stdout)?;
     nonblocking(&stderr)?;
     let mut out = Vec::new();
@@ -128,11 +129,15 @@ pub(super) fn output(program: &str, args: &[&str], timeout: Duration) -> Result<
     let mut status = None;
     loop {
         if Instant::now() >= deadline {
-            bail!(
-                "{program} {} timed out after {} seconds",
-                args.join(" "),
-                timeout.as_secs_f32()
-            );
+            return Err(io::Error::new(
+                io::ErrorKind::TimedOut,
+                format!(
+                    "{program} {} timed out after {} seconds",
+                    args.join(" "),
+                    timeout.as_secs_f32()
+                ),
+            )
+            .into());
         }
         let out_closed = read_available(&mut stdout, &mut out)?;
         let err_closed = read_available(&mut stderr, &mut err)?;

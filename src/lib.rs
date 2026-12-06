@@ -28,6 +28,8 @@ mod service;
 mod soundpack;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod unix_audio;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod unix_command;
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 pub mod update;
 #[cfg(target_os = "windows")]
