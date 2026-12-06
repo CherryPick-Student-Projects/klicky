@@ -69,7 +69,7 @@ To rebuild sound examples:
 python tools/website/export-previews.py
 ```
 
-Use `--ffmpeg /path/to/ffmpeg` if needed. Examples are offline sample sequences with the app's normalization target/gain cap, not physical typing measurements. No microphone recording is made.
+Use `--ffmpeg /path/to/ffmpeg` if needed. Preview normalization uses the app's 85 percent peak target, 6x gain cap and no-attenuation rule: already-loud slices keep gain 1, and silence stays silent. The exporter still converts to mono at 44.1 kHz, sequences seven keys at level 0.8, clips the mixed timeline, fades the end and encodes MP3. These are offline listening examples, not identical runtime output or physical typing measurements. No microphone recording is made.
 
 ## Publication
 
