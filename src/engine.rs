@@ -125,54 +125,52 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
             &mut resources.player,
             &mut playback,
         )?;
-        {
-            refresh_audio(&mut resources.player, &mut playback);
-            if let Some((request, response)) = &mut audio_pending {
-                match response.try_recv() {
-                    Ok(result) => {
-                        refresh_audio(&mut resources.player, &mut playback);
-                        let (request, _) = audio_pending.take().expect("pending audio request");
-                        let response = match result {
-                            Ok(audio_backend::Reply::Outputs(list)) => {
-                                request.map(|mut request| request.outputs(list))
-                            }
-                            Ok(audio_backend::Reply::Changed(next)) => {
-                                cfg = next;
-                                request.map(|mut request| {
-                                    request.audio(resources.player.status(playback.paused))
-                                })
-                            }
-                            Ok(audio_backend::Reply::Retrying) => request.map(|mut request| {
+        refresh_audio(&mut resources.player, &mut playback);
+        if let Some((request, response)) = &mut audio_pending {
+            match response.try_recv() {
+                Ok(result) => {
+                    refresh_audio(&mut resources.player, &mut playback);
+                    let (request, _) = audio_pending.take().expect("pending audio request");
+                    let response = match result {
+                        Ok(audio_backend::Reply::Outputs(list)) => {
+                            request.map(|mut request| request.outputs(list))
+                        }
+                        Ok(audio_backend::Reply::Changed(next)) => {
+                            cfg = next;
+                            request.map(|mut request| {
                                 request.audio(resources.player.status(playback.paused))
-                            }),
-                            Err(error) => request.map(|mut request| request.reject(error)),
-                        };
-                        if let Some(Err(error)) = response {
-                            eprintln!("Failed to respond to audio request: {error:#}");
+                            })
                         }
+                        Ok(audio_backend::Reply::Retrying) => request.map(|mut request| {
+                            request.audio(resources.player.status(playback.paused))
+                        }),
+                        Err(error) => request.map(|mut request| request.reject(error)),
+                    };
+                    if let Some(Err(error)) = response {
+                        eprintln!("Failed to respond to audio request: {error:#}");
                     }
-                    Err(mpsc::TryRecvError::Disconnected) => {
-                        let (request, _) = audio_pending.take().expect("pending audio request");
-                        if let Some(mut request) = request {
-                            let _ = request.reject("Audio worker stopped");
-                        }
-                    }
-                    Err(mpsc::TryRecvError::Empty) if request.is_some() && response.expired() => {
-                        let cancelled = response.cancel();
-                        let mut request = request.take().expect("pending IPC request");
-                        if cancelled {
-                            audio_pending = None;
-                            let _ = request.reject("Audio request timed out");
-                        } else {
-                            // A settings write already started. Bound the IPC wait,
-                            // but serialize writes until the worker reports its result.
-                            let _ = request.reject(
-                                "Audio request timed out while applying settings; check status",
-                            );
-                        }
-                    }
-                    Err(mpsc::TryRecvError::Empty) => (),
                 }
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    let (request, _) = audio_pending.take().expect("pending audio request");
+                    if let Some(mut request) = request {
+                        let _ = request.reject("Audio worker stopped");
+                    }
+                }
+                Err(mpsc::TryRecvError::Empty) if request.is_some() && response.expired() => {
+                    let cancelled = response.cancel();
+                    let mut request = request.take().expect("pending IPC request");
+                    if cancelled {
+                        audio_pending = None;
+                        let _ = request.reject("Audio request timed out");
+                    } else {
+                        // A settings write already started. Bound the IPC wait,
+                        // but serialize writes until the worker reports its result.
+                        let _ = request.reject(
+                            "Audio request timed out while applying settings; check status",
+                        );
+                    }
+                }
+                Err(mpsc::TryRecvError::Empty) => (),
             }
         }
         if let Ok(error) = listener_error_rx.try_recv() {
@@ -281,7 +279,6 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
             }
         }
 
-        // Small sleep to avoid busy-spinning
         thread::sleep(std::time::Duration::from_micros(500));
     }
 }

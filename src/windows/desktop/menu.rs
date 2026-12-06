@@ -338,34 +338,32 @@ fn build(snapshot: Snapshot) -> Result<Built> {
             MF_ENABLED
         },
     )?;
-    {
-        if let Some(error) = &update_error {
-            menu.item(0, &menu_text(error), MF_GRAYED)?;
-        }
-        if let Some(check) = &update_check {
-            menu.item(
-                0,
-                &format!(
-                    "Installed {}; latest {}",
-                    env!("CARGO_PKG_VERSION"),
-                    check.latest
-                ),
-                MF_GRAYED,
-            )?;
-            if check.newer {
-                if check.route == crate::update::Route::Manual {
-                    menu.item(0, "Manual update: see the installation guide", MF_GRAYED)?;
-                } else {
-                    menu.item(
-                        OPEN_UPDATE,
-                        &format!("Update using {}...", check.route.description()),
-                        if checking || view.finished {
-                            MF_GRAYED
-                        } else {
-                            MF_ENABLED
-                        },
-                    )?;
-                }
+    if let Some(error) = &update_error {
+        menu.item(0, &menu_text(error), MF_GRAYED)?;
+    }
+    if let Some(check) = &update_check {
+        menu.item(
+            0,
+            &format!(
+                "Installed {}; latest {}",
+                env!("CARGO_PKG_VERSION"),
+                check.latest
+            ),
+            MF_GRAYED,
+        )?;
+        if check.newer {
+            if check.route == crate::update::Route::Manual {
+                menu.item(0, "Manual update: see the installation guide", MF_GRAYED)?;
+            } else {
+                menu.item(
+                    OPEN_UPDATE,
+                    &format!("Update using {}...", check.route.description()),
+                    if checking || view.finished {
+                        MF_GRAYED
+                    } else {
+                        MF_ENABLED
+                    },
+                )?;
             }
         }
     }
