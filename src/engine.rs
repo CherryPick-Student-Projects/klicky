@@ -1,5 +1,5 @@
 mod settings;
-use std::sync::mpsc;
+use std::sync::{mpsc, Arc};
 use std::thread;
 
 use anyhow::{bail, Context, Result};
@@ -50,9 +50,10 @@ pub fn run(benchmark: bool) -> Result<()> {
     run_daemon(cfg, benchmark)
 }
 
-// Field order and Drop keep audio silent before either worker is joined.
+// Drop audio, then the active handle, before joining the PCM-owning worker.
 struct Resources {
     player: audio_backend::Player,
+    pack: Arc<soundpack::SoundPack>,
     settings: settings::Worker,
     #[cfg(target_os = "macos")]
     media_keys: Option<media_keys::Listener>,
@@ -73,10 +74,11 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
 
     let pack_path = config::resolve_sound_pack(&cfg.sound_pack, &sound_roots)
         .with_context(|| format!("Sound pack '{}' not found", cfg.sound_pack))?;
-    let mut pack = soundpack::SoundPack::load(&pack_path)?;
+    let pack = Arc::new(soundpack::SoundPack::load(&pack_path)?);
     let mut resources = Resources {
         player: audio_backend::Player::with_config(&cfg)?,
-        settings: settings::Worker::spawn(sound_roots)?,
+        settings: settings::Worker::spawn(sound_roots, Arc::clone(&pack))?,
+        pack,
         #[cfg(target_os = "macos")]
         media_keys: None,
     };
@@ -117,9 +119,12 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
     let mut audio_pending: Option<(Option<ipc::Request>, audio_backend::PendingReply)> = None;
 
     loop {
-        resources
-            .settings
-            .poll(&mut cfg, &mut pack, &mut resources.player, &mut playback)?;
+        resources.settings.poll(
+            &mut cfg,
+            &mut resources.pack,
+            &mut resources.player,
+            &mut playback,
+        )?;
         {
             refresh_audio(&mut resources.player, &mut playback);
             if let Some((request, response)) = &mut audio_pending {
@@ -243,6 +248,7 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
             if !playback.accepts(key_event.timestamp) {
                 continue;
             }
+            let pack = &resources.pack;
             let Some(samples) = pack.samples.get(key_event.key_name) else {
                 continue;
             };
@@ -339,7 +345,7 @@ mod tests {
     use std::path::PathBuf;
     fn switch_pack(
         config: &mut config::Config,
-        pack: &mut soundpack::SoundPack,
+        pack: &mut Arc<soundpack::SoundPack>,
         name: &str,
         roots: &[PathBuf],
         persist: impl FnOnce(&config::Config) -> Result<()>,
@@ -407,7 +413,7 @@ mod tests {
             volume: 0.5,
             audio_output: Default::default(),
         };
-        let mut pack = soundpack::SoundPack::load(&roots[0].join("eg-oreo"))?;
+        let mut pack = Arc::new(soundpack::SoundPack::load(&roots[0].join("eg-oreo"))?);
         let old_channels = pack.channels;
         let old_rate = pack.sample_rate;
         let old_keys = pack
@@ -443,7 +449,7 @@ mod tests {
             volume: 0.5,
             audio_output: Default::default(),
         };
-        let mut pack = soundpack::SoundPack::load(&roots[0].join("eg-oreo"))?;
+        let mut pack = Arc::new(soundpack::SoundPack::load(&roots[0].join("eg-oreo"))?);
         let mut persisted_name = None;
 
         switch_pack(

@@ -38,7 +38,7 @@ flowchart LR
 | `src/lib.rs` | Shared types and compile-time platform entrypoints |
 | `src/cli.rs` | Linux/macOS CLI dispatch |
 | `src/engine.rs` | Linux/macOS daemon lifecycle, bounded IPC/input dispatch and playback activation |
-| `src/engine/settings.rs` | One bounded Unix preparation/persistence worker, cancellation and commit ownership |
+| `src/engine/settings.rs` | One bounded Unix preparation/persistence and PCM-retention worker, cancellation and commit ownership |
 | `src/config.rs` | Shared configuration fields and defaults |
 | `src/config/unix.rs` | Unix configuration persistence, pack roots and runtime paths |
 | `src/lifecycle.rs` | Persistent ownership lock, runtime cleanup, bounded shutdown and IPC readiness |
@@ -146,6 +146,8 @@ macOS uses enumerated Core Audio devices so explicit choices remain pinned, even
 The engine waits up to two seconds for an audio control request. If a native call is still running, the worker retains ownership of it and discards any expired routing change before saving. Volume and pack changes can proceed after cancellation. If a configuration save already started, the client receives a timeout and writes remain serialized until the save finishes. Check status after an uncertain save.
 
 Unix pack decoding/normalization and volume persistence run on one settings worker. The engine activates a successful result, clears voices and fences older key events while preserving manual Pause. One outstanding settings change serializes with routing writes; preparation expires before it may claim a save. Once saving starts, timeout reports an unknown outcome and retains ownership until completion. Stop cancels preparation, clears playback and signals audio shutdown before joining workers. The engine retains the lifecycle lock until both workers exit; a filesystem operation already inside the kernel cannot be forcibly cancelled. Input admission is nonblocking with 256 pending key events, and IPC admission holds at most eight commands. Each loop processes at most eight commands and 64 key events. Overflow input is dropped and excess commands receive a busy response.
+
+The Unix settings worker retains the active pack and up to two old packs. Pack activation replaces an engine handle, while the worker releases PCM only after the engine and mixer sources have released their references, including aliases within a pack. If all retirement slots are occupied, another pack switch receives a retryable busy response; volume, Pause, audio routing and Stop retain their existing admission rules. The worker sleeps while only the active pack remains and checks old references at 100 ms intervals during retirement. Shutdown closes audio and releases the engine's active-pack handle before draining completions and joining the settings worker, keeping final PCM reclamation on that worker.
 
 Requested buffer sizes are not measured physical-to-audible latency.
 
