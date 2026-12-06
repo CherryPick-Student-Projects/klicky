@@ -1,12 +1,12 @@
 use std::ffi::c_void;
-use std::sync::mpsc::Sender;
+use std::sync::mpsc::SyncSender;
 use std::time::Instant;
 
 use objc::{class, msg_send, sel, sel_impl};
 
 use crate::listener::KeyEvent;
 
-static mut MEDIA_SENDER: Option<Sender<KeyEvent>> = None;
+static mut MEDIA_SENDER: Option<SyncSender<KeyEvent>> = None;
 
 type CGEventTapProxy = *mut c_void;
 type CGEventRef = *mut c_void;
@@ -100,7 +100,7 @@ extern "C" fn tap_callback(
             return event;
         };
         if let Some(ref sender) = MEDIA_SENDER {
-            let _ = sender.send(KeyEvent {
+            let _ = sender.try_send(KeyEvent {
                 key_name: name,
                 timestamp: Instant::now(),
             });
@@ -109,7 +109,7 @@ extern "C" fn tap_callback(
     event
 }
 
-pub fn start_media_key_listener(sender: Sender<KeyEvent>) {
+pub fn start_media_key_listener(sender: SyncSender<KeyEvent>) {
     std::thread::spawn(move || {
         unsafe {
             MEDIA_SENDER = Some(sender);

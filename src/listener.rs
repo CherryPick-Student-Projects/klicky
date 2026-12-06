@@ -17,3 +17,6 @@ pub struct KeyEvent {
 }
 
 pub type KeySender = Sender<KeyEvent>;
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub(crate) type BoundedKeySender = std::sync::mpsc::SyncSender<KeyEvent>;

@@ -35,7 +35,8 @@ flowchart LR
 | `src/main.rs` | Thin executable entrypoint into the platform-selected library CLI |
 | `src/lib.rs` | Shared types and compile-time platform entrypoints |
 | `src/cli.rs` | Linux/macOS CLI dispatch |
-| `src/engine.rs` | Linux/macOS daemon lifecycle, IPC handling, event draining and benchmark output |
+| `src/engine.rs` | Linux/macOS daemon lifecycle, bounded IPC/input dispatch and playback activation |
+| `src/engine/settings.rs` | One bounded Unix preparation/persistence worker, cancellation and commit ownership |
 | `src/config.rs` | Shared configuration fields and defaults |
 | `src/config/unix.rs` | Unix configuration persistence, pack roots and runtime paths |
 | `src/lifecycle.rs` | Persistent ownership lock, runtime cleanup, bounded shutdown and IPC readiness |
@@ -48,6 +49,7 @@ flowchart LR
 | `src/media_keys.rs` | Supplementary macOS media-key event tap |
 | `src/soundpack.rs` | OGG decoding, per-key slicing, capped peak normalization, PCM caching |
 | `src/player.rs` | Shared PCM sources and Linux ALSA-only Rodio fallback |
+| `src/unix_audio.rs` | Shared dispatch client, state publication, generation-aware PCM sources and shutdown signalling |
 | `src/macos_audio.rs` | macOS output ownership, asynchronous controls, saved Core Audio selection and recovery |
 | `src/macos_audio/devices.rs` | Core Audio UID enumeration and pinned output resolution |
 | `src/native_sink.rs` | Shared Windows/macOS CPAL 0.18.2 renderer retaining the Rodio mixer |
@@ -140,6 +142,8 @@ Windows uses a bounded voice pool. Endpoint-role notifications, stream errors an
 macOS uses enumerated Core Audio devices so explicit choices remain pinned, even if the selected device was initially the default. Its worker owns stream creation/teardown and audio configuration saves. A bounded command queue keeps device work off the input/engine loop. A 250 ms health check observes default-route/configuration changes, stream errors and callback heartbeats; unavailable outputs retry at one-second intervals without fallback. Generation changes cancel old sounds, and the engine discards events predating a route transition. Manual Pause is independent of stream availability. Physical routing, typing feedback and idle resource qualification are required on real Macs; hosted builds alone cannot establish those properties.
 
 The engine waits up to two seconds for an audio control request. If a native call is still running, the worker retains ownership of it and discards any expired routing change before saving. Volume and pack changes can proceed after cancellation. If a configuration save already started, the client receives a timeout and writes remain serialized until the save finishes. Check status after an uncertain save.
+
+Unix pack decoding/normalization and volume persistence run on one settings worker. The engine activates a successful result, clears voices and fences older key events while preserving manual Pause. One outstanding settings change serializes with routing writes; preparation expires before it may claim a save. Once saving starts, timeout reports an unknown outcome and retains ownership until completion. Stop cancels preparation, clears playback and signals audio shutdown before joining workers. The engine retains the lifecycle lock until both workers exit; a filesystem operation already inside the kernel cannot be forcibly cancelled. Input admission is nonblocking with 256 pending key events, and IPC admission holds at most eight commands. Each loop processes at most eight commands and 64 key events. Overflow input is dropped and excess commands receive a busy response.
 
 Requested buffer sizes are not measured physical-to-audible latency.
 

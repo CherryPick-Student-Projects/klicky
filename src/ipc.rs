@@ -4,7 +4,7 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
-use std::sync::mpsc::{self, Sender, SyncSender};
+use std::sync::mpsc::{self, SyncSender};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -150,7 +150,7 @@ impl Request {
     }
 }
 
-pub fn start_server(sender: Sender<Request>) -> Result<()> {
+pub fn start_server(sender: SyncSender<Request>) -> Result<()> {
     let sock_path = config::socket_path();
     // The lifecycle owner has already reclaimed any stale socket under its lock.
     let listener = bind_listener(&sock_path)?;
@@ -168,15 +168,16 @@ pub fn start_server(sender: Sender<Request>) -> Result<()> {
             let Ok(command) = serde_json::from_slice::<Command>(&line) else {
                 continue;
             };
-            if sender
-                .send(Request {
-                    command,
-                    stream,
-                    replies: replies.clone(),
-                })
-                .is_err()
-            {
-                break;
+            match sender.try_send(Request {
+                command,
+                stream,
+                replies: replies.clone(),
+            }) {
+                Ok(()) => (),
+                Err(mpsc::TrySendError::Full(mut request)) => {
+                    let _ = request.reject("Engine command queue is busy");
+                }
+                Err(mpsc::TrySendError::Disconnected(_)) => break,
             }
         }
     });

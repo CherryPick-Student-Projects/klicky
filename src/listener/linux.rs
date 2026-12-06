@@ -8,9 +8,9 @@ use std::time::Instant;
 use anyhow::{bail, Context, Result};
 use evdev::{Device, EventSummary, KeyCode};
 
-use super::{KeyEvent, KeySender};
+use super::{BoundedKeySender, KeyEvent};
 
-pub fn start_listening(sender: KeySender) -> Result<()> {
+pub fn start_listening(sender: BoundedKeySender) -> Result<()> {
     let devices = discover_keyboards()?;
     if devices.is_empty() {
         bail!("no compatible keyboard devices found in /dev/input");
@@ -74,7 +74,7 @@ fn is_keyboard(device: &Device) -> bool {
         .is_some_and(|keys| keys.iter().any(|key| key_to_name(key).is_some()))
 }
 
-fn read_device(path: &Path, mut device: Device, sender: KeySender) -> Result<()> {
+fn read_device(path: &Path, mut device: Device, sender: BoundedKeySender) -> Result<()> {
     loop {
         let events = device
             .fetch_events()
@@ -87,13 +87,10 @@ fn read_device(path: &Path, mut device: Device, sender: KeySender) -> Result<()>
             let Some(key_name) = pressed_key_name(key, value) else {
                 continue;
             };
-            if sender
-                .send(KeyEvent {
-                    key_name,
-                    timestamp: Instant::now(),
-                })
-                .is_err()
-            {
+            if let Err(mpsc::TrySendError::Disconnected(_)) = sender.try_send(KeyEvent {
+                key_name,
+                timestamp: Instant::now(),
+            }) {
                 return Ok(());
             }
         }

@@ -19,9 +19,9 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- Represent Windows transaction payloads and tray receipts by operation type, and build native menus from an immutable snapshot ([#318](https://github.com/Muneer320/klicky/issues/318), [#319](https://github.com/Muneer320/klicky/issues/319)).
+- Represent Windows transaction payloads and tray receipts by operation type, and build native menus from an immutable snapshot ([#325](https://github.com/Muneer320/klicky/pull/325), fixes [#318](https://github.com/Muneer320/klicky/issues/318) and [#319](https://github.com/Muneer320/klicky/issues/319)).
 
-- Generate standalone bar adapters from one shared engine client, aligning status validation while preserving single-file installation and per-bar controls ([#321](https://github.com/Muneer320/klicky/issues/321)).
+- Generate standalone bar adapters from one shared engine client, aligning status validation while preserving single-file installation and per-bar controls ([#324](https://github.com/Muneer320/klicky/pull/324), fixes [#321](https://github.com/Muneer320/klicky/issues/321)).
 - Simplify input, IPC, playback and Windows pack-discovery control flow while preserving filtering, deadlines and playback state, and remove repetitive engine comments ([#255](https://github.com/Muneer320/klicky/issues/255)).
 - Add the released v0.8.0 audio-output commands, the optional `[audio_output]` setting and a short Pause, mute, Stop and Quit summary to the field guide's CLI and configuration sections, and stack the four guide tables' rows on narrow screens instead of scrolling sideways ([#223](https://github.com/Muneer320/klicky/issues/223)).
 - Build Arch CI packages from the repository owning the tested commit, including fork pull requests and fork-only merge commits, while retaining canonical release metadata ([#309](https://github.com/Muneer320/klicky/pull/309)).
@@ -41,8 +41,10 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- Bootstrap migrated macOS LaunchAgents after unloading their old definition so `service start` can restore playback ([#315](https://github.com/Muneer320/klicky/issues/315)).
-- Bound service-command pipe reads and output after leader exit, retaining process-group ownership through cleanup ([#317](https://github.com/Muneer320/klicky/issues/317)).
+- Bootstrap migrated macOS LaunchAgents after unloading their old definition so `service start` can restore playback ([#322](https://github.com/Muneer320/klicky/pull/322), fixes [#315](https://github.com/Muneer320/klicky/issues/315)).
+- Bound service-command pipe reads and output after leader exit, retaining process-group ownership through cleanup ([#323](https://github.com/Muneer320/klicky/pull/323), fixes [#317](https://github.com/Muneer320/klicky/issues/317)).
+- Prepare Unix pack/volume changes off the control loop with bounded queues, cancellation and serialized settings writes; silence playback before waiting for workers during shutdown, and share Linux/macOS playback dispatch while retaining native recovery ([#326](https://github.com/Muneer320/klicky/pull/326), fixes [#316](https://github.com/Muneer320/klicky/issues/316) and [#320](https://github.com/Muneer320/klicky/issues/320)).
+
 - Show the failing `config.json` or `sound.ogg` path and the original cause when a sound pack cannot be loaded (fixes [#304](https://github.com/Muneer320/klicky/issues/304)).
 - Run Windows qualification tooling checks when included sound-pack child sources change, preserving the existing native jobs and docs-only exclusions (identified in [#254](https://github.com/Muneer320/klicky/issues/254))
 - Use checked-in executable fixtures for Linux tray subprocess tests to avoid rewriting scripts immediately before execution while retaining argument and audio-error coverage ([#286](https://github.com/Muneer320/klicky/pull/286))

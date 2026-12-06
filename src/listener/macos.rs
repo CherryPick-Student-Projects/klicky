@@ -1,9 +1,9 @@
 use anyhow::{anyhow, Result};
 use rdev::{listen, Event, EventType, Key};
 
-use super::{KeyEvent, KeySender};
+use super::{BoundedKeySender, KeyEvent};
 
-pub fn start_listening(sender: KeySender) -> Result<()> {
+pub fn start_listening(sender: BoundedKeySender) -> Result<()> {
     listen(move |event: Event| {
         let EventType::KeyPress(key) = event.event_type else {
             return;
@@ -11,7 +11,7 @@ pub fn start_listening(sender: KeySender) -> Result<()> {
         let Some(key_name) = key_to_name(key) else {
             return;
         };
-        let _ = sender.send(KeyEvent {
+        let _ = sender.try_send(KeyEvent {
             key_name,
             timestamp: std::time::Instant::now(),
         });
