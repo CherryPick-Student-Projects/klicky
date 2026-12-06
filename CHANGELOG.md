@@ -23,6 +23,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Mark post-v0.8.0 CLI status and desktop-helper update controls as Unreleased in the user guides ([#344](https://github.com/Muneer320/klicky/issues/344)).
+
 - Keep Windows tray receipt admission, confirmation deadlines, reply settlement and busy/loading derivation in one module while retaining native timers and presentation in the desktop adapter ([#342](https://github.com/Muneer320/klicky/pull/342), fixes [#338](https://github.com/Muneer320/klicky/issues/338)).
 
 - Lint website and branding JavaScript with the Cloudflare Oxlint preset in local development and relevant CI jobs ([#335](https://github.com/Muneer320/klicky/pull/335)).

@@ -4,6 +4,8 @@
 
 `klicky-tray` adds a native menu to desktops with StatusNotifierItem and D-BusMenu support. It is a separate controller for an existing Klicky engine, not another audio engine. The v0.8.0 source archive includes it; normal engine packages and installers do not install or enable it automatically.
 
+The **Update…** terminal handoff described below is **Unreleased**, added after v0.8.0 in [#272](https://github.com/Muneer320/klicky/pull/272). Build the current source to use it. The helper in the v0.8.0 archive already includes the read-only **Check for updates** action.
+
 ## Build and install
 
 Use Linux, Rust 1.87 or newer, Python 3, `/bin/sh`, an existing Klicky engine installation, and a graphical user session with a compatible tray host and session D-Bus. Use the CLI from this checkout: it includes Linux service-child cleanup when the helper cancels a request. An older packaged CLI can provide the menu contract but cannot gain that cleanup from the helper alone; a hung, independently grouped `systemctl` may survive cancellation. The helper uses `ksni` 0.3.8 with Tokio/zbus and has its own lockfile. It does not add GTK, Qt or tray libraries to the default engine build. Your desktop supplies the native menu renderer.
