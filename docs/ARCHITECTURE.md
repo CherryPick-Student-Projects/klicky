@@ -40,6 +40,7 @@ flowchart LR
 | `src/config/unix.rs` | Unix configuration persistence, pack roots and runtime paths |
 | `src/lifecycle.rs` | Persistent ownership lock, runtime cleanup, bounded shutdown and IPC readiness |
 | `src/service.rs` | systemd user service and macOS LaunchAgent management |
+| `src/service/command.rs` | Bounded service subprocess output, deadlines and process-group cleanup |
 | `src/ipc.rs` | JSON commands over a Unix domain socket |
 | `src/listener.rs` | Shared `KeyEvent` contract and platform backend selection |
 | `src/listener/linux.rs` | Linux device discovery, evdev reading, key mapping, key-down filtering |
