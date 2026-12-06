@@ -3,7 +3,7 @@ mod menu;
 mod pending;
 mod startup_worker;
 use menu::{label, show_menu};
-use pending::{Kind, Pending};
+use pending::Pending;
 use std::cell::RefCell;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -19,7 +19,7 @@ use ::windows::Win32::System::Threading::{CreateEventW, ResetEvent, SetEvent, IN
 use ::windows::Win32::UI::Shell::*;
 use ::windows::Win32::UI::WindowsAndMessaging::*;
 use anyhow::{bail, Result};
-use crossbeam_channel::{bounded, Receiver, Sender, TryRecvError};
+use crossbeam_channel::{bounded, Receiver, Sender};
 
 use super::protocol::{Command, EngineState, Outcome};
 use super::runtime::{Controller, Host, Options, View};
@@ -198,7 +198,7 @@ struct State {
     outputs_requested: bool,
     packs_error: Option<String>,
     operation_error: Option<String>,
-    pending: Vec<Pending>,
+    pending: Pending,
     refreshing: bool,
     checking_updates: bool,
     update_check: Option<crate::update::Check>,
@@ -288,7 +288,7 @@ fn run_ui(paths: Paths, controller: Controller) -> Result<()> {
         outputs_requested: false,
         packs_error: None,
         operation_error: None,
-        pending: Vec::new(),
+        pending: Pending::default(),
         refreshing: true,
         checking_updates: false,
         update_check: None,
@@ -647,44 +647,17 @@ fn take_metadata(hwnd: HWND) -> Result<()> {
 fn poll_replies(hwnd: HWND) {
     let empty = {
         let mut state = state_ref(hwnd).borrow_mut();
-        let mut error = None;
-        let mut output_error = None;
-        let mut outputs = None;
-        state.pending.retain(|pending| {
-            let failure = match pending.reply.try_recv() {
-                Ok(Outcome::Success { .. }) if pending.kind.success() => return false,
-                Ok(Outcome::Audio { .. }) if pending.kind.audio() => return false,
-                Ok(Outcome::Outputs { outputs: list }) if pending.kind.outputs() => {
-                    outputs = Some(list);
-                    return false;
-                }
-                Ok(Outcome::Failure { message, .. }) => message,
-                Ok(_) => "Unexpected command response".into(),
-                Err(TryRecvError::Empty) if Instant::now() < pending.deadline => return true,
-                Err(TryRecvError::Empty) => {
-                    "Command confirmation timed out; outcome is unknown".into()
-                }
-                Err(TryRecvError::Disconnected) => {
-                    "Command receipt disconnected; outcome is unknown".into()
-                }
-            };
-            if pending.kind.outputs() {
-                output_error = Some(failure);
-            } else {
-                error = Some(failure);
-            }
-            false
-        });
-        state.outputs_loading = state.pending.iter().any(|pending| pending.kind.outputs());
-        if let Some(outputs) = outputs {
+        let settled = state.pending.poll(Instant::now());
+        state.outputs_loading = state.pending.outputs_loading();
+        if let Some(outputs) = settled.outputs {
             state.outputs = Some(outputs);
             state.outputs_error = None;
         }
-        if output_error.is_some() {
-            state.outputs_error = output_error;
+        if settled.output_error.is_some() {
+            state.outputs_error = settled.output_error;
         }
-        if error.is_some() {
-            state.operation_error = error;
+        if settled.error.is_some() {
+            state.operation_error = settled.error;
         }
         state.pending.is_empty()
     };
@@ -765,21 +738,20 @@ fn try_icon(hwnd: HWND) -> Result<()> {
 }
 
 fn submit(hwnd: HWND, command: Command) -> Result<()> {
-    let kind = Kind::from_command(&command);
     let mut state = state_ref(hwnd).borrow_mut();
-    if state.pending.len() == 4 {
-        bail!("Tray command queue is busy");
-    }
-    let deadline = Instant::now() + Duration::from_secs(3);
     // Submission is nonblocking. Pause/Retry reach the engine immediately, even
     // while an earlier pack change or metadata filesystem read remains outstanding.
-    let reply = state.controller.command(command, deadline)?;
-    state.pending.push(Pending {
-        reply,
-        deadline,
-        kind,
-    });
-    if kind.outputs() {
+    let outputs = {
+        let State {
+            pending,
+            controller,
+            ..
+        } = &mut *state;
+        pending.submit(command, Instant::now(), |command, deadline| {
+            controller.command(command, deadline)
+        })?
+    };
+    if outputs {
         state.outputs_loading = true;
         state.outputs_error = None;
     } else {

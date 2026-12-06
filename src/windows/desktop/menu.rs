@@ -51,7 +51,7 @@ impl Snapshot {
                 .or(state.view.last_error.clone())
                 .or(state.startup_error.clone())
                 .or(state.packs_error.clone()),
-            busy: state.pending.iter().any(|pending| pending.kind.mutation()) || state.view.busy,
+            busy: state.pending.mutation_busy() || state.view.busy,
             menu_open: state.menu_open,
             refreshing: state.refreshing,
             login_status: state.startup_status,

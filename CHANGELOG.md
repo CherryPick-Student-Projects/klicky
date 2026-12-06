@@ -23,6 +23,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Keep Windows tray receipt admission, confirmation deadlines, reply settlement and busy/loading derivation in one module while retaining native timers and presentation in the desktop adapter ([#342](https://github.com/Muneer320/klicky/pull/342), fixes [#338](https://github.com/Muneer320/klicky/issues/338)).
+
 - Lint website and branding JavaScript with the Cloudflare Oxlint preset in local development and relevant CI jobs ([#335](https://github.com/Muneer320/klicky/pull/335)).
 
 - Return Windows license and source-file inventory explicitly to the portable builder, retaining its existing admission and provenance checks (fixes [#329](https://github.com/Muneer320/klicky/issues/329)).

@@ -67,7 +67,7 @@ flowchart LR
 | `src/windows/pipe.rs` | Current-logon protected local named-pipe transport |
 | `src/windows/desktop.rs` | Native notification-area frontend, asynchronous controls and message loop |
 | `src/windows/desktop/menu.rs` | Immutable menu snapshots and captured command identities across the native menu loop |
-| `src/windows/desktop/pending.rs` | Command-derived receipt kinds, reply expectations and busy state |
+| `src/windows/desktop/pending.rs` | Bounded receipt admission, command-derived reply settlement and pending-state derivation |
 | `src/windows/desktop/startup_worker.rs` | Owned asynchronous shortcut work and native exit confirmation before frontend teardown |
 | `src/windows/session.rs` | Initial unlocked-session verification and lock, disconnect, power and logoff gating |
 | `src/windows/cli.rs` | Windows CLI using verified control transport and ownership-guarded offline configuration |
