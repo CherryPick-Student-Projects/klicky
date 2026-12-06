@@ -21,6 +21,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 - Represent Windows transaction payloads and tray receipts by operation type, and build native menus from an immutable snapshot ([#318](https://github.com/Muneer320/klicky/issues/318), [#319](https://github.com/Muneer320/klicky/issues/319)).
 
+- Generate standalone bar adapters from one shared engine client, aligning status validation while preserving single-file installation and per-bar controls ([#321](https://github.com/Muneer320/klicky/issues/321)).
 - Simplify input, IPC, playback and Windows pack-discovery control flow while preserving filtering, deadlines and playback state, and remove repetitive engine comments ([#255](https://github.com/Muneer320/klicky/issues/255)).
 - Add the released v0.8.0 audio-output commands, the optional `[audio_output]` setting and a short Pause, mute, Stop and Quit summary to the field guide's CLI and configuration sections, and stack the four guide tables' rows on narrow screens instead of scrolling sideways ([#223](https://github.com/Muneer320/klicky/issues/223)).
 - Build Arch CI packages from the repository owning the tested commit, including fork pull requests and fork-only merge commits, while retaining canonical release metadata ([#309](https://github.com/Muneer320/klicky/pull/309)).

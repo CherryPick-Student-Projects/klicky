@@ -176,6 +176,7 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: |
           python3 scripts/check-docs.py
+          python3 -B scripts/sync-bar-clients.py --check
           python3 -B -m unittest scripts/test_check_docs.py scripts/test_ci_scope.py scripts/test_helper_icons.py scripts/test_omarchy_controller.py
       - name: Check Linux installer lifecycle
         if: matrix.os == 'ubuntu-latest'
