@@ -21,6 +21,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Return Windows license and source-file inventory explicitly to the portable builder, retaining its existing admission and provenance checks (fixes [#329](https://github.com/Muneer320/klicky/issues/329)).
+
 - Represent Windows transaction payloads and tray receipts by operation type, and build native menus from an immutable snapshot ([#325](https://github.com/Muneer320/klicky/pull/325), fixes [#318](https://github.com/Muneer320/klicky/issues/318) and [#319](https://github.com/Muneer320/klicky/issues/319)).
 
 - Generate standalone bar adapters from one shared engine client, aligning status validation while preserving single-file installation and per-bar controls ([#324](https://github.com/Muneer320/klicky/pull/324), fixes [#321](https://github.com/Muneer320/klicky/issues/321)).

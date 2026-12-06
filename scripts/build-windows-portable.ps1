@@ -111,6 +111,7 @@ try {
     . (Join-Path $PSScriptRoot 'windows-license-files.ps1')
     $sysroot = Invoke-Checked rustc @("+$toolchain", '--print', 'sysroot')
     $licenses = Get-KlickyLicenseFiles $metadata $repository $sysroot
+    foreach ($file in $licenses.Files) { Add-BundleFile $file.Path $file.Name }
     $inventory = @($files | Sort-Object Name | ForEach-Object {
         [ordered]@{ path = $_.Name; sha256 = (Get-FileHash -LiteralPath $_.Path -Algorithm SHA256).Hash.ToLowerInvariant() }
     })
@@ -118,7 +119,7 @@ try {
         product = 'Klicky'; version = $version; source_revision = $revision; source_tree = $tree
         target = $target; rustc = @(Invoke-Checked rustc @("+$toolchain", '-Vv'))
         static_crt = $true; signing = 'unsigned'
-        direct_dll_imports = $imports; runtime_crates = $licenses; files = $inventory
+        direct_dll_imports = $imports; runtime_crates = $licenses.Crates; files = $inventory
     }
     $notice = @'
 This Klicky Windows build is unsigned. Source identity is recorded in BUILD-INFO.json.
