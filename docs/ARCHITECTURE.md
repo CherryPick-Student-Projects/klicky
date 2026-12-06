@@ -53,7 +53,8 @@ flowchart LR
 | `src/native_sink.rs` | Shared Windows/macOS CPAL 0.18.2 renderer retaining the Rodio mixer |
 | `src/linux_audio.rs` | Linux routing owner, saved selections, recovery and default-only ALSA fallback |
 | `src/linux_audio/pulse.rs` | Native PulseAudio protocol client, also used with PipeWire-Pulse |
-| `src/windows/runtime.rs` | Bounded Windows coordinator, transactional activation and confirmed component shutdown |
+| `src/windows/runtime.rs` | Bounded Windows coordinator and confirmed component shutdown |
+| `src/windows/runtime/activation.rs` | Typed transaction completion, playback activation and pack retirement on the coordinator |
 | `src/windows/input.rs` | Passive Raw Input thread, per-device repeat tracking and bounded event delivery |
 | `src/windows/audio.rs` | Windows output supervision and route recovery |
 | `src/windows/audio/sink.rs` | Windows alias for the shared native renderer |
@@ -61,6 +62,8 @@ flowchart LR
 | `src/windows/control.rs` | Typed commands, delivery receipts and verified native process-exit waits |
 | `src/windows/pipe.rs` | Current-logon protected local named-pipe transport |
 | `src/windows/desktop.rs` | Native notification-area frontend, asynchronous controls and message loop |
+| `src/windows/desktop/menu.rs` | Immutable menu snapshots and captured command identities across the native menu loop |
+| `src/windows/desktop/pending.rs` | Command-derived receipt kinds, reply expectations and busy state |
 | `src/windows/desktop/startup_worker.rs` | Owned asynchronous shortcut work and native exit confirmation before frontend teardown |
 | `src/windows/session.rs` | Initial unlocked-session verification and lock, disconnect, power and logoff gating |
 | `src/windows/cli.rs` | Windows CLI using verified control transport and ownership-guarded offline configuration |

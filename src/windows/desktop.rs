@@ -1,5 +1,9 @@
 //! Native tray frontend. Filesystem work and command waits stay off its callbacks.
+mod menu;
+mod pending;
 mod startup_worker;
+use menu::{label, show_menu};
+use pending::{Kind, Pending};
 use std::cell::RefCell;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -14,10 +18,9 @@ use ::windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use ::windows::Win32::System::Threading::{CreateEventW, ResetEvent, SetEvent, INFINITE};
 use ::windows::Win32::UI::Shell::*;
 use ::windows::Win32::UI::WindowsAndMessaging::*;
-use anyhow::{bail, Context, Result};
+use anyhow::{bail, Result};
 use crossbeam_channel::{bounded, Receiver, Sender, TryRecvError};
 
-use super::paths::same_name;
 use super::protocol::{Command, EngineState, Outcome};
 use super::runtime::{Controller, Host, Options, View};
 use super::session::Session;
@@ -31,22 +34,6 @@ const KEY_SELECT: u32 = NIN_SELECT | 1;
 const MENU_TIMER: usize = 1;
 const ICON_TIMER: usize = 2;
 const REPLY_TIMER: usize = 3;
-const PACK_BASE: u32 = 1000;
-const VOLUME_BASE: u32 = 100;
-const PAUSE: u32 = 1;
-const RESUME: u32 = 2;
-const RETRY: u32 = 3;
-const QUIT: u32 = 4;
-const REFRESH: u32 = 5;
-const LOGIN_ENABLE: u32 = 6;
-const LOGIN_DISABLE: u32 = 7;
-const LOGIN_CHECK: u32 = 8;
-const LOGIN_SETTINGS: u32 = 9;
-const CHECK_UPDATES: u32 = 10;
-const OPEN_UPDATE: u32 = 11;
-const REFRESH_OUTPUTS: u32 = 12;
-const FOLLOW_DEFAULT: u32 = 13;
-const OUTPUT_BASE: u32 = 2000;
 
 /// Run in the interactive user's process. Capture starts only after WTS verification.
 pub fn run(options: Options) -> Result<()> {
@@ -194,14 +181,6 @@ impl Worker {
         unsafe { ResetEvent(HANDLE(self.results.event.as_raw_handle()))? };
         Ok(std::mem::take(&mut *latest))
     }
-}
-
-struct Pending {
-    reply: Receiver<Outcome>,
-    deadline: Instant,
-    mutation: bool,
-    output_query: bool,
-    audio_control: bool,
 }
 
 struct State {
@@ -673,11 +652,9 @@ fn poll_replies(hwnd: HWND) {
         let mut outputs = None;
         state.pending.retain(|pending| {
             let failure = match pending.reply.try_recv() {
-                Ok(Outcome::Success { .. }) if !pending.audio_control && !pending.output_query => {
-                    return false
-                }
-                Ok(Outcome::Audio { .. }) if pending.audio_control => return false,
-                Ok(Outcome::Outputs { outputs: list }) if pending.output_query => {
+                Ok(Outcome::Success { .. }) if pending.kind.success() => return false,
+                Ok(Outcome::Audio { .. }) if pending.kind.audio() => return false,
+                Ok(Outcome::Outputs { outputs: list }) if pending.kind.outputs() => {
                     outputs = Some(list);
                     return false;
                 }
@@ -691,14 +668,14 @@ fn poll_replies(hwnd: HWND) {
                     "Command receipt disconnected; outcome is unknown".into()
                 }
             };
-            if pending.output_query {
+            if pending.kind.outputs() {
                 output_error = Some(failure);
             } else {
                 error = Some(failure);
             }
             false
         });
-        state.outputs_loading = state.pending.iter().any(|pending| pending.output_query);
+        state.outputs_loading = state.pending.iter().any(|pending| pending.kind.outputs());
         if let Some(outputs) = outputs {
             state.outputs = Some(outputs);
             state.outputs_error = None;
@@ -787,456 +764,8 @@ fn try_icon(hwnd: HWND) -> Result<()> {
     Ok(())
 }
 
-struct Menu(HMENU);
-impl Menu {
-    fn new() -> Result<Self> {
-        Ok(Self(unsafe { CreatePopupMenu()? }))
-    }
-    fn item(&self, id: u32, text: &str, flags: MENU_ITEM_FLAGS) -> Result<()> {
-        let text = wide(&text.replace('&', "&&"));
-        unsafe {
-            AppendMenuW(
-                self.0,
-                flags | MF_STRING,
-                id as usize,
-                PCWSTR(text.as_ptr()),
-            )?;
-        }
-        Ok(())
-    }
-    fn submenu(&self, text: &str, menu: Self, flags: MENU_ITEM_FLAGS) -> Result<()> {
-        let text = wide(text);
-        unsafe {
-            AppendMenuW(
-                self.0,
-                MF_POPUP | flags,
-                menu.0 .0 as usize,
-                PCWSTR(text.as_ptr()),
-            )?;
-        }
-        std::mem::forget(menu); // DestroyMenu(parent) owns successfully attached submenus.
-        Ok(())
-    }
-}
-impl Drop for Menu {
-    fn drop(&mut self) {
-        unsafe {
-            let _ = DestroyMenu(self.0);
-        }
-    }
-}
-
-fn show_menu(hwnd: HWND) -> Result<()> {
-    update_view(hwnd)?;
-    refresh_outputs(hwnd);
-    // Snapshot and release every Rust borrow before TrackPopupMenuEx's nested loop.
-    let (view, packs, error, busy, menu_open, refreshing, login_status, login_busy) = {
-        let state = state_ref(hwnd).borrow();
-        (
-            state.view.clone(),
-            state.packs.clone(),
-            state
-                .operation_error
-                .clone()
-                .or(state.view.last_error.clone())
-                .or(state.startup_error.clone())
-                .or(state.packs_error.clone()),
-            state.pending.iter().any(|pending| pending.mutation) || state.view.busy,
-            state.menu_open,
-            state.refreshing,
-            state.startup_status,
-            state.startup.busy(),
-        )
-    };
-    if menu_open {
-        return Ok(());
-    }
-    let menu = Menu::new()?;
-    menu.item(
-        0,
-        &format!("Klicky: {}", label(view.snapshot.state)),
-        MF_GRAYED,
-    )?;
-    if view.finished {
-        menu.item(0, "Finishing startup work before closing", MF_GRAYED)?;
-    }
-    if let Some(error) = error {
-        menu.item(0, &menu_text(&error), MF_GRAYED)?;
-    }
-    let disabled = if busy || view.snapshot.state == EngineState::Stopping {
-        MF_GRAYED
-    } else {
-        MF_ENABLED
-    };
-    let (outputs, outputs_loading, outputs_error) = {
-        let state = state_ref(hwnd).borrow();
-        (
-            state.outputs.clone(),
-            state.outputs_loading,
-            state.outputs_error.clone(),
-        )
-    };
-    let output_menu = Menu::new()?;
-    output_menu.item(
-        FOLLOW_DEFAULT,
-        "Follow system default",
-        if matches!(
-            view.audio.requested,
-            Some(crate::audio::OutputPreference::SystemDefault)
-        ) {
-            MF_CHECKED
-        } else {
-            MF_UNCHECKED
-        },
-    )?;
-    let devices = outputs
-        .as_ref()
-        .map_or(&[][..], |list| list.devices.as_slice());
-    for (index, device) in devices.iter().enumerate() {
-        let name = device.name.as_deref().unwrap_or("Audio output");
-        let duplicates = devices
-            .iter()
-            .filter(|other| other.name == device.name)
-            .count()
-            > 1;
-        let mut text = menu_text(name).replace('&', "&&");
-        if duplicates {
-            text.push_str(&format!(" ({})", index + 1));
-        }
-        if outputs
-            .as_ref()
-            .and_then(|list| list.suggested_speakers_id.as_ref())
-            == Some(&device.id)
-        {
-            text.push_str(" (suggested speakers)");
-        }
-        let checked = matches!(&view.audio.requested, Some(crate::audio::OutputPreference::Device { backend: crate::audio::Backend::Wasapi, id }) if *id == device.id);
-        output_menu.item(
-            OUTPUT_BASE + index as u32,
-            &text,
-            if checked { MF_CHECKED } else { MF_UNCHECKED },
-        )?;
-    }
-    if matches!(&view.audio.requested, Some(crate::audio::OutputPreference::Device { id, .. }) if !devices.iter().any(|device| device.id == *id))
-    {
-        output_menu.item(0, "Selected device is unavailable", MF_GRAYED | MF_CHECKED)?;
-    }
-    if let Some(active) = &view.audio.active {
-        output_menu.item(
-            0,
-            &format!(
-                "Output: {}",
-                menu_text(active.name.as_deref().unwrap_or(&active.id)).replace('&', "&&")
-            ),
-            MF_GRAYED,
-        )?;
-    } else {
-        output_menu.item(0, "No confirmed active output", MF_GRAYED)?;
-    }
-    if let Some(error) = outputs_error {
-        output_menu.item(0, &menu_text(&error).replace('&', "&&"), MF_GRAYED)?;
-    }
-    output_menu.item(
-        REFRESH_OUTPUTS,
-        if outputs_loading {
-            "Checking outputs..."
-        } else {
-            "Refresh outputs"
-        },
-        if outputs_loading {
-            MF_GRAYED
-        } else {
-            MF_ENABLED
-        },
-    )?;
-    menu.submenu("Audio output", output_menu, disabled)?;
-    let pack_menu = Menu::new()?;
-    for (index, name) in packs.iter().enumerate() {
-        let checked = if same_name(name, &view.snapshot.sound_pack)? {
-            MF_CHECKED
-        } else {
-            MF_UNCHECKED
-        };
-        pack_menu.item(PACK_BASE + index as u32, name, checked)?;
-    }
-    if packs.is_empty() {
-        pack_menu.item(0, "No packs loaded", MF_GRAYED)?;
-    }
-    menu.submenu("Sound pack", pack_menu, disabled)?;
-    let volume = Menu::new()?;
-    for step in 0..=10 {
-        let checked = if (view.snapshot.volume * 10.0 - step as f32).abs() < 0.01 {
-            MF_CHECKED
-        } else {
-            MF_UNCHECKED
-        };
-        volume.item(VOLUME_BASE + step, &format!("{}%", step * 10), checked)?;
-    }
-    menu.submenu("Volume", volume, disabled)?;
-    let live_controls = if view.snapshot.state == EngineState::Stopping {
-        MF_GRAYED
-    } else {
-        MF_ENABLED
-    };
-    menu.item(
-        PAUSE,
-        "Pause",
-        if view.paused {
-            MF_GRAYED
-        } else {
-            live_controls
-        },
-    )?;
-    menu.item(
-        RESUME,
-        "Resume",
-        if view.paused {
-            live_controls
-        } else {
-            MF_GRAYED
-        },
-    )?;
-    menu.item(RETRY, "Retry audio", live_controls)?;
-    menu.item(
-        REFRESH,
-        "Refresh sound packs",
-        if refreshing { MF_GRAYED } else { MF_ENABLED },
-    )?;
-    let login = Menu::new()?;
-    let login_label = if login_busy {
-        "Checking or updating startup..."
-    } else {
-        match login_status {
-            Some(StartupStatus::Absent) => "Not added to startup",
-            Some(StartupStatus::Registered) => "Added; Windows controls startup approval",
-            Some(StartupStatus::Foreign) => "Different or edited startup entry; preserved",
-            Some(StartupStatus::DisabledByUser) => "Disabled in Windows Startup settings",
-            Some(StartupStatus::DisabledByPolicy) => "Disabled by Windows policy",
-            Some(StartupStatus::EnabledByPolicy) => "Enabled by Windows policy",
-            None => "Startup status unavailable",
-        }
-    };
-    login.item(0, login_label, MF_GRAYED)?;
-    let login_disabled =
-        login_busy || view.snapshot.state == EngineState::Stopping || view.finished;
-    let conflict = matches!(
-        login_status,
-        Some(
-            StartupStatus::Foreign
-                | StartupStatus::DisabledByUser
-                | StartupStatus::DisabledByPolicy
-                | StartupStatus::EnabledByPolicy
-        )
-    );
-    login.item(
-        LOGIN_ENABLE,
-        "Add Klicky to startup",
-        if login_disabled || conflict || login_status == Some(StartupStatus::Registered) {
-            MF_GRAYED
-        } else {
-            MF_ENABLED
-        },
-    )?;
-    login.item(
-        LOGIN_DISABLE,
-        "Remove Klicky from startup",
-        if login_disabled || conflict || login_status == Some(StartupStatus::Absent) {
-            MF_GRAYED
-        } else {
-            MF_ENABLED
-        },
-    )?;
-    login.item(
-        LOGIN_CHECK,
-        "Refresh startup status",
-        if login_disabled {
-            MF_GRAYED
-        } else {
-            MF_ENABLED
-        },
-    )?;
-    login.item(
-        LOGIN_SETTINGS,
-        "Windows startup settings",
-        if login_disabled {
-            MF_GRAYED
-        } else {
-            MF_ENABLED
-        },
-    )?;
-    menu.submenu("Start with Windows", login, MF_ENABLED)?;
-    let checking = state_ref(hwnd).borrow().checking_updates;
-    menu.item(
-        CHECK_UPDATES,
-        if checking {
-            "Checking for updates..."
-        } else {
-            "Check for updates"
-        },
-        if checking || view.finished {
-            MF_GRAYED
-        } else {
-            MF_ENABLED
-        },
-    )?;
-    {
-        let state = state_ref(hwnd).borrow();
-        if let Some(error) = &state.update_error {
-            menu.item(0, &menu_text(error), MF_GRAYED)?;
-        }
-        if let Some(check) = &state.update_check {
-            menu.item(
-                0,
-                &format!(
-                    "Installed {}; latest {}",
-                    env!("CARGO_PKG_VERSION"),
-                    check.latest
-                ),
-                MF_GRAYED,
-            )?;
-            if check.newer {
-                if check.route == crate::update::Route::Manual {
-                    menu.item(0, "Manual update: see the installation guide", MF_GRAYED)?;
-                } else {
-                    menu.item(
-                        OPEN_UPDATE,
-                        &format!("Update using {}...", check.route.description()),
-                        if checking || view.finished {
-                            MF_GRAYED
-                        } else {
-                            MF_ENABLED
-                        },
-                    )?;
-                }
-            }
-        }
-    }
-    menu.item(QUIT, "Quit Klicky", MF_ENABLED)?;
-    let mut point = POINT::default();
-    unsafe {
-        GetCursorPos(&mut point)?;
-    }
-    state_ref(hwnd).borrow_mut().menu_open = true;
-    // Only while the native menu owns a nested loop: ensure remote Stop closes it.
-    if unsafe { SetTimer(Some(hwnd), MENU_TIMER, 100, None) } == 0 {
-        state_ref(hwnd).borrow_mut().menu_open = false;
-        bail!("Cannot supervise the tray menu");
-    }
-    let selected = unsafe {
-        let _ = SetForegroundWindow(hwnd);
-        TrackPopupMenuEx(
-            menu.0,
-            (TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON).0,
-            point.x,
-            point.y,
-            hwnd,
-            None,
-        )
-        .0 as u32
-    };
-    unsafe {
-        let _ = KillTimer(Some(hwnd), MENU_TIMER);
-        let _ = PostMessageW(Some(hwnd), WM_NULL, WPARAM(0), LPARAM(0));
-    }
-    state_ref(hwnd).borrow_mut().menu_open = false;
-    if selected == REFRESH_OUTPUTS {
-        refresh_outputs(hwnd);
-        return Ok(());
-    }
-    if selected == CHECK_UPDATES {
-        let mut state = state_ref(hwnd).borrow_mut();
-        state.worker.work.try_send(Work::CheckRelease)?;
-        state.checking_updates = true;
-        return Ok(());
-    }
-    if selected == OPEN_UPDATE {
-        let mut state = state_ref(hwnd).borrow_mut();
-        if let Some(check) = &state.update_check {
-            let route = check.route;
-            state.worker.work.try_send(Work::Handoff(route))?;
-            state.checking_updates = true;
-        }
-        return Ok(());
-    }
-    let login_request = match selected {
-        LOGIN_ENABLE => Some(StartupRequest::Set(true)),
-        LOGIN_DISABLE => Some(StartupRequest::Set(false)),
-        LOGIN_CHECK => Some(StartupRequest::Check),
-        LOGIN_SETTINGS => Some(StartupRequest::Settings),
-        _ => None,
-    };
-    if let Some(request) = login_request {
-        let mut state = state_ref(hwnd).borrow_mut();
-        state.startup.submit(request)?;
-        state.startup_error = None;
-        return Ok(());
-    }
-    if selected == REFRESH {
-        let mut state = state_ref(hwnd).borrow_mut();
-        if !state.refreshing {
-            state
-                .worker
-                .work
-                .try_send(Work::Packs)
-                .map_err(|_| anyhow::anyhow!("Tray metadata worker is unavailable"))?;
-            state.refreshing = true;
-        }
-        return Ok(());
-    }
-    let command = match selected {
-        0 => return Ok(()),
-        QUIT => {
-            state_ref(hwnd).borrow().controller.request_stop();
-            return Ok(());
-        }
-        PAUSE => Command::Pause { paused: true },
-        RESUME => Command::Pause { paused: false },
-        RETRY => Command::RetryAudio {},
-        id if (VOLUME_BASE..=VOLUME_BASE + 10).contains(&id) => Command::Volume {
-            level: (id - VOLUME_BASE) as f32 / 10.0,
-        },
-        FOLLOW_DEFAULT => Command::Audio {
-            command: crate::audio::AudioCommand::FollowDefault,
-        },
-        id if (OUTPUT_BASE..OUTPUT_BASE + 64).contains(&id) => {
-            let device = devices
-                .get((id - OUTPUT_BASE) as usize)
-                .context("Unknown output menu item")?;
-            Command::Audio {
-                command: crate::audio::AudioCommand::Select {
-                    backend: device.backend,
-                    id: device.id.clone(),
-                },
-            }
-        }
-        id if id >= PACK_BASE => {
-            let pack = packs
-                .get((id - PACK_BASE) as usize)
-                .context("Unknown pack menu item")?;
-            Command::Switch { pack: pack.clone() }
-        }
-        _ => return Ok(()),
-    };
-    submit(hwnd, command)
-}
-
 fn submit(hwnd: HWND, command: Command) -> Result<()> {
-    let mutation = matches!(
-        command,
-        Command::Switch { .. }
-            | Command::Volume { .. }
-            | Command::Audio {
-                command: crate::audio::AudioCommand::Select { .. }
-                    | crate::audio::AudioCommand::FollowDefault
-            }
-    );
-    let output_query = matches!(
-        command,
-        Command::Audio {
-            command: crate::audio::AudioCommand::Outputs
-        }
-    );
-    let audio_control = matches!(command, Command::Audio { .. }) && !output_query;
+    let kind = Kind::from_command(&command);
     let mut state = state_ref(hwnd).borrow_mut();
     if state.pending.len() == 4 {
         bail!("Tray command queue is busy");
@@ -1248,11 +777,9 @@ fn submit(hwnd: HWND, command: Command) -> Result<()> {
     state.pending.push(Pending {
         reply,
         deadline,
-        mutation,
-        output_query,
-        audio_control,
+        kind,
     });
-    if output_query {
+    if kind.outputs() {
         state.outputs_loading = true;
         state.outputs_error = None;
     } else {
@@ -1270,17 +797,6 @@ fn submit(hwnd: HWND, command: Command) -> Result<()> {
     Ok(())
 }
 
-fn label(state: EngineState) -> &'static str {
-    match state {
-        EngineState::Starting => "Starting",
-        EngineState::Ready => "Ready",
-        EngineState::Paused => "Paused",
-        EngineState::WaitingForAudio => "Waiting for audio",
-        EngineState::Recovering => "Recovering audio",
-        EngineState::Failed => "Failed",
-        EngineState::Stopping => "Stopping",
-    }
-}
 fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(Some(0)).collect()
 }
@@ -1295,12 +811,6 @@ fn copy_utf16(text: &str, target: &mut [u16]) {
         used += count;
     }
     target[used] = 0;
-}
-fn menu_text(text: &str) -> String {
-    text.chars()
-        .take(180)
-        .map(|c| if c.is_control() { ' ' } else { c })
-        .collect()
 }
 
 static CONSOLE: OnceLock<Mutex<Option<Controller>>> = OnceLock::new();

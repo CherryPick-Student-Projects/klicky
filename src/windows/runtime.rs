@@ -1,4 +1,5 @@
 //! One coordinator activates prepared state and retains ownership through teardown.
+mod activation;
 use std::os::windows::io::{AsHandle, AsRawHandle, BorrowedHandle, FromRawHandle, OwnedHandle};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -20,7 +21,7 @@ use super::pipe::PipePool;
 use super::protocol::{
     Command, DiagnosticCounters, EngineState, ErrorCode, InputDiagnostics, Outcome, Snapshot,
 };
-use super::transactions::{Change, Phase, Prepared, Ticket, Worker};
+use super::transactions::{Change, Ticket, Worker};
 use super::{InstanceOwner, Paths};
 use crate::{Config, SoundPack};
 
@@ -545,137 +546,6 @@ impl State {
         }
     }
 
-    fn complete(&mut self, completion: super::transactions::Completion) {
-        self.dirty = true;
-        if let Some(active) = self.active.take() {
-            let activate = self.stopping.is_none()
-                && !completion.cancelled_or_expired
-                && !active.ticket.is_cancelled()
-                && Instant::now() < active.deadline;
-            match completion.result {
-                Ok(Prepared::Outputs(outputs)) => {
-                    if let Some(pending) = active.pending {
-                        pending.respond(if activate {
-                            Outcome::Outputs { outputs }
-                        } else {
-                            failure(ErrorCode::Timeout, "Output query expired")
-                        });
-                    }
-                }
-                Ok(Prepared::Playback { config, mut pack }) if activate => {
-                    self.config_loaded = true;
-                    if let Err(error) = audio::devices::validate_preference(&config.audio_output) {
-                        self.config = config;
-                        self.clear_output();
-                        if let Some(pack) = self.pack.take() {
-                            self.retire_pack(pack);
-                        }
-                        if let Some(pack) = pack.take() {
-                            self.retire_pack(pack);
-                        }
-                        self.startup_error = Some(format!("{error:#}"));
-                        if let Some(pending) = active.pending {
-                            pending.respond(failure(ErrorCode::Unavailable, &error.to_string()));
-                        }
-                        return;
-                    }
-                    match completion.change {
-                        Change::Bootstrap | Change::Switch(_) => {
-                            if let Some(output) = &self.output {
-                                output.discard_voices();
-                            }
-                            if let Some(old) = self.pack.take() {
-                                self.retire_pack(old);
-                            }
-                            self.config = config;
-                            self.pack = pack;
-                            self.startup_error = None;
-                            if let Some(input) = &self.input {
-                                if let Err(error) = input.discard_pending() {
-                                    self.fault = Some(format!("{error:#}"));
-                                }
-                            }
-                        }
-                        Change::Output(_) => {
-                            self.config.audio_output = config.audio_output;
-                            if self.pack.is_none() {
-                                if let Err(error) = self.retry() {
-                                    let message = format!("Output preference saved, but recovery could not start: {error:#}");
-                                    self.last_error = Some(message.clone());
-                                    if let Some(pending) = active.pending {
-                                        pending.respond(failure(ErrorCode::Unavailable, &message));
-                                    }
-                                    return;
-                                }
-                            }
-                        }
-                        Change::Outputs => unreachable!("output-only completion handled above"),
-                        Change::Volume(_) => {
-                            self.config.volume = config.volume;
-                            if let Some(pack) = pack.take() {
-                                self.retire_pack(pack);
-                            }
-                        }
-                    }
-                    if let Err(error) = self.apply_output_preference() {
-                        self.clear_output();
-                        self.fault = Some(format!("{error:#}"));
-                        if let Some(pending) = active.pending {
-                            pending.respond(failure(
-                                ErrorCode::Unavailable,
-                                &format!("Preference saved but audio activation failed: {error:#}"),
-                            ));
-                        }
-                        return;
-                    }
-                    self.last_error = None;
-                    if let Some(pending) = active.pending {
-                        let outcome = if matches!(pending.request.command, Command::Audio { .. }) {
-                            self.audio_reply()
-                        } else {
-                            self.success()
-                        };
-                        pending.respond(outcome);
-                    }
-                }
-                Ok(Prepared::Playback { mut pack, .. }) => {
-                    if let Some(pack) = pack.take() {
-                        self.retire_pack(pack);
-                    }
-                    let message = "Change persisted for next start; cancellation, Stop or expiry prevented active playback";
-                    self.last_error = Some(message.into());
-                    if self.pack.is_none() && self.stopping.is_none() {
-                        self.startup_error = Some(message.into());
-                    }
-                    if let Some(pending) = active.pending {
-                        pending.respond(failure(ErrorCode::Timeout, message));
-                    }
-                }
-                Err(error) => {
-                    let message = format!("{error:#}");
-                    if !matches!(completion.change, Change::Outputs) {
-                        self.last_error = Some(message.clone());
-                        if self.pack.is_none() && self.stopping.is_none() {
-                            self.startup_error = Some(message.clone());
-                        }
-                    }
-                    if let Some(pending) = active.pending {
-                        let code = if !activate {
-                            ErrorCode::Timeout
-                        } else if completion.phase == Phase::Persisting {
-                            ErrorCode::PersistenceFailure
-                        } else if matches!(pending.request.command, Command::Audio { .. }) {
-                            ErrorCode::Unavailable
-                        } else {
-                            ErrorCode::InvalidPack
-                        };
-                        pending.respond(failure(code, &message));
-                    }
-                }
-            }
-        }
-    }
-
     fn apply_desktop(&mut self) {
         let epoch = self.shared.desktop_epoch.load(Ordering::Acquire);
         if epoch != self.desktop_epoch {
@@ -920,45 +790,6 @@ impl State {
         }
     }
 
-    fn submit(
-        &mut self,
-        change: Change,
-        pending: Option<PendingCommand>,
-        deadline: Instant,
-    ) -> Result<()> {
-        if self.active.is_some() || self.packs.as_ref().is_none_or(Worker::is_busy) {
-            if let Some(pending) = pending {
-                pending.respond(failure(
-                    ErrorCode::Busy,
-                    "Another configuration change is in progress",
-                ));
-            }
-            bail!("another configuration change is in progress");
-        }
-        match self
-            .packs
-            .as_mut()
-            .expect("available pack worker")
-            .submit(change, deadline)
-        {
-            Ok(ticket) => {
-                self.dirty = true;
-                self.active = Some(Active {
-                    ticket,
-                    deadline,
-                    pending,
-                });
-                Ok(())
-            }
-            Err(error) => {
-                if let Some(pending) = pending {
-                    pending.respond(failure(ErrorCode::Unavailable, &format!("{error:#}")));
-                }
-                Err(error)
-            }
-        }
-    }
-
     fn retry(&mut self) -> Result<()> {
         // Input initialization may still be pending. Recovery can load the pack
         // and reopen audio now; sync_capture waits for actual input readiness.
@@ -991,25 +822,6 @@ impl State {
         if self.pack.is_none() && self.active.is_none() {
             self.startup_error = None;
             self.submit(Change::Bootstrap, None, Instant::now() + BOOT_LIMIT)?;
-        }
-        Ok(())
-    }
-
-    fn apply_output_preference(&mut self) -> Result<()> {
-        let changed = {
-            let audio = self.audio.as_ref().context("audio owner unavailable")?;
-            let changed = audio.set_preference(&self.config.audio_output)?;
-            audio.set_active(
-                self.config_loaded && self.shared.desktop_active.load(Ordering::Acquire),
-            );
-            changed
-        };
-        if changed {
-            self.clear_output();
-            self.recovering = true;
-            if let Some(input) = &self.input {
-                input.discard_pending()?;
-            }
         }
         Ok(())
     }
@@ -1068,25 +880,6 @@ impl State {
         if let Some(output) = self.output.take() {
             output.set_enabled(false);
             self.diagnostics.voice_drops += output.voice_drops();
-        }
-    }
-
-    fn retire_pack(&mut self, pack: SoundPack) {
-        if self.stopping.is_some() && self.input.is_none() && self.audio.is_none() {
-            // Dispatch and every renderer are confirmed closed. A completion
-            // racing worker shutdown needs no retirement or false cleanup fault.
-            drop(pack);
-            return;
-        }
-        let result = match &self.packs {
-            Some(worker) => worker.retire(pack),
-            None => Err(pack),
-        };
-        if let Err(pack) = result {
-            // One transaction is outstanding. A failed retirement closes further
-            // mutations, bounding this quarantine until supervised shutdown.
-            self.retired.push(pack);
-            self.fault = Some("pack cleanup is unavailable; quit and restart Klicky".into());
         }
     }
 

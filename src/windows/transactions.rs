@@ -51,21 +51,45 @@ impl Ticket {
     }
 }
 
+pub enum PlaybackChange {
+    Pack { config: Config, pack: SoundPack },
+    Volume(Config),
+    Output(Config),
+}
+impl PlaybackChange {
+    pub fn config(&self) -> &Config {
+        match self {
+            Self::Pack { config, .. } | Self::Volume(config) | Self::Output(config) => config,
+        }
+    }
+    pub fn into_pack(self) -> Option<SoundPack> {
+        match self {
+            Self::Pack { pack, .. } => Some(pack),
+            Self::Volume(_) | Self::Output(_) => None,
+        }
+    }
+}
+
 pub enum Prepared {
-    Playback {
-        config: Config,
-        pack: Option<SoundPack>,
-    },
+    Playback(PlaybackChange),
     Outputs(crate::audio::OutputList),
 }
 
-pub struct Completion {
-    pub change: Change,
-    /// Cancellation can race an atomic save. A successful result must then be
-    /// handled as persisted for next start, never acknowledged as active.
-    pub cancelled_or_expired: bool,
-    pub phase: Phase,
-    pub result: Result<Prepared>,
+pub enum Target {
+    Settings,
+    Outputs,
+}
+
+pub enum Completion {
+    Ready(Prepared),
+    /// The worker discards completed payloads after cancellation or expiry.
+    /// A successful save may still apply on next start, never active playback.
+    Cancelled(Target),
+    Failed {
+        target: Target,
+        phase: Phase,
+        error: anyhow::Error,
+    },
 }
 
 struct Job {
@@ -136,7 +160,7 @@ impl Worker {
                         recv(receiver) -> job => match job { Ok(job) => job, Err(_) => break },
                         default(wait) => continue,
                     };
-                    let mut result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                         prepare(&paths, &store, &job)
                     }))
                     .unwrap_or_else(|_| {
@@ -144,17 +168,17 @@ impl Worker {
                             "pack worker panicked; a persistence outcome may be unknown"
                         ))
                     });
-                    let cancelled_or_expired = job.ticket.is_cancelled() || Instant::now() >= job.deadline;
-                    if cancelled_or_expired {
-                        if let Ok(Prepared::Playback { pack, .. }) = result.as_mut() { pack.take(); }
-                    }
+                    let expired = job.ticket.is_cancelled() || Instant::now() >= job.deadline;
                     let phase = job.ticket.phase();
                     job.ticket.phase.store(2, Ordering::Release);
-                    let completion = Completion {
-                        change: job.change,
-                        cancelled_or_expired,
-                        phase,
-                        result,
+                    let target = if matches!(job.change, Change::Outputs) { Target::Outputs } else { Target::Settings };
+                    let completion = match result {
+                        Ok(prepared) if expired => {
+                            drop(prepared); // Prepared PCM is freed on its worker.
+                            Completion::Cancelled(target)
+                        }
+                        Ok(prepared) => Completion::Ready(prepared),
+                        Err(error) => Completion::Failed { target, phase, error },
                     };
                     if sender.send(completion).is_err() {
                         break;
@@ -328,10 +352,7 @@ fn prepare(paths: &Paths, store: &ConfigStore, job: &Job) -> Result<Prepared> {
                     Ok(())
                 })?;
             }
-            Ok(Prepared::Playback {
-                config,
-                pack: Some(pack),
-            })
+            Ok(Prepared::Playback(PlaybackChange::Pack { config, pack }))
         }
         Change::Switch(name) => {
             let directory = paths
@@ -342,10 +363,7 @@ fn prepare(paths: &Paths, store: &ConfigStore, job: &Job) -> Result<Prepared> {
                 config.sound_pack.clone_from(name);
                 Ok(())
             })?;
-            Ok(Prepared::Playback {
-                config,
-                pack: Some(pack),
-            })
+            Ok(Prepared::Playback(PlaybackChange::Pack { config, pack }))
         }
         Change::Outputs => {
             let outputs = super::audio::devices::enumerate()?;
@@ -359,14 +377,14 @@ fn prepare(paths: &Paths, store: &ConfigStore, job: &Job) -> Result<Prepared> {
                 config.audio_output = preference.clone();
                 Ok(())
             })?;
-            Ok(Prepared::Playback { config, pack: None })
+            Ok(Prepared::Playback(PlaybackChange::Output(config)))
         }
         Change::Volume(level) => {
             let config = persist(&mut |config| {
                 config.volume = *level;
                 Ok(())
             })?;
-            Ok(Prepared::Playback { config, pack: None })
+            Ok(Prepared::Playback(PlaybackChange::Volume(config)))
         }
     }
 }
