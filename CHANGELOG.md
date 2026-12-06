@@ -8,6 +8,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Add optional versioned JSON for explicit update checks and compatible structured bar consumers, preserving human output and installation-owner handoff (fixes [#328](https://github.com/Muneer320/klicky/issues/328)).
+
 - Add Windows `klicky validate-pack DIRECTORY`, an offline check of a sound-pack folder that reuses the bounded loader and changes nothing ([#311](https://github.com/Muneer320/klicky/pull/311), fixes [#306](https://github.com/Muneer320/klicky/issues/306))
 - Add a worked sound-pack example that converts a recording to OGG, measures a slice in milliseconds and maps it to several keys ([#312](https://github.com/Muneer320/klicky/pull/312), fixes [#305](https://github.com/Muneer320/klicky/issues/305))
 - Add an explicit read-only update check to the Omarchy popup, with bounded output, timeout/retry feedback and unchanged playback controls ([#288](https://github.com/Muneer320/klicky/pull/288), fixes [#217](https://github.com/Muneer320/klicky/issues/217))

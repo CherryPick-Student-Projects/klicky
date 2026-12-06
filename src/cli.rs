@@ -26,6 +26,9 @@ enum Commands {
         /// Only check; do not open an installer or package manager
         #[arg(long)]
         check: bool,
+        /// Print schema-versioned JSON for a read-only check
+        #[arg(long, requires = "check", conflicts_with = "yes")]
+        json: bool,
         /// Accept the displayed update handoff without prompting
         #[arg(long)]
         yes: bool,
@@ -91,7 +94,13 @@ pub fn run() -> Result<()> {
 
     match cli.command {
         Commands::Audio { action } => cmd_audio(action)?,
-        Commands::Update { check, yes } => crate::update::run(check, yes)?,
+        Commands::Update { check, yes, json } => {
+            if json {
+                crate::update::run_check_json()?;
+            } else {
+                crate::update::run(check, yes)?;
+            }
+        }
         Commands::Start { benchmark } => engine::run(benchmark)?,
         Commands::Stop => service::stop()?,
         Commands::List => cmd_list()?,

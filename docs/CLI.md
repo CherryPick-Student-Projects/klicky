@@ -34,10 +34,34 @@ The update commands are available from v0.7.0. Checks contact GitHub only when r
 & "$env:LOCALAPPDATA\Programs\Klicky\klicky.exe" update --check
 ```
 
+### Structured update check (Unreleased)
+
+`klicky update --check --json` prints one JSON object on success. `--json` requires
+`--check` and cannot be combined with `--yes`. Existing human-readable output is
+unchanged; a failed check exits nonzero with a diagnostic on stderr.
+
+Schema version 1 contains `schema_version`, `installed`, `latest`, `newer`, `route`
+and `summary`. Versions are stable three-part numbers. `newer` compares the GitHub
+stable release to this build; it does not confirm package-manager or Store
+availability. `route` is one of `store`, `standalone`, `scoop`, `homebrew`, `apt`,
+`pacman` or `manual`. `summary` is display text; consumers use the other fields for
+meaning and must not parse its English wording. Unknown schema versions are errors.
+
+```json
+{"schema_version":1,"installed":"0.8.0","latest":"0.9.0","newer":true,"route":"apt","summary":"Display guidance from the installation owner"}
+```
+
+Waybar, i3blocks, Polybar and Omarchy request structured checks. They use the older
+text check only after the CLI explicitly rejects `--json` as unsupported, within
+the original request deadline. Invalid JSON, network failures and timeouts never
+trigger a fallback check. Older adapters can keep using the unchanged text command.
+Neither form starts an installer or changes playback.
+
 ## Common commands
 
 | Command | What it does |
 |---|---|
+| `update --check --json` | Unreleased: read-only schema-versioned result for automation. |
 | `update --check` | Explicitly check the latest stable release and display the installation channel. |
 | `update` | Explain and confirm the installation-specific update handoff. `--yes` accepts the handoff, not installer terms or completion. |
 | `list` | List available user and system/bundled sound packs. |

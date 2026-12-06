@@ -99,3 +99,5 @@ omarchy plugin remove io.github.muneer320.klicky-bar
 This uses Omarchy's own confirmation/removal flow and preserves the engine and sound settings. Restore the legacy layout if needed.
 
 The existing legacy Omarchy toggle remains available through `scripts/install-omarchy-toggle.sh`. Use one integration at a time; removing a bar widget preserves the engine, configuration and other bar modules.
+
+Update checks prefer `update --check --json` and preserve compatibility with a CLI that explicitly rejects `--json`; malformed results, failures and timeouts do not repeat a check. See the [structured check contract](https://github.com/Muneer320/klicky/blob/master/docs/CLI.md#structured-update-check-unreleased).

@@ -18,7 +18,7 @@ class ControllerTests(unittest.TestCase):
             root = Path(directory)
             controller = root / "controller"
             controller.mkdir()
-            for name in ("Controller.qml", "Audio.js"):
+            for name in ("Controller.qml", "Audio.js", "Update.js"):
                 shutil.copy2(ROOT / "packaging/omarchy-bar" / name, controller / name)
             shutil.copy2(ROOT / "scripts/fixtures/omarchy-update.qml", root / "shell.qml")
             cli = root / "fixture-cli"
@@ -44,7 +44,7 @@ class ControllerTests(unittest.TestCase):
             for failure in ("KLICKY-UPDATE-FAIL", "TypeError", "ReferenceError"):
                 self.assertNotIn(failure, output, output)
             updates = [json.loads(line) for line in (root / "updates.jsonl").read_text().splitlines()]
-            self.assertEqual(updates, [["update", "--check"]] * len(modes))
+            self.assertEqual(updates, [["update", "--check", "--json"]] * len(modes))
             self.assertFalse((root / "actions.jsonl").exists())
             self.assertEqual((root / "state.json").read_text(), state)
 
@@ -105,7 +105,7 @@ Item {
         with tempfile.TemporaryDirectory(prefix="klicky-qml-") as directory:
             root = Path(directory)
             (root / "controller").mkdir()
-            for name in ("Controller.qml", "Audio.js", "VolumeDraft.qml"):
+            for name in ("Controller.qml", "Audio.js", "Update.js", "VolumeDraft.qml"):
                 shutil.copy2(ROOT / "packaging/omarchy-bar" / name, root / "controller" / name)
             shutil.copy2(ROOT / "scripts/fixtures/omarchy-controller.qml", root / "shell.qml")
             cli = root / "fixture-cli"

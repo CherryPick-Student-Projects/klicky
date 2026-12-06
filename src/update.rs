@@ -4,13 +4,14 @@ use std::path::Path;
 use std::process::Command;
 
 use anyhow::{bail, Context, Result};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 const RELEASE_API: &str = "https://api.github.com/repos/Muneer320/klicky/releases/latest";
 pub const GUIDE: &str = "https://klicky.muneer320.tech/guide.html#installation";
 const CURRENT: &str = env!("CARGO_PKG_VERSION");
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Route {
     Store,
     Standalone,
@@ -61,6 +62,17 @@ pub struct Check {
 }
 
 impl Check {
+    fn json(&self) -> serde_json::Value {
+        serde_json::json!({
+            "schema_version": 1,
+            "installed": CURRENT,
+            "latest": self.latest,
+            "newer": self.newer,
+            "route": self.route,
+            "summary": self.summary(),
+        })
+    }
+
     pub fn summary(&self) -> String {
         let state = if self.newer {
             "A newer stable release is available."
@@ -165,6 +177,12 @@ fn system_tool(name: &str) -> std::path::PathBuf {
     std::path::PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into()))
         .join("System32")
         .join(name)
+}
+
+/// Explicit read-only check. Its success never confirms package availability or installation.
+pub fn run_check_json() -> Result<()> {
+    println!("{}", check()?.json());
+    Ok(())
 }
 
 pub fn run(check_only: bool, yes: bool) -> Result<()> {

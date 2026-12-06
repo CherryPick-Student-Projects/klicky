@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell.Io
 import "Audio.js" as Audio
+import "Update.js" as Update
 
 Item {
   id: root
@@ -21,6 +22,10 @@ Item {
   property string updateError: ""
   property string updateExecutable: ""
   property bool updateOverflow: false
+  property bool updateInFlight: false
+  property bool updateCancelling: false
+  property bool updateLegacy: false
+  property double updateDeadline: 0
   property bool actionInFlight: false
   property bool statusInFlight: false
   property bool awaitingConfirmation: false
@@ -51,7 +56,11 @@ Item {
     updateResult = ""
     updateError = ""
     updateExecutable = ""
-    if (checkingUpdates) updateCheck.running = false
+    checkingUpdates = false
+    if (updateInFlight) {
+      updateCancelling = true
+      updateCheck.running = false
+    }
     Qt.callLater(root.refresh)
   }
   onPanelOpenChanged: if (panelOpen) { forceOutputs = true; refresh() }
@@ -70,7 +79,7 @@ Item {
   }
 
   function checkForUpdates() {
-    if (checkingUpdates) return false
+    if (checkingUpdates || updateInFlight) return false
     updateResult = ""
     updateError = ""
     updateOverflow = false
@@ -78,7 +87,10 @@ Item {
     updateCheck.diagnostic = ""
     updateExecutable = executable
     checkingUpdates = true
-    updateCheck.command = bounded(["update", "--check"], "25s")
+    updateLegacy = false
+    updateDeadline = Date.now() + 25000
+    updateInFlight = true
+    updateCheck.command = bounded(["update", "--check", "--json"], "25s")
     updateCheck.running = true
     return true
   }
@@ -91,19 +103,42 @@ Item {
   }
 
   function acceptUpdate(output, diagnostic, code) {
-    checkingUpdates = false
     if (updateExecutable !== executable) return
-    const summary = output.trim()
+    if (!updateOverflow && output.length <= 4096 && diagnostic.length <= 4096
+        && !updateLegacy && Update.unsupportedJson(diagnostic, code)) {
+      const remaining = updateDeadline - Date.now()
+      if (remaining > 0) {
+        updateLegacy = true
+        updateCheck.output = ""
+        updateCheck.diagnostic = ""
+        Qt.callLater(function() {
+          if (!root.checkingUpdates || root.updateExecutable !== root.executable) return
+          const seconds = (root.updateDeadline - Date.now()) / 1000
+          if (seconds <= 0) {
+            root.checkingUpdates = false
+            root.updateError = "update.timeout"
+            return
+          }
+          updateCheck.command = root.bounded(["update", "--check"], seconds.toFixed(3) + "s")
+          root.updateInFlight = true
+          updateCheck.running = true
+        })
+        return
+      }
+      checkingUpdates = false
+      updateError = "update.timeout"
+      return
+    }
+    checkingUpdates = false
     if (updateOverflow || output.length > 4096 || diagnostic.length > 4096) {
       updateError = "update.invalid"
     } else if (code === 124 || code === 137) {
       updateError = "update.timeout"
     } else if (code !== 0) {
       updateError = /unrecognized subcommand ['"]update['"]/i.test(diagnostic) ? "update.older" : "update.failed"
-    } else if (!/^Installed: [^\n]+\nLatest stable: [^\n]+\nInstallation: [^\n]+\n\S/.test(summary)) {
-      updateError = "update.invalid"
     } else {
-      updateResult = summary
+      try { updateResult = Update.summary(output, updateLegacy) }
+      catch (_) { updateError = "update.invalid" }
     }
   }
 
@@ -302,7 +337,14 @@ Item {
         root.boundUpdateOutput(text)
       }
     }
-    onExited: function(code) { root.acceptUpdate(output, diagnostic, code) }
+    onExited: function(code) {
+      root.updateInFlight = false
+      if (root.updateCancelling) {
+        root.updateCancelling = false
+        return
+      }
+      root.acceptUpdate(output, diagnostic, code)
+    }
   }
   Process {
     id: audioQuery

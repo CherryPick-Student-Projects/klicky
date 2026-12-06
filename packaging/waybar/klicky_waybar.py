@@ -49,6 +49,13 @@ class Busy(Unavailable):
     """Another action holds the lock."""
 
 
+class CommandFailure(Unavailable):
+    def __init__(self, code, diagnostic):
+        super().__init__(f"klicky exited with status {code}")
+        self.code = code
+        self.diagnostic = diagnostic
+
+
 class Status:
     def __init__(self, running, process_exists, paused, volume, sound_pack):
         self.running = running
@@ -73,29 +80,41 @@ def _read_output(pipe, output):
         output.put(error)
 
 
-def run(klicky, args, timeout=TIMEOUT):
+def run(klicky, args, timeout=TIMEOUT, diagnostics=False):
     deadline = time.monotonic() + timeout
     try:
         child = subprocess.Popen(
             [*klicky, *args],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
+            stderr=subprocess.PIPE if diagnostics else subprocess.DEVNULL,
         )
     except OSError:
         raise Unavailable("klicky could not be run") from None
     output = queue.Queue(maxsize=1)
     # A reader thread supports the same bounded pipe read on Linux and Windows.
     reader = threading.Thread(target=_read_output, args=(child.stdout, output), daemon=True)
+    errors = queue.Queue(maxsize=1)
     try:
         reader.start()
+        if diagnostics:
+            threading.Thread(target=_read_output, args=(child.stderr, errors), daemon=True).start()
         captured = output.get(timeout=max(0, deadline - time.monotonic()))
         if isinstance(captured, OSError):
             raise Unavailable("klicky output could not be read")
         if len(captured) > MAX_OUTPUT:
             raise Unavailable("klicky printed too much")
+        diagnostic = b""
+        if diagnostics:
+            diagnostic = errors.get(timeout=max(0, deadline - time.monotonic()))
+            if isinstance(diagnostic, OSError):
+                raise Unavailable("klicky diagnostic could not be read")
+            if len(diagnostic) > MAX_OUTPUT:
+                raise Unavailable("klicky printed too much")
         code = child.wait(timeout=max(0, deadline - time.monotonic()))
         if code != 0:
+            if diagnostics:
+                raise CommandFailure(code, diagnostic)
             raise Unavailable(f"klicky exited with status {code}")
         return captured
     except (queue.Empty, subprocess.TimeoutExpired):
@@ -209,6 +228,50 @@ def _locked(wait, name=None, shared=False):
 
 
 def _update_result(klicky, timeout):
+    deadline = time.monotonic() + timeout
+    try:
+        raw = run(klicky, ["update", "--check", "--json"], timeout, diagnostics=True)
+    except CommandFailure as error:
+        # Only Clap's explicit unsupported flag permits old-engine compatibility.
+        # Network failures, malformed results and timeouts never repeat a check.
+        if error.code != 2 or not re.search(
+            rb"(?m)^error: (?:unexpected|unrecognized) (?:argument|option) ['\"]--json['\"]",
+            error.diagnostic,
+        ):
+            raise
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise Unavailable("klicky did not answer in time")
+        return _legacy_update_result(klicky, remaining)
+    try:
+        data = json.loads(raw.decode("utf-8"), parse_constant=_reject_constant)
+        version = r"[0-9]{1,20}(?:\.[0-9]{1,20}){2}"
+        if not isinstance(data, dict) or type(data.get("schema_version")) is not int or data["schema_version"] != 1:
+            raise ValueError()
+        versions = []
+        for key in ("installed", "latest"):
+            value = data.get(key)
+            if not isinstance(value, str) or not re.fullmatch(version, value):
+                raise ValueError()
+            parsed = tuple(map(int, value.split(".")))
+            if any(part > 2**64 - 1 for part in parsed):
+                raise ValueError()
+            versions.append(parsed)
+        if type(data.get("newer")) is not bool or data["newer"] != (versions[1] > versions[0]):
+            raise ValueError()
+        if data.get("route") not in ("store", "standalone", "scoop", "homebrew", "apt", "pacman", "manual"):
+            raise ValueError()
+        if not isinstance(data.get("summary"), str) or not 1 <= len(data["summary"]) <= 4096:
+            raise ValueError()
+    except (ValueError, TypeError, RecursionError):
+        raise Unavailable("invalid update result") from None
+    guidance = {"apt": "check APT availability", "pacman": "check pacman availability", "manual": "update manually"}.get(data["route"], "see update terminal")
+    if data["newer"]:
+        return "available", f"Klicky {data['installed']}: GitHub {data['latest']} available ({guidance})"
+    return "current", f"Klicky {data['installed']}: current ({guidance})"
+
+
+def _legacy_update_result(klicky, timeout):
     try:
         lines = run(klicky, ["update", "--check"], timeout).decode("utf-8").splitlines()
     except UnicodeError:
