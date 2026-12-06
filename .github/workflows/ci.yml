@@ -130,7 +130,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          foreach ($file in Get-ChildItem -Path scripts,src/update,tools/windows-qualification -Filter '*.ps1') {
+          foreach ($file in Get-ChildItem -Path scripts,src/update,tools/windows-qualification,.agents/skills/verify-klicky/scripts -Filter '*.ps1') {
             $tokens = $null
             $errors = $null
             $null = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$errors)

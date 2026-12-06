@@ -45,6 +45,14 @@ broaden for shared contracts, cross-platform effects or a failure you cannot iso
 Required CI checks still apply; local selection does not waive them. Confirm that
 a filtered run actually executes relevant tests.
 
+For behavior covered by the [Klicky verification skill](.agents/skills/verify-klicky/SKILL.md),
+run the relevant mapped journey alongside the automated checks and report which
+entry points were exercised. Windows pack-loading/validation changes must run
+the skill's isolated `VerifyPack` helper. Retain its evidence outside the repository;
+report blocked desktop, hardware or platform journeys explicitly. Use the skill's
+ownership and test-scope preconditions before driving a desktop. Prose-only work
+still uses the documentation checks below without building or running the app.
+
 | Change | Appropriate local verification |
 |---|---|
 | Prose/instructions | `git diff --check` and `python3 -B scripts/check-docs.py`; inspect changed links/examples. No Cargo build, test or Clippy run for prose alone. |

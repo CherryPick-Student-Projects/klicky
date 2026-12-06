@@ -8,6 +8,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Add a shared [Klicky verification skill](.agents/skills/verify-klicky/SKILL.md) with an executable offline pack-validation journey, retained evidence and a Windows desktop feature map ([#339](https://github.com/Muneer320/klicky/pull/339)).
+
 - Add optional versioned JSON for explicit update checks and compatible structured bar consumers, preserving human output and installation-owner handoff (fixes [#328](https://github.com/Muneer320/klicky/issues/328)).
 
 - Add Windows `klicky validate-pack DIRECTORY`, an offline check of a sound-pack folder that reuses the bounded loader and changes nothing ([#311](https://github.com/Muneer320/klicky/pull/311), fixes [#306](https://github.com/Muneer320/klicky/issues/306))
