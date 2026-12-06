@@ -113,6 +113,11 @@ applies. A passing check for unchanged relevant inputs does not need another loc
 run solely for reassurance. Rerun when later edits, a failure or an unresolved
 concern affect its result, and report any native platform coverage left to CI.
 
+For website JavaScript or the branding exporter, use Node.js 24+ and run
+`npm ci` followed by `npm run lint` from the repository root. This development-only
+check uses `@cloudflare/oxlint-config`; it does not add Node to app installation
+or runtime. Omarchy's QML JavaScript keeps its separate QML checks.
+
 When a change touches the root, `packaging/linux-tray` or
 `tools/windows-qualification` Cargo manifest or lockfile, or `.cargo/audit.toml`,
 CI runs `cargo audit --deny warnings` against the RustSec advisory database for
