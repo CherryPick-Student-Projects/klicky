@@ -317,7 +317,7 @@ fn macos(action: ServiceAction) -> Result<()> {
             }
             // Do not mark migration complete on disk until the old job unloaded.
             write_plist(active_plist, LABEL, &binary)?;
-            if !loaded {
+            if !loaded || changed {
                 let path = active_plist
                     .to_str()
                     .context("LaunchAgent path is not UTF-8")?;
