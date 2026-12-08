@@ -53,6 +53,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Check inline Markdown links with balanced or escaped parentheses without truncating their destinations, and keep malformed links from hiding later targets or causing repeated suffix copies ([#273](https://github.com/Muneer320/klicky/issues/273)).
+
 - Retain Unix sound packs until cancelled sources release their PCM, reclaim them on the settings worker, and bound pending retirement without blocking playback controls ([#341](https://github.com/Muneer320/klicky/pull/341), fixes [#337](https://github.com/Muneer320/klicky/issues/337)).
 
 - Bound Linux update ownership probes with one two-second budget, capped output and owned process cleanup; report limit failures with retry guidance instead of guessing an installation route ([#340](https://github.com/Muneer320/klicky/pull/340), fixes [#336](https://github.com/Muneer320/klicky/issues/336)).

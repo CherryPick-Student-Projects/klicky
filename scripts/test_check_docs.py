@@ -1,5 +1,6 @@
 import importlib.util
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -116,6 +117,82 @@ class MarkdownLinkTests(unittest.TestCase):
             self.assertTrue(
                 any(error.startswith(f"invalid SVG: {svg_path}:") for error in errors)
             )
+
+    def test_balanced_parenthesis_filename_resolves(self):
+        self.write("guide(v2).md")
+        self.assertEqual(self.errors_for("[Guide](guide(v2).md)"), [])
+        self.assertEqual(self.errors_for("[Guide](guide(v2).md#usage)"), [])
+        self.assertEqual(self.errors_for('[Guide](guide(v2).md#usage "Usage")'), [])
+
+    def test_nested_and_escaped_parentheses_resolve(self):
+        self.write("file(a(b(c))).md")
+        self.write("guide(v2).md")
+        self.assertEqual(self.errors_for("[Guide](file(a(b(c))).md)"), [])
+        self.assertEqual(self.errors_for(r"[Guide](guide\(v2\).md)"), [])
+
+    def test_missing_balanced_parenthesis_file_is_reported_in_full(self):
+        errors = self.errors_for("[Gone](missing(v2).md)")
+        self.assertEqual(errors, ["broken link: README.md -> missing(v2).md"])
+
+    def test_missing_empty_and_nested_empty_pairs_are_reported(self):
+        for name in ("gone().md", "gone(a()).md"):
+            self.assertEqual(
+                self.errors_for(f"[Gone]({name})"),
+                [f"broken link: README.md -> {name}"],
+            )
+        self.write("gone().md")
+        self.assertEqual(self.errors_for("[Gone](gone().md)"), [])
+
+    def test_whitespace_around_destination_and_title_is_allowed(self):
+        for markdown in (
+            "[Gone]( gone.md )",
+            "[Gone](gone.md )",
+            "[Gone](<gone.md> )",
+            '[Gone](gone.md "Title" )',
+            '[Gone](gone.md "A \\"quoted\\" title")',
+        ):
+            self.assertEqual(
+                self.errors_for(markdown), ["broken link: README.md -> gone.md"], markdown
+            )
+
+    def test_unfinished_links_finish_quickly(self):
+        started = time.monotonic()
+        for tail in ("a" * 5000, "(" * 5000, "a(" * 3000, '"' + "a" * 5000):
+            self.assertEqual(self.errors_for("[x](" + tail), [])
+        self.assertLess(time.monotonic() - started, 2)
+
+    def test_repeated_unfinished_angle_destinations_finish_quickly(self):
+        started = time.monotonic()
+        self.assertEqual(self.errors_for("[x](<" * 20000), [])
+        self.assertLess(time.monotonic() - started, 2)
+        self.write("guide.md")
+        self.assertEqual(
+            self.errors_for("[x](<\n" * 100 + "[Gone](<gone.md>)"),
+            ["broken link: README.md -> gone.md"],
+        )
+
+    def test_link_text_inside_a_title_is_not_another_link(self):
+        self.write("guide.md")
+        self.assertEqual(
+            self.errors_for('[Guide](guide.md "Example: [text](missing.md)")'), []
+        )
+        self.assertEqual(
+            self.errors_for('[Guide](guide.md "Example: [text](missing.md)") [Gone](gone.md)'),
+            ["broken link: README.md -> gone.md"],
+        )
+
+    def test_a_blank_line_ends_an_unfinished_link(self):
+        self.write("guide.md")
+        for markdown in (
+            '[Guide](guide.md "unfinished\n\n[Gone](gone.md)\n\n")',
+            '[Guide](guide.md\n \n"[Gone](gone.md)")',
+            '[Guide](guide.md "unfinished\\\n\n[Gone](gone.md)\n")',
+        ):
+            self.assertEqual(
+                self.errors_for(markdown), ["broken link: README.md -> gone.md"], markdown
+            )
+        self.assertEqual(self.errors_for('[Guide](guide.md "two\nlines")'), [])
+
 
 if __name__ == "__main__":
     unittest.main()
