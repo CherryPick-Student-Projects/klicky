@@ -6,6 +6,8 @@ Use `klicky --help` or `klicky help COMMAND` to inspect the build you installed.
 
 ## Which build do you have?
 
+Current source builds identify as **0.9.0**, whose release candidate is being qualified. The latest published release remains v0.8.0; sections marked **Unreleased** below are included in the 0.9.0 candidate.
+
 Unless marked **Unreleased**, the examples describe [v0.8.0](https://github.com/Muneer320/klicky/releases/tag/v0.8.0), including the [audio-output controls](#audio-output-controls). Older releases can expose fewer commands or capabilities; check the installed version and help before using a command. Release and platform qualification limits are recorded in the release notes.
 
 Release v0.8.0 reports `klicky 0.8.0` and includes the audio controls. Earlier unreleased builds also reported 0.7.0, so use `klicky audio --help` when checking those builds. v0.7.0 rejects `audio` as an unrecognized subcommand; a build with the audio controls lists `status`, `outputs`, `select`, `follow-default` and `retry`.

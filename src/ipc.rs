@@ -498,7 +498,7 @@ mod tests {
             stream.set_nonblocking(true).unwrap();
             read_line(&mut stream, Instant::now() + Duration::from_secs(1)).unwrap();
             accepted_tx.send(()).unwrap();
-            let _ = release_rx.recv_timeout(Duration::from_secs(1));
+            let _ = release_rx.recv();
         });
         let path_for_client = path.clone();
         let client = thread::spawn(move || {
@@ -511,7 +511,13 @@ mod tests {
 
         accepted_rx.recv_timeout(Duration::from_secs(1))?;
         let error = client.join().unwrap().unwrap_err();
-        assert!(error.to_string().contains("IPC response timed out"));
+        assert!(
+            matches!(
+                error.to_string().as_str(),
+                "IPC response timed out" | "IPC timed out"
+            ),
+            "{error:#}"
+        );
         release_tx.send(()).unwrap();
         server.join().unwrap();
         std::fs::remove_dir_all(directory)?;

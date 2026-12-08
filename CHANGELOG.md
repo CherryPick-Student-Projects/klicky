@@ -6,6 +6,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## 0.9.0 - Unreleased
+
 ### Added
 
 - Add a shared [Klicky verification skill](.agents/skills/verify-klicky/SKILL.md) with an executable offline pack-validation journey, retained evidence and a Windows desktop feature map ([#339](https://github.com/Muneer320/klicky/pull/339)).
