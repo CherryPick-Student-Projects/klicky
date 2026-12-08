@@ -6,6 +6,10 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Fixed
+
+- Keep Windows installer and tray-update checksum verification working when PowerShell cannot load `Get-FileHash` ([#357](https://github.com/Muneer320/klicky/pull/357)).
+
 ### Changed
 
 - Align stable downloads, the installer bootstrap and desktop-helper guides with [v0.9.0](https://github.com/Muneer320/klicky/releases/tag/v0.9.0).

@@ -61,7 +61,16 @@ param([switch]$Update)
         $pattern = '^([0-9a-fA-F]{64})  ' + [regex]::Escape($installer.name) + '$'
         if ($expected -cnotmatch $pattern) { throw 'The release checksum file is invalid.' }
         $digest = $Matches[1]
-        if ((Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash -ine $digest) {
+        $sha256 = [Security.Cryptography.SHA256]::Create()
+        try {
+            $stream = [IO.File]::OpenRead($setup)
+            try {
+                $actual = [BitConverter]::ToString($sha256.ComputeHash($stream)).Replace('-', '')
+            }
+            finally { $stream.Dispose() }
+        }
+        finally { $sha256.Dispose() }
+        if ($actual -ine $digest) {
             throw 'The installer checksum does not match. Installation was not started.'
         }
         $logDirectory = Join-Path $env:LOCALAPPDATA 'KlickyInstaller/logs'
