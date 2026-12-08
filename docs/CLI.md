@@ -6,11 +6,7 @@ Use `klicky --help` or `klicky help COMMAND` to inspect the build you installed.
 
 ## Which build do you have?
 
-Current source builds identify as **0.9.0**, whose release candidate is being qualified. The latest published release remains v0.8.0; sections marked **Unreleased** below are included in the 0.9.0 candidate.
-
-Unless marked **Unreleased**, the examples describe [v0.8.0](https://github.com/Muneer320/klicky/releases/tag/v0.8.0), including the [audio-output controls](#audio-output-controls). Older releases can expose fewer commands or capabilities; check the installed version and help before using a command. Release and platform qualification limits are recorded in the release notes.
-
-Release v0.8.0 reports `klicky 0.8.0` and includes the audio controls. Earlier unreleased builds also reported 0.7.0, so use `klicky audio --help` when checking those builds. v0.7.0 rejects `audio` as an unrecognized subcommand; a build with the audio controls lists `status`, `outputs`, `select`, `follow-default` and `retry`.
+The examples describe [v0.9.0](https://github.com/Muneer320/klicky/releases/tag/v0.9.0). Run `klicky --version` to check your installed build, and `klicky help COMMAND` to check its options. Older releases can expose fewer commands. [Release notes](https://github.com/Muneer320/klicky/releases/tag/v0.9.0) record the platform qualification and remaining limits.
 
 ## Find the executable
 
@@ -36,7 +32,9 @@ The update commands are available from v0.7.0. Checks contact GitHub only when r
 & "$env:LOCALAPPDATA\Programs\Klicky\klicky.exe" update --check
 ```
 
-### Structured update check (Unreleased)
+<a id="structured-update-check-unreleased"></a>
+
+### Structured update check
 
 `klicky update --check --json` prints one JSON object on success. `--json` requires
 `--check` and cannot be combined with `--yes`. Existing human-readable output is
@@ -63,7 +61,7 @@ Neither form starts an installer or changes playback.
 
 | Command | What it does |
 |---|---|
-| `update --check --json` | Unreleased: read-only schema-versioned result for automation. |
+| `update --check --json` | Read-only schema-versioned result (v0.9.0 and later) for automation. |
 | `update --check` | Explicitly check the latest stable release and display the installation channel. |
 | `update` | Explain and confirm the installation-specific update handoff. `--yes` accepts the handoff, not installer terms or completion. |
 | `list` | List available user and system/bundled sound packs. |
@@ -134,11 +132,11 @@ IDs are opaque, backend-scoped and case-sensitive. Never select by enumeration i
 
 ## Linux/macOS helper controls
 
-**Unreleased macOS helper:** the menu's **Check for updates** action runs `klicky update --check` on demand. It shows the CLI's version and installation-channel guidance without starting an update; an unavailable network or older CLI is reported in the menu. Playback controls remain available during the check.
+**macOS helper (v0.9.0 and later):** the menu's **Check for updates** action runs `klicky update --check` on demand. It shows the CLI's version and installation-channel guidance without starting an update; an unavailable network or older CLI is reported in the menu. Playback controls remain available during the check.
 
-**Unreleased Linux/macOS CLI:** plain `klicky status` shows `playback: running` or `playback: paused` with the confirmed pack and volume. Running describes the playback state. A muted volume or unavailable output can still leave the engine running. When stopped, the pack and volume are labeled as saved settings for the next start. If playback cannot be confirmed, the command shows `playback: unknown` and omits the pack and volume. A failed playback query after a successful responsiveness check also returns an error.
+**Linux/macOS CLI (v0.9.0 and later):** plain `klicky status` shows `playback: running` or `playback: paused` with the confirmed pack and volume. Running describes the playback state. A muted volume or unavailable output can still leave the engine running. When stopped, the pack and volume are labeled as saved settings for the next start. If playback cannot be confirmed, the command shows `playback: unknown` and omits the pack and volume. A failed playback query after a successful responsiveness check also returns an error.
 
-These text-status changes are in [#284](https://github.com/Muneer320/klicky/pull/284); the macOS menu update action is in [#280](https://github.com/Muneer320/klicky/pull/280). Both are newer than v0.8.0. In v0.8.0, use `status --json` to inspect the confirmed Pause state.
+These text-status changes are in [#284](https://github.com/Muneer320/klicky/pull/284); the macOS menu update action is in [#280](https://github.com/Muneer320/klicky/pull/280). Both are included in v0.9.0. In v0.8.0, use `status --json` to inspect the confirmed Pause state.
 
 `status --json` emits schema version 1 with `running`, `process_exists`, `paused`, `sound_pack`, `volume`, `packs` and `autostart`. Its initial responsiveness probe waits up to 200 milliseconds. A matching live reply is followed by a playback-state request with a three-second deadline; a failed, invalid or unsupported response to that request is an error rather than saved preferences. If the initial probe receives no matching reply, pack and volume come from saved preferences and `paused` is false. A live process that does not answer is reported as `running: false, process_exists: true`.
 
@@ -152,10 +150,10 @@ Pause is independent of volume and login startup, and resets on a daemon restart
 |---|---|
 | `retry-audio` | v0.7.0 reopens the default multimedia output. v0.8.0 reopens the requested output, preserving its selection and manual pause. |
 | `diagnostics` | Read aggregate input/playback counters. No typed text or microphone recording. |
-| `validate-pack DIRECTORY` | Unreleased: v0.8.0 does not include it, so a released install reports an unknown subcommand. Check a sound-pack folder (`config.json` and `sound.ogg`) with the same bounded loader the app uses. Prints a plain success line, or exits nonzero with the error. It works with Klicky stopped and does not open audio, capture keys, change settings or modify the pack. |
+| `validate-pack DIRECTORY` | Available from v0.9.0. Check a sound-pack folder (`config.json` and `sound.ogg`) with the same bounded loader the app uses. Prints a plain success line, or exits nonzero with the error. It works with Klicky stopped and does not open audio, capture keys, change settings or modify the pack. |
 | `service start --paused` | Launch a new background desktop instance paused. Does not pause an existing one. |
 
-Unreleased: this example works only on a source build until a release includes `validate-pack`.
+This example requires Windows v0.9.0 or later.
 
 ```powershell
 klicky validate-pack "C:\Users\me\My Sounds\my-pack"

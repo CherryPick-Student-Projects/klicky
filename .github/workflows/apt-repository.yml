@@ -19,7 +19,7 @@ on:
       tag:
         description: Published Klicky release tag
         required: true
-        default: v0.8.0
+        default: v0.9.0
 
 concurrency:
   group: apt-repository

@@ -30,7 +30,7 @@ These four files belong at the AUR repository root. The current recipe uses a li
 
 ## Verify the recipe before publication
 
-The current source recipe prepares `v0.9.0`, with package version `0.9.0-1`. This is a release candidate, not an AUR publication. The matching release tag must exist before fetching or publishing this recipe. Check [published releases](https://github.com/Muneer320/klicky/releases), the reviewed [recipe](../packaging/arch/PKGBUILD) and generated [.SRCINFO](../packaging/arch/.SRCINFO) again before publication. A default-branch feature is not automatically part of the released source tag.
+The recipe pins `v0.9.0`, with package version `0.9.0-1`. The recipe and downloadable Arch package are available independently of AUR publication. The matching release tag must exist before fetching or publishing this recipe. Check [published releases](https://github.com/Muneer320/klicky/releases), the reviewed [recipe](../packaging/arch/PKGBUILD) and generated [.SRCINFO](../packaging/arch/.SRCINFO) again before publication. A default-branch feature is not automatically part of the released source tag.
 
 ```sh
 bash -n PKGBUILD

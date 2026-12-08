@@ -4,7 +4,7 @@
 
 `klicky-tray` adds a native menu to desktops with StatusNotifierItem and D-BusMenu support. It is a separate controller for an existing Klicky engine, not another audio engine. The v0.8.0 source archive includes it; normal engine packages and installers do not install or enable it automatically.
 
-The **Update…** terminal handoff described below is **Unreleased**, added after v0.8.0 in [#272](https://github.com/Muneer320/klicky/pull/272). Build the current source to use it. The helper in the v0.8.0 archive already includes the read-only **Check for updates** action.
+The v0.9.0 helper includes **Check for updates** and an **Update…** terminal handoff. Checking is read-only; applying an update requires confirmation in the terminal. The v0.8.0 helper supports the read-only check only.
 
 ## Build and install
 

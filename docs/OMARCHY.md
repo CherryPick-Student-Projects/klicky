@@ -12,7 +12,7 @@ omarchy plugin add https://github.com/Muneer320/klicky-omarchy-bar --enable
 
 Open the keyboard icon to use the controls. **Move in bar** lets you place it after the left-side widgets, before the right-side widgets, or beside the clock. Tab/Shift+Tab navigate; Escape or a click outside closes the popup.
 
-**Check for updates** runs `klicky update --check` when selected. It shows the installed version, the latest stable GitHub release and guidance for your installation. Use your original installer or package manager to apply an update. The check requires Klicky 0.7.0 or later, and playback controls stay available while it runs. The Unreleased plugin sources prefer the [structured check](CLI.md#structured-update-check-unreleased), with a text fallback only when an older engine explicitly rejects `--json`.
+**Check for updates** runs `klicky update --check` when selected. It shows the installed version, the latest stable GitHub release and guidance for your installation. Use your original installer or package manager to apply an update. The check requires Klicky 0.7.0 or later, and playback controls stay available while it runs. The current plugin sources prefer the [structured check](CLI.md#structured-update-check), with a text fallback only when an older engine explicitly rejects `--json`.
 
 For installation without the older toggle, pass this flag to the engine installer:
 

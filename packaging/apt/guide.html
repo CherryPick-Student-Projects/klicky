@@ -183,11 +183,12 @@
             Chocolatey and Cargo installation are not published.
           </p>
           <p>
-            These release downloads are <strong>v0.8.0</strong>, with remembered
-            audio outputs on Linux, macOS and Windows, matching desktop controls,
-            and stable Klicky branding. An optional source-built Linux tray and
-            Waybar/i3blocks adapters are also available.
-            <a href="https://github.com/Muneer320/klicky/releases/tag/v0.8.0">Release notes and qualification limits</a>
+            These release downloads are <strong>v0.9.0</strong>, with desktop-helper
+            update checks, Windows sound-pack validation and more responsive
+            playback controls. Remembered audio outputs work across Linux, macOS
+            and Windows. An optional Linux tray and Waybar/i3blocks/Polybar
+            adapters are also available.
+            <a href="https://github.com/Muneer320/klicky/releases/tag/v0.9.0">Release notes and qualification limits</a>
             describe the tested coverage. Package-manager updates can arrive later;
             check <code>klicky --version</code> after installation.
           </p>
@@ -257,12 +258,12 @@ systemctl --user enable --now klicky.service</code></pre>
               additionally handles key/checksum verification.
             </p>
             <pre><code># Ubuntu / compatible Debian
-curl -fL --retry 2 -o klicky.deb https://klicky.muneer320.tech/pool/main/k/klicky/klicky_0.8.0-1_amd64.deb
+curl -fL --retry 2 -o klicky.deb https://klicky.muneer320.tech/pool/main/k/klicky/klicky_0.9.0-1_amd64.deb
 sudo apt install ./klicky.deb
 systemctl --user enable --now klicky.service
 
 # Arch / Omarchy
-curl -fL --retry 2 -o klicky.pkg.tar.zst https://github.com/Muneer320/klicky/releases/download/v0.8.0/klicky-0.8.0-1-x86_64.pkg.tar.zst
+curl -fL --retry 2 -o klicky.pkg.tar.zst https://github.com/Muneer320/klicky/releases/download/v0.9.0/klicky-0.9.0-1-x86_64.pkg.tar.zst
 sudo pacman -U ./klicky.pkg.tar.zst
 systemctl --user enable --now klicky.service</code></pre>
           </details>
@@ -427,12 +428,12 @@ klicky service start</code></pre>
           <p>
             Download the
             <a
-              href="https://github.com/Muneer320/klicky/releases/download/v0.8.0/klicky-0.8.0-windows-x64-setup.exe"
+              href="https://github.com/Muneer320/klicky/releases/download/v0.9.0/klicky-0.9.0-windows-x64-setup.exe"
               >setup EXE</a
             >
             or
             <a
-              href="https://github.com/Muneer320/klicky/releases/download/v0.8.0/klicky-0.8.0-windows-x64.zip"
+              href="https://github.com/Muneer320/klicky/releases/download/v0.9.0/klicky-0.9.0-windows-x64.zip"
               >portable ZIP</a
             >. For portable use, extract everything into a stable folder and
             open <code>klicky-desktop.exe</code>. Keep both executables, sounds
