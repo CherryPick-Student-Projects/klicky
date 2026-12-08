@@ -13,7 +13,10 @@ ROOT = Path(__file__).resolve().parent.parent
 SKIP_PARTS = {".git", "target", "node_modules"}
 
 
-_LINK_OPEN = re.compile(r"\[[^\]]*\]\(")
+# A "[", or a "]" with the "(" that makes it end a label. Targets are read where a
+# label ends, so brackets inside it cannot hide the link. An odd number of
+# backslashes escapes a bracket, which then opens or closes nothing.
+_BRACKET = re.compile(r"(?<!\\)(?:\\\\)*(\[|\]\(?)")
 _MAX_NESTING = 32
 # HTML block tags can interrupt a paragraph; inline tags such as <em> cannot.
 _BLOCK_HTML_TAGS = (
@@ -108,11 +111,24 @@ def markdown_link_destinations(text: str):
     """Yield the destination of every inline link in ``text``."""
     angle_stop = [-1]
     position = 0
+    checked = 0
+    open_labels = 0
     while True:
-        opening = _LINK_OPEN.search(text, position)
-        if opening is None:
+        bracket = _BRACKET.search(text, position)
+        if bracket is None:
             return
-        position = opening.end()
+        position = bracket.end()
+        # A label cannot continue into another Markdown block.
+        if _BLOCK_BREAK.search(text, checked, bracket.start()):
+            open_labels = 0
+        checked = position
+        if bracket[1] == "[":
+            open_labels += 1
+            continue
+        labelled = open_labels > 0
+        open_labels -= labelled
+        if bracket[1] == "]":
+            continue
         i = _skip_space(text, position)
         scanned = _scan_destination(text, i, angle_stop)
         if scanned is None:
@@ -126,11 +142,13 @@ def markdown_link_destinations(text: str):
             after = _skip_space(text, titled)
         if after < len(text) and text[after] == ")":
             # A title cannot consume links in a following Markdown block.
-            if _BLOCK_BREAK.search(text, opening.end(), after):
+            if _BLOCK_BREAK.search(text, bracket.end(), after):
                 continue
             yield text[start:end]
-            # Whatever sits inside this link, such as a quoted title, is not another link.
-            position = after + 1
+            # Whatever sits inside this link, such as a quoted title, is not another
+            # link. A "](" with no "[" is not a link, so keep looking inside it.
+            if labelled:
+                position = after + 1
 
 
 def repository_files(pattern: str):

@@ -193,6 +193,33 @@ class MarkdownLinkTests(unittest.TestCase):
             )
         self.assertEqual(self.errors_for('[Guide](guide.md "two\nlines")'), [])
 
+    def test_link_around_a_linked_image_label_is_checked(self):
+        self.write("badge.svg")
+        markdown = "[![badge](badge.svg)](guide.md)"
+        self.assertEqual(self.errors_for(markdown), ["broken link: README.md -> guide.md"])
+        self.write("guide.md")
+        self.assertEqual(self.errors_for(markdown), [])
+
+    def test_nested_and_escaped_brackets_in_a_label_are_checked(self):
+        for label in ("a [nested] label", "an escaped \\] label", "a trailing backslash \\\\"):
+            self.assertEqual(
+                self.errors_for(f"[{label}](gone.md)"),
+                ["broken link: README.md -> gone.md"],
+                label,
+            )
+
+    def test_escaped_closing_bracket_label_end_is_not_a_link(self):
+        self.assertEqual(self.errors_for("[not a label\\](gone.md)"), [])
+
+    def test_stray_label_end_cannot_hide_a_link_in_its_title(self):
+        self.write("guide.md")
+        for before in ("see ", "[done] see ", "an open [ bracket\n\nsee "):
+            self.assertEqual(
+                self.errors_for(before + '](guide.md "[Gone](gone.md)")'),
+                ["broken link: README.md -> gone.md"],
+                before,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
