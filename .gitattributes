@@ -1,3 +1,4 @@
 /packaging/windows/licenses/*.txt text eol=lf
 *.sh text eol=lf
 *.hook text eol=lf
+/assets/branding/*.svg text eol=lf
