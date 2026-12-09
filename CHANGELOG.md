@@ -12,6 +12,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Refresh the shared README and website social poster with the simplified Klicky artwork and matching image descriptions ([#360](https://github.com/Muneer320/klicky/pull/360)).
 - Align stable downloads, the installer bootstrap and desktop-helper guides with [v0.9.0](https://github.com/Muneer320/klicky/releases/tag/v0.9.0).
 
 ## 0.9.0 - 2026-12-09

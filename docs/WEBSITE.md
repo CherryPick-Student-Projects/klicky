@@ -22,6 +22,8 @@ Keep the archive template markers `PUBLIC_URL`, `LATEST_VERSION`, `VERSIONS` and
 
 `copy_site_assets` publishes the curated website/branding folders, field guide, privacy policy and four install/remove scripts. The preferred social image is `/assets/social-preview.jpg`; `/assets/social-preview.png` remains compatible with older links. Both are 1280 × 640 and under 1 MB. The builder publishes only the curated asset directories.
 
+The shared social poster keeps the complete illustration, wordmark and tagline visible, with side padding to fit the 2:1 card format. Use the same artwork for the README and repository social preview; update the image descriptions when the composition changes.
+
 ## Artwork
 
 The [asset library](../assets/branding) contains the shared SVG/PNG marks, mascot illustrations, wordmarks and social poster. [Meet Klicky](CHARACTER.md) describes the character. Optimized site images live in `assets/website/mascot`; native application icons are committed under `assets/branding` and `packaging/windows`.
