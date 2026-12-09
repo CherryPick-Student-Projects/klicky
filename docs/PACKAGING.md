@@ -8,6 +8,15 @@ Current package automation targets x86_64 Arch Linux and amd64 Debian-compatible
 
 Stable [GitHub releases](https://github.com/Muneer320/klicky/releases/latest) include the unsigned Windows 11 x64 installer and portable ZIP. Klicky is also available from the [Microsoft Store](https://apps.microsoft.com/detail/9NLVFX7T2X6Q); its MSIX packaging and update lifecycle are described in the [Store guide](WINDOWS_STORE.md). The [Windows guide](WINDOWS.md) covers build identity, notices, updates and recovery. The [package workflow](../.github/workflows/windows-portable.yml) builds candidates; the [release workflow](../.github/workflows/release.yml) gathers all platforms and checksums without publishing.
 
+### License inventory
+
+The Windows license helper returns crate notices and requested bundle file entries
+as an explicit inventory. The portable builder owns file admission and applies its
+existing regular-file, reparse-point and duplicate-destination checks before
+hashing and archiving those entries. License declarations, pinned notices, exact
+Cargo source archives and toolchain notices remain validated without network
+fetches; the installer and MSIX builder reuse the verified portable payload.
+
 ## Installed layout
 
 ```text

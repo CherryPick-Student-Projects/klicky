@@ -10,7 +10,7 @@ state = json.loads(path.read_text())
 args = sys.argv[1:]
 if args == ["status", "--json"]:
     print(json.dumps(state))
-elif args == ["update", "--check"]:
+elif args in (["update", "--check"], ["update", "--check", "--json"]):
     log = root / "updates.jsonl"
     attempt = len(log.read_text().splitlines()) if log.exists() else 0
     with log.open("a") as calls:
@@ -30,12 +30,14 @@ elif args == ["update", "--check"]:
         print("no release summary")
         sys.exit(0)
     time.sleep(0.25)
-    print("Installed: 0.8.0")
-    print("Latest stable:", "0.8.0" if mode == "current" else "0.9.0")
-    print("Installation: pacman")
-    print("This build is at or ahead of the latest stable release." if mode == "current"
-          else "A newer stable release is available.")
-    print("\nCheck pacman for availability.")
+    latest = "0.8.0" if mode == "current" else "0.9.0"
+    summary = "Installed: 0.8.0\nLatest stable: " + latest + "\nInstallation: pacman\n"
+    summary += "This build is at or ahead of the latest stable release." if mode == "current" else "A newer stable release is available."
+    summary += "\n\nCheck pacman for availability."
+    if "--json" in args:
+        print(json.dumps(dict(schema_version=1, installed="0.8.0", latest=latest, newer=mode != "current", route="pacman", summary=summary)))
+    else:
+        print(summary)
 elif args == ["audio", "status"]:
     print(json.dumps(dict(schema_version=1, requested=dict(mode="system_default"), active=dict(backend="pulse_audio", id="test-output", name="Test output"), availability="available", manual_paused=False, can_select=True, can_enumerate=True, can_retry=True)))
 elif args == ["audio", "outputs"]:

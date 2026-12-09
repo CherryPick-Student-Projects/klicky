@@ -29,6 +29,9 @@ with open(path + ".log", "a") as log:
     log.write(" ".join(sys.argv[1:]) + "\n")
 cmd = sys.argv[1:]
 mode = state.get("mode", "ok")
+if cmd == ["update", "--check", "--json"]:
+    print("error: unexpected argument '--json' found", file=sys.stderr)
+    sys.exit(2)
 if cmd == ["update", "--check"]:
     time.sleep(state.get("delay", 0))
     if mode in ("fail", "update-failure"):
@@ -137,7 +140,7 @@ class Updates(FakeKlicky):
             self.assertEqual(waybar.render_updates()["text"],
                              "Klicky 0.8.0: GitHub 0.9.0 available (check APT availability)")
         self.assertTrue(self.current()["paused"])
-        self.assertEqual(self.calls(), ["update --check"])
+        self.assertEqual(self.calls(), ["update --check --json", "update --check"])
 
     def test_current_and_invalid_results(self):
         current = self.summary.replace("0.9.0", "0.8.0").replace(
@@ -194,7 +197,7 @@ class Updates(FakeKlicky):
                 self.assertEqual(self.calls(), [])
         self.assertTrue(done.wait(5))
         self.assertEqual(results, [0])
-        self.assertEqual(self.calls(), ["update --check"])
+        self.assertEqual(self.calls(), ["update --check --json", "update --check"])
 
     def test_stuck_reader_is_reported_as_a_failure(self):
         self.set(update_summary=self.summary)

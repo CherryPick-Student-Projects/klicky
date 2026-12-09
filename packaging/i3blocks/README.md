@@ -2,6 +2,8 @@
 
 An i3blocks block that shows Klicky's state and controls it. It is one standard-library Python 3 script, [`klicky_i3blocks.py`](klicky_i3blocks.py).
 
+For changes to the embedded client, follow the [shared bar client guide](../BAR_CLIENT.md).
+
 | Block | Meaning |
 | --- | --- |
 | `Klicky 80%` | Running, at 80% volume |

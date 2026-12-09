@@ -46,6 +46,11 @@ cd klicky
 
 For local Python tooling, use a repository-root `.venv/`. Git ignores that path and the documentation checker skips it; other repository directories remain checked.
 
+For repeatable user-path evidence, use the project-local
+[Klicky verification skill](.agents/skills/verify-klicky/SKILL.md). It includes an
+isolated Windows pack-validation journey and a feature map for desktop controls,
+with separate ownership and hardware preconditions.
+
 ## macOS package builds
 
 Package builds on macOS may set `KLICKY_MACOS_INSTALL_BINARY` **at compile time**
@@ -112,6 +117,11 @@ builds/tests/lints. Select local work from the affected behavior; required CI st
 applies. A passing check for unchanged relevant inputs does not need another local
 run solely for reassurance. Rerun when later edits, a failure or an unresolved
 concern affect its result, and report any native platform coverage left to CI.
+
+For website JavaScript or the branding exporter, use Node.js 24+ and run
+`npm ci` followed by `npm run lint` from the repository root. This development-only
+check uses `@cloudflare/oxlint-config`; it does not add Node to app installation
+or runtime. Omarchy's QML JavaScript keeps its separate QML checks.
 
 When a change touches the root, `packaging/linux-tray` or
 `tools/windows-qualification` Cargo manifest or lockfile, or `.cargo/audit.toml`,

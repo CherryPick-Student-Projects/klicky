@@ -1,14 +1,15 @@
-use anyhow::{bail, Context, Result};
-use std::io::{self, Read};
-use std::os::unix::process::CommandExt;
-use std::process::{Command, Output, Stdio};
-use std::thread;
-use std::time::{Duration, Instant};
+use crate::unix_command::output as command_output_with_timeout;
+#[cfg(any(target_os = "macos", test))]
+use anyhow::Context;
+use anyhow::{bail, Result};
+#[cfg(target_os = "linux")]
+use std::io;
+use std::process::Output;
+use std::time::Duration;
 
 use crate::cli::{AutostartAction, ServiceAction};
 
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(10);
-const COMMAND_POLL: Duration = Duration::from_millis(10);
 
 /// On macOS a direct stop also cancels any launchd retry queued after a crash.
 pub fn stop() -> Result<()> {
@@ -35,99 +36,6 @@ pub fn run(action: ServiceAction) -> Result<()> {
 
 fn command_output(program: &str, args: &[&str]) -> Result<Output> {
     command_output_with_timeout(program, args, COMMAND_TIMEOUT)
-}
-
-fn command_output_with_timeout(program: &str, args: &[&str], timeout: Duration) -> Result<Output> {
-    let mut command = Command::new(program);
-    command
-        .args(args)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .process_group(0);
-    #[cfg(target_os = "linux")]
-    {
-        let parent = std::process::id() as libc::pid_t;
-        // A controller can cancel its CLI before our own deadline. systemctl
-        // has a separate process group, so bind this short-lived command to
-        // its supervising CLI as well. This does not affect the systemd-owned
-        // engine or the engine's login-startup preference.
-        unsafe {
-            command.pre_exec(move || {
-                if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL) != 0 {
-                    return Err(io::Error::last_os_error());
-                }
-                if libc::getppid() != parent {
-                    return Err(io::Error::from_raw_os_error(libc::ESRCH));
-                }
-                Ok(())
-            });
-        }
-    }
-    let mut child = command
-        .spawn()
-        .with_context(|| format!("failed to start {program} {}", args.join(" ")))?;
-    let stdout = child
-        .stdout
-        .take()
-        .context("service command stdout unavailable")?;
-    let stderr = child
-        .stderr
-        .take()
-        .context("service command stderr unavailable")?;
-    let stdout_reader = thread::spawn(move || read_output(stdout));
-    let stderr_reader = thread::spawn(move || read_output(stderr));
-    let deadline = Instant::now() + timeout;
-
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) if Instant::now() < deadline => thread::sleep(COMMAND_POLL),
-            Ok(None) => {
-                unsafe {
-                    libc::kill(-(child.id() as i32), libc::SIGKILL);
-                }
-                let _ = child.kill();
-                let _ = child.wait();
-                let _ = stdout_reader.join();
-                let _ = stderr_reader.join();
-                bail!(
-                    "{program} {} timed out after {} seconds",
-                    args.join(" "),
-                    timeout.as_secs_f32()
-                );
-            }
-            Err(error) => {
-                unsafe {
-                    libc::kill(-(child.id() as i32), libc::SIGKILL);
-                }
-                let _ = child.kill();
-                let _ = child.wait();
-                let _ = stdout_reader.join();
-                let _ = stderr_reader.join();
-                return Err(error).with_context(|| {
-                    format!("failed while waiting for {program} {}", args.join(" "))
-                });
-            }
-        }
-    };
-
-    let stdout = stdout_reader
-        .join()
-        .map_err(|_| anyhow::anyhow!("{program} stdout reader panicked"))??;
-    let stderr = stderr_reader
-        .join()
-        .map_err(|_| anyhow::anyhow!("{program} stderr reader panicked"))??;
-    Ok(Output {
-        status,
-        stdout,
-        stderr,
-    })
-}
-
-fn read_output(mut stream: impl Read) -> io::Result<Vec<u8>> {
-    let mut bytes = Vec::new();
-    stream.read_to_end(&mut bytes)?;
-    Ok(bytes)
 }
 
 fn command_output_text(output: &Output) -> String {
@@ -317,7 +225,7 @@ fn macos(action: ServiceAction) -> Result<()> {
             }
             // Do not mark migration complete on disk until the old job unloaded.
             write_plist(active_plist, LABEL, &binary)?;
-            if !loaded {
+            if !loaded || changed {
                 let path = active_plist
                     .to_str()
                     .context("LaunchAgent path is not UTF-8")?;

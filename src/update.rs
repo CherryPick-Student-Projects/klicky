@@ -4,13 +4,14 @@ use std::path::Path;
 use std::process::Command;
 
 use anyhow::{bail, Context, Result};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 const RELEASE_API: &str = "https://api.github.com/repos/Muneer320/klicky/releases/latest";
 pub const GUIDE: &str = "https://klicky.muneer320.tech/guide.html#installation";
 const CURRENT: &str = env!("CARGO_PKG_VERSION");
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Route {
     Store,
     Standalone,
@@ -61,6 +62,17 @@ pub struct Check {
 }
 
 impl Check {
+    fn json(&self) -> serde_json::Value {
+        serde_json::json!({
+            "schema_version": 1,
+            "installed": CURRENT,
+            "latest": self.latest,
+            "newer": self.newer,
+            "route": self.route,
+            "summary": self.summary(),
+        })
+    }
+
     pub fn summary(&self) -> String {
         let state = if self.newer {
             "A newer stable release is available."
@@ -167,6 +179,12 @@ fn system_tool(name: &str) -> std::path::PathBuf {
         .join(name)
 }
 
+/// Explicit read-only check. Its success never confirms package availability or installation.
+pub fn run_check_json() -> Result<()> {
+    println!("{}", check()?.json());
+    Ok(())
+}
+
 pub fn run(check_only: bool, yes: bool) -> Result<()> {
     let result = check()?;
     println!("{}", result.summary());
@@ -271,22 +289,39 @@ fn detect(exe: &Path) -> Result<Route> {
     }
     #[cfg(target_os = "linux")]
     if exe == Path::new("/usr/bin/klicky") {
-        if Command::new("dpkg-query")
-            .args(["-S", "/usr/bin/klicky"])
-            .output()
-            .is_ok_and(|o| {
-                o.status.success()
-                    && String::from_utf8_lossy(&o.stdout)
-                        .lines()
-                        .any(|s| s == "klicky: /usr/bin/klicky")
-            })
-        {
+        use std::time::{Duration, Instant};
+        let deadline = Instant::now() + Duration::from_secs(2);
+        let query = |program, args: &[&str]| -> Result<Option<std::process::Output>> {
+            match crate::unix_command::output(
+                program,
+                args,
+                deadline.saturating_duration_since(Instant::now()),
+            ) {
+                Ok(output) => Ok(Some(output)),
+                Err(error)
+                    if error.downcast_ref::<io::Error>().is_some_and(|cause| {
+                        matches!(cause.kind(), io::ErrorKind::TimedOut | io::ErrorKind::InvalidData)
+                    }) =>
+                {
+                    Err(error).context(
+                        "Could not determine the update installation owner; retry the update check. Nothing was changed",
+                    )
+                }
+                // Missing tools and ordinary execution failures retain the
+                // existing conservative fallback to the next owner or Manual.
+                Err(_) => Ok(None),
+            }
+        };
+        if query("dpkg-query", &["-S", "/usr/bin/klicky"])?.is_some_and(|output| {
+            output.status.success()
+                && String::from_utf8_lossy(&output.stdout)
+                    .lines()
+                    .any(|line| line == "klicky: /usr/bin/klicky")
+        }) {
             return Ok(Route::Apt);
         }
-        if Command::new("pacman")
-            .args(["-Qoq", "/usr/bin/klicky"])
-            .output()
-            .is_ok_and(|o| o.status.success() && o.stdout == b"klicky\n")
+        if query("pacman", &["-Qoq", "/usr/bin/klicky"])?
+            .is_some_and(|output| output.status.success() && output.stdout == b"klicky\n")
         {
             return Ok(Route::Pacman);
         }

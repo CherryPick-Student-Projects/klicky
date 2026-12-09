@@ -29,6 +29,9 @@ with open(path + ".log", "a") as log:
     log.write(" ".join(sys.argv[1:]) + "\n")
 cmd = sys.argv[1:]
 mode = state.get("mode", "ok")
+if cmd == ["update", "--check", "--json"]:
+    print("error: unexpected argument '--json' found", file=sys.stderr)
+    sys.exit(2)
 if mode == "sleep":
     time.sleep(30)
 if cmd == ["status", "--json"]:
@@ -244,7 +247,7 @@ class Updates(FakeKlicky):
             self.run_main("updates"),
             (0, ["Klicky 0.8.0: GitHub 0.9.0 available (check APT availability)"], ""),
         )
-        self.assertEqual(self.calls(), ["update --check"])
+        self.assertEqual(self.calls(), ["update --check --json", "update --check"])
         self.assertTrue(self.current()["paused"])
 
     def test_current_error_and_corrupt_cache_are_distinct(self):
@@ -309,7 +312,7 @@ class Updates(FakeKlicky):
                 self.assertEqual(self.calls(), [])
         self.assertTrue(done.wait(5))
         self.assertEqual(results, [0])
-        self.assertEqual(self.calls(), ["update --check"])
+        self.assertEqual(self.calls(), ["update --check --json", "update --check"])
 
     def test_stuck_reader_is_reported_as_a_failure(self):
         self.set(update_summary=self.summary)

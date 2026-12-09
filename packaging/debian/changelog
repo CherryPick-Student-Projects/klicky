@@ -1,3 +1,12 @@
+klicky (0.9.0-1) unstable; urgency=medium
+
+  * Add structured update checks and desktop-helper update controls.
+  * Keep playback controls responsive during pack/settings work.
+  * Harden lifecycle, audio reclamation and subprocess ownership.
+  * Update serde_json to resolve the current dependency advisories.
+
+ -- Muneer Alam <muneer.alam320@gmail.com>  Tue, 08 Dec 2026 22:00:00 +0530
+
 klicky (0.8.0-1) unstable; urgency=medium
 
   * Add remembered Linux/macOS outputs and matching desktop controls.

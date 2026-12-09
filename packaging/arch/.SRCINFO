@@ -1,6 +1,6 @@
 pkgbase = klicky
 	pkgdesc = Low-latency mechanical keyboard sounds for Linux
-	pkgver = 0.8.0
+	pkgver = 0.9.0
 	pkgrel = 1
 	url = https://github.com/Muneer320/klicky
 	arch = x86_64
@@ -14,7 +14,7 @@ pkgbase = klicky
 	depends = glibc
 	depends = systemd
 	options = !debug
-	source = klicky::git+https://github.com/Muneer320/klicky.git#tag=v0.8.0
+	source = klicky::git+https://github.com/Muneer320/klicky.git#tag=v0.9.0
 	source = check-stopped.sh
 	source = klicky-stopped.hook
 	b2sums = SKIP

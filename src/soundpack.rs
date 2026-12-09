@@ -33,19 +33,26 @@ pub struct SoundPack {
 
 impl SoundPack {
     pub fn load(dir: &Path) -> Result<Self> {
+        Self::load_cancellable(dir, &|| false)
+    }
+
+    pub(crate) fn load_cancellable(dir: &Path, cancelled: &impl Fn() -> bool) -> Result<Self> {
+        anyhow::ensure!(!cancelled(), "Sound-pack preparation cancelled");
         let config_path = dir.join("config.json");
         let config_file =
             File::open(&config_path).with_context(|| format!("open {}", config_path.display()))?;
+        anyhow::ensure!(!cancelled(), "Sound-pack preparation cancelled");
         let config: SoundConfig = serde_json::from_reader(config_file)
             .with_context(|| format!("read {}", config_path.display()))?;
 
         let ogg_path = dir.join("sound.ogg");
-        let (all_samples, channels, sample_rate) =
-            decode_ogg_fully(&ogg_path).with_context(|| format!("load {}", ogg_path.display()))?;
+        let (all_samples, channels, sample_rate) = decode_ogg_cancellable(&ogg_path, cancelled)
+            .with_context(|| format!("load {}", ogg_path.display()))?;
 
         let mut key_samples = HashMap::new();
 
         for (key_name, [start_ms, duration_ms]) in &config.defines {
+            anyhow::ensure!(!cancelled(), "Sound-pack preparation cancelled");
             let range = sample_range(
                 *start_ms,
                 *duration_ms,
@@ -55,7 +62,7 @@ impl SoundPack {
             );
             if range.start < all_samples.len() {
                 let mut samples = all_samples[range].to_vec();
-                normalize_samples(&mut samples);
+                normalize_cancellable(&mut samples, cancelled)?;
                 key_samples.insert(key_name.clone(), Arc::new(samples));
             }
         }
@@ -89,28 +96,54 @@ fn sample_range(
     start * channels..end * channels
 }
 
+#[cfg(any(test, target_os = "windows"))]
 fn normalize_samples(samples: &mut [i16]) {
-    let peak = samples
-        .iter()
-        .map(|sample| i32::from(*sample).abs())
-        .max()
-        .unwrap_or(0) as f32;
+    normalize_cancellable(samples, &|| false).expect("uncancelled normalization");
+}
+
+fn normalize_cancellable(samples: &mut [i16], cancelled: &impl Fn() -> bool) -> Result<()> {
+    let mut peak = 0i32;
+    for chunk in samples.chunks(8192) {
+        anyhow::ensure!(!cancelled(), "Sound-pack preparation cancelled");
+        peak = peak.max(
+            chunk
+                .iter()
+                .map(|sample| i32::from(*sample).abs())
+                .max()
+                .unwrap_or(0),
+        );
+    }
+    let peak = peak as f32;
     if peak == 0.0 {
-        return;
+        return Ok(());
     }
 
     let gain = (TARGET_PEAK / peak).clamp(1.0, MAX_NORMALIZATION_GAIN);
     if gain == 1.0 {
-        return;
+        return Ok(());
     }
 
-    for sample in samples {
-        *sample = (f32::from(*sample) * gain).clamp(i16::MIN as f32, i16::MAX as f32) as i16;
+    for chunk in samples.chunks_mut(8192) {
+        anyhow::ensure!(!cancelled(), "Sound-pack preparation cancelled");
+        for sample in chunk {
+            *sample = (f32::from(*sample) * gain).clamp(i16::MIN as f32, i16::MAX as f32) as i16;
+        }
     }
+    Ok(())
 }
 
+#[cfg(test)]
 fn decode_ogg_fully(path: &Path) -> Result<(Vec<i16>, u16, u32)> {
+    decode_ogg_cancellable(path, &|| false)
+}
+
+fn decode_ogg_cancellable(
+    path: &Path,
+    cancelled: &impl Fn() -> bool,
+) -> Result<(Vec<i16>, u16, u32)> {
+    anyhow::ensure!(!cancelled(), "Sound-pack preparation cancelled");
     let file = File::open(path)?;
+    anyhow::ensure!(!cancelled(), "Sound-pack preparation cancelled");
     let mss = MediaSourceStream::new(Box::new(file), Default::default());
 
     let mut hint = Hint::new();
@@ -139,6 +172,7 @@ fn decode_ogg_fully(path: &Path) -> Result<(Vec<i16>, u16, u32)> {
     let mut all_samples = Vec::new();
 
     loop {
+        anyhow::ensure!(!cancelled(), "Sound-pack preparation cancelled");
         let packet = match format.next_packet() {
             Ok(p) => p,
             Err(symphonia::core::errors::Error::IoError(_)) => break,

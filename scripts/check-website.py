@@ -21,7 +21,7 @@ spec.loader.exec_module(apt)
 PAGE = apt.render_index(
     # Release-preview fixtures; publication verifies the complete signed history.
     "https://muneer320.github.io/klicky",
-    ["0.3.0-1", "0.4.0-1", "0.5.0-1", "0.6.0-1", "0.6.1-1", "0.7.0-1", "0.8.0-1"],
+    ["0.3.0-1", "0.4.0-1", "0.5.0-1", "0.6.0-1", "0.6.1-1", "0.7.0-1", "0.8.0-1", "0.9.0-1"],
     "DBB67AE478D2FFCEC6637B559899E554D3580D8F",
 ).encode("utf-8")
 

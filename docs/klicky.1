@@ -1,4 +1,4 @@
-.TH KLICKY 1 "December 2026" "Klicky 0.8.0" "User Commands"
+.TH KLICKY 1 "December 2026" "Klicky 0.9.0" "User Commands"
 .SH NAME
 klicky \- low-latency mechanical keyboard sounds
 .SH SYNOPSIS
@@ -17,6 +17,10 @@ handing the update to its existing installer or package manager; --yes accepts
 that handoff. Source, portable and unknown builds require manual updates.
 The check contacts GitHub over HTTPS, without sending input or configuration.
 There is no background polling.
+.TP
+.B update --check --json
+Print a schema-versioned JSON update result without changing files or playback.
+The JSON flag requires --check and cannot be combined with --yes.
 .TP
 .B start
 Start the daemon in the foreground.

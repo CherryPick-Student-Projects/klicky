@@ -60,6 +60,14 @@ $sounds = Join-Path $env:LOCALAPPDATA 'Packages\MuneerAlam.Klicky_zj8ab2whxa2g0\
 
 Store Reset and uninstall delete this [package-private folder](WINDOWS.md#files-and-custom-sounds), so back up your custom packs first. Existing standalone data can remain in the shared folder when switching installation methods; see that guide before choosing the path.
 
+On Windows v0.9.0 or later, you can check the folder before copying it:
+
+```powershell
+& $klicky validate-pack .\my-pack
+```
+
+The check loads the pack without starting playback or changing settings. Fix any reported error before installing it. See the [CLI reference](CLI.md#windows-commands) for details.
+
 With `$klicky` and `$sounds` set by the matching block above, copy the pack and select it. This block keeps your chosen sounds path:
 
 ```powershell

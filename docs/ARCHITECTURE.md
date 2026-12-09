@@ -6,7 +6,9 @@ Klicky uses one resident process per user session. Linux/macOS retain their Unix
 
 The optional [Linux tray helper](LINUX_TRAY.md) is a separate Rust crate in `packaging/linux-tray`. It exports StatusNotifierItem/D-BusMenu through `ksni` and invokes the existing CLI asynchronously. It does not own input, audio, engine settings or engine lifetime. The default engine build and dependencies are unchanged.
 
-`src/update.rs` supplies both CLIs and the Windows tray with stable-release checks and installation-channel detection. Checks use a bounded HTTPS curl request only after an explicit action. Windows tray network work runs on the metadata worker, away from input, audio and GUI callbacks. Confirmed updates are handed to the installation owner; source and unknown copies receive manual guidance. The update command never becomes a second package manager.
+`src/update.rs` supplies both CLIs and the Windows tray with stable-release checks and installation-channel detection. Checks use a bounded HTTPS curl request only after an explicit action. Windows tray network work runs on the metadata worker, away from input, audio and GUI callbacks. Confirmed updates are handed to the installation owner; source and unknown copies receive manual guidance. The update command never becomes a second package manager. Explicit checks also offer schema-versioned JSON; the shared Python bar client and Omarchy validate release facts independently of display wording. Compatibility retries are limited to a CLI that explicitly rejects the JSON flag, using the remaining original deadline.
+
+Linux package-ownership probes share a two-second budget and the Unix command module's 64 KiB cap per output stream. Missing tools and ordinary non-owner responses retain manual-route fallback; a deadline or output-limit failure aborts the check with retry guidance rather than guessing the installation owner. The existing curl limits and installation-owner handoffs remain separate.
 
 ## Data flow
 
@@ -35,11 +37,13 @@ flowchart LR
 | `src/main.rs` | Thin executable entrypoint into the platform-selected library CLI |
 | `src/lib.rs` | Shared types and compile-time platform entrypoints |
 | `src/cli.rs` | Linux/macOS CLI dispatch |
-| `src/engine.rs` | Linux/macOS daemon lifecycle, IPC handling, event draining and benchmark output |
+| `src/engine.rs` | Linux/macOS daemon lifecycle, bounded IPC/input dispatch and playback activation |
+| `src/engine/settings.rs` | One bounded Unix preparation/persistence and PCM-retention worker, cancellation and commit ownership |
 | `src/config.rs` | Shared configuration fields and defaults |
 | `src/config/unix.rs` | Unix configuration persistence, pack roots and runtime paths |
 | `src/lifecycle.rs` | Persistent ownership lock, runtime cleanup, bounded shutdown and IPC readiness |
 | `src/service.rs` | systemd user service and macOS LaunchAgent management |
+| `src/unix_command.rs` | Bounded native lifecycle and update-probe subprocess output, deadlines and process-group cleanup |
 | `src/ipc.rs` | JSON commands over a Unix domain socket |
 | `src/listener.rs` | Shared `KeyEvent` contract and platform backend selection |
 | `src/listener/linux.rs` | Linux device discovery, evdev reading, key mapping, key-down filtering |
@@ -47,12 +51,14 @@ flowchart LR
 | `src/media_keys.rs` | Supplementary macOS media-key event tap |
 | `src/soundpack.rs` | OGG decoding, per-key slicing, capped peak normalization, PCM caching |
 | `src/player.rs` | Shared PCM sources and Linux ALSA-only Rodio fallback |
+| `src/unix_audio.rs` | Shared dispatch client, state publication, generation-aware PCM sources and shutdown signalling |
 | `src/macos_audio.rs` | macOS output ownership, asynchronous controls, saved Core Audio selection and recovery |
 | `src/macos_audio/devices.rs` | Core Audio UID enumeration and pinned output resolution |
 | `src/native_sink.rs` | Shared Windows/macOS CPAL 0.18.2 renderer retaining the Rodio mixer |
 | `src/linux_audio.rs` | Linux routing owner, saved selections, recovery and default-only ALSA fallback |
 | `src/linux_audio/pulse.rs` | Native PulseAudio protocol client, also used with PipeWire-Pulse |
-| `src/windows/runtime.rs` | Bounded Windows coordinator, transactional activation and confirmed component shutdown |
+| `src/windows/runtime.rs` | Bounded Windows coordinator and confirmed component shutdown |
+| `src/windows/runtime/activation.rs` | Typed transaction completion, playback activation and pack retirement on the coordinator |
 | `src/windows/input.rs` | Passive Raw Input thread, per-device repeat tracking and bounded event delivery |
 | `src/windows/audio.rs` | Windows output supervision and route recovery |
 | `src/windows/audio/sink.rs` | Windows alias for the shared native renderer |
@@ -60,6 +66,8 @@ flowchart LR
 | `src/windows/control.rs` | Typed commands, delivery receipts and verified native process-exit waits |
 | `src/windows/pipe.rs` | Current-logon protected local named-pipe transport |
 | `src/windows/desktop.rs` | Native notification-area frontend, asynchronous controls and message loop |
+| `src/windows/desktop/menu.rs` | Immutable menu snapshots and captured command identities across the native menu loop |
+| `src/windows/desktop/pending.rs` | Bounded receipt admission, command-derived reply settlement and pending-state derivation |
 | `src/windows/desktop/startup_worker.rs` | Owned asynchronous shortcut work and native exit confirmation before frontend teardown |
 | `src/windows/session.rs` | Initial unlocked-session verification and lock, disconnect, power and logoff gating |
 | `src/windows/cli.rs` | Windows CLI using verified control transport and ownership-guarded offline configuration |
@@ -90,7 +98,7 @@ The included udev rule adds `uaccess` only to devices tagged with `ID_INPUT_KEYB
 
 ### macOS
 
-Standard keys use `rdev`, which is backed by a macOS event tap. A second session-level event tap handles function-row media behavior on Mac keyboards. Both paths emit the same internal key names used by Linux. The supplementary listener in `src/media_keys.rs` filters system-defined media-key presses, maps them to the shared function-key names and re-enables its event tap after a timeout. The engine applies the function-key gain adjustment within the configured volume limits; mute remains silent. macOS input permissions still apply.
+Standard keys use `rdev`, which is backed by a macOS event tap. A second session-level event tap handles function-row media behavior on Mac keyboards. Both paths emit the same internal key names used by Linux. The supplementary listener in `src/media_keys.rs` owns its worker and callback context; its native adapter in `src/media_keys/macos.rs` owns the tap and run-loop source. It filters system-defined media-key presses, maps them to the shared function-key names and re-enables disabled taps using the named timeout and user-input reasons. Setup or recovery failure reports a diagnostic while ordinary-key playback continues. Native resources are invalidated and released on their owning thread, including partial setup failure; engine shutdown requests stop and joins that worker before releasing lifecycle ownership. A 100 ms run-loop interval makes stop durable even before the first activation. Restart Klicky to retry failed setup; there are no permission prompts or periodic creation retries. The engine applies the function-key gain adjustment within the configured volume limits; mute remains silent. macOS input permissions still apply.
 
 ### Windows
 
@@ -136,6 +144,10 @@ Windows uses a bounded voice pool. Endpoint-role notifications, stream errors an
 macOS uses enumerated Core Audio devices so explicit choices remain pinned, even if the selected device was initially the default. Its worker owns stream creation/teardown and audio configuration saves. A bounded command queue keeps device work off the input/engine loop. A 250 ms health check observes default-route/configuration changes, stream errors and callback heartbeats; unavailable outputs retry at one-second intervals without fallback. Generation changes cancel old sounds, and the engine discards events predating a route transition. Manual Pause is independent of stream availability. Physical routing, typing feedback and idle resource qualification are required on real Macs; hosted builds alone cannot establish those properties.
 
 The engine waits up to two seconds for an audio control request. If a native call is still running, the worker retains ownership of it and discards any expired routing change before saving. Volume and pack changes can proceed after cancellation. If a configuration save already started, the client receives a timeout and writes remain serialized until the save finishes. Check status after an uncertain save.
+
+Unix pack decoding/normalization and volume persistence run on one settings worker. The engine activates a successful result, clears voices and fences older key events while preserving manual Pause. One outstanding settings change serializes with routing writes; preparation expires before it may claim a save. Once saving starts, timeout reports an unknown outcome and retains ownership until completion. Stop cancels preparation, clears playback and signals audio shutdown before joining workers. The engine retains the lifecycle lock until both workers exit; a filesystem operation already inside the kernel cannot be forcibly cancelled. Input admission is nonblocking with 256 pending key events, and IPC admission holds at most eight commands. Each loop processes at most eight commands and 64 key events. Overflow input is dropped and excess commands receive a busy response.
+
+The Unix settings worker retains the active pack and up to two old packs. Pack activation replaces an engine handle, while the worker releases PCM only after the engine and mixer sources have released their references, including aliases within a pack. If all retirement slots are occupied, another pack switch receives a retryable busy response; volume, Pause, audio routing and Stop retain their existing admission rules. The worker sleeps while only the active pack remains and checks old references at 100 ms intervals during retirement. Shutdown closes audio and releases the engine's active-pack handle before draining completions and joining the settings worker, keeping final PCM reclamation on that worker.
 
 Requested buffer sizes are not measured physical-to-audible latency.
 

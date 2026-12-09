@@ -6,7 +6,24 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Fixed
+
+- Keep Windows installer and tray-update checksum verification working when PowerShell cannot load `Get-FileHash` ([#357](https://github.com/Muneer320/klicky/pull/357)).
+
+### Changed
+
+- Refresh the shared README and website social poster with the simplified Klicky artwork and matching image descriptions ([#360](https://github.com/Muneer320/klicky/pull/360)).
+- Refresh the root and Linux tray lockfiles to Serde 1.0.230 after 1.0.229 was yanked; retain all dependency-audit checks and exceptions unchanged ([#361](https://github.com/Muneer320/klicky/pull/361)).
+
+- Align stable downloads, the installer bootstrap and desktop-helper guides with [v0.9.0](https://github.com/Muneer320/klicky/releases/tag/v0.9.0).
+
+## 0.9.0 - 2026-12-09
+
 ### Added
+
+- Add a shared [Klicky verification skill](.agents/skills/verify-klicky/SKILL.md) with an executable offline pack-validation journey, retained evidence and a Windows desktop feature map ([#339](https://github.com/Muneer320/klicky/pull/339)).
+
+- Add optional versioned JSON for explicit update checks and compatible structured bar consumers, preserving human output and installation-owner handoff (fixes [#328](https://github.com/Muneer320/klicky/issues/328)).
 
 - Add Windows `klicky validate-pack DIRECTORY`, an offline check of a sound-pack folder that reuses the bounded loader and changes nothing ([#311](https://github.com/Muneer320/klicky/pull/311), fixes [#306](https://github.com/Muneer320/klicky/issues/306))
 - Add a worked sound-pack example that converts a recording to OGG, measures a slice in milliseconds and maps it to several keys ([#312](https://github.com/Muneer320/klicky/pull/312), fixes [#305](https://github.com/Muneer320/klicky/issues/305))
@@ -19,6 +36,21 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Link Linux tray/bar setup, shared bar-client maintenance and AUR preparation from the documentation index, and document the full helper-icon export sequence ([#256](https://github.com/Muneer320/klicky/issues/256)).
+
+- Mark post-v0.8.0 CLI status and desktop-helper update controls as Unreleased in the user guides ([#344](https://github.com/Muneer320/klicky/issues/344)).
+
+- Keep Windows tray receipt admission, confirmation deadlines, reply settlement and busy/loading derivation in one module while retaining native timers and presentation in the desktop adapter ([#342](https://github.com/Muneer320/klicky/pull/342), fixes [#338](https://github.com/Muneer320/klicky/issues/338)).
+
+- Lint website and branding JavaScript with the Cloudflare Oxlint preset in local development and relevant CI jobs ([#335](https://github.com/Muneer320/klicky/pull/335)).
+
+- Return Windows license and source-file inventory explicitly to the portable builder, retaining its existing admission and provenance checks (fixes [#329](https://github.com/Muneer320/klicky/issues/329)).
+
+- Represent Windows transaction payloads and tray receipts by operation type, and build native menus from an immutable snapshot ([#325](https://github.com/Muneer320/klicky/pull/325), fixes [#318](https://github.com/Muneer320/klicky/issues/318) and [#319](https://github.com/Muneer320/klicky/issues/319)).
+
+- Generate standalone bar adapters from one shared engine client, aligning status validation while preserving single-file installation and per-bar controls ([#324](https://github.com/Muneer320/klicky/pull/324), fixes [#321](https://github.com/Muneer320/klicky/issues/321)).
+- Simplify input, IPC, playback and Windows pack-discovery control flow while preserving filtering, deadlines and playback state, and remove repetitive engine comments ([#255](https://github.com/Muneer320/klicky/issues/255)). Follow-up cleanup removes redundant Unix polling and Windows menu scopes ([#343](https://github.com/Muneer320/klicky/pull/343)).
+- Add the released v0.8.0 audio-output commands, the optional `[audio_output]` setting and a short Pause, mute, Stop and Quit summary to the field guide's CLI and configuration sections, and stack the four guide tables' rows on narrow screens instead of scrolling sideways ([#223](https://github.com/Muneer320/klicky/issues/223)).
 - Build Arch CI packages from the repository owning the tested commit, including fork pull requests and fork-only merge commits, while retaining canonical release metadata ([#309](https://github.com/Muneer320/klicky/pull/309)).
 - Use Windows Known Folders through the existing Windows bindings to reduce dependencies while preserving data paths and update routing ([#308](https://github.com/Muneer320/klicky/pull/308), part of [#251](https://github.com/Muneer320/klicky/issues/251)).
 - Reuse the publisher's staged website files for local previews, including root and `/klicky/` routes and the branded HTTP 404 page ([#307](https://github.com/Muneer320/klicky/pull/307), related to [#254](https://github.com/Muneer320/klicky/issues/254)).
@@ -36,12 +68,29 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Check Markdown link targets behind linked images and labels containing nested or escaped brackets, which the documentation checker skipped ([#352](https://github.com/Muneer320/klicky/pull/352)).
+- Preserve LF bytes for SVG branding sources in Windows checkouts so helper-icon provenance hashes match the committed artwork ([#254](https://github.com/Muneer320/klicky/issues/254)).
+
+- Update `serde_json` to 1.0.157 in all three Rust lockfiles, including the qualification tool's exact pin, to resolve RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659 ([#346](https://github.com/Muneer320/klicky/issues/346)).
+- Check inline Markdown links with balanced or escaped parentheses without truncating their destinations, and keep malformed links from hiding later targets or causing repeated suffix copies ([#273](https://github.com/Muneer320/klicky/issues/273)).
+
+- Retain Unix sound packs until cancelled sources release their PCM, reclaim them on the settings worker, and bound pending retirement without blocking playback controls ([#341](https://github.com/Muneer320/klicky/pull/341), fixes [#337](https://github.com/Muneer320/klicky/issues/337)).
+
+- Bound Linux update ownership probes with one two-second budget, capped output and owned process cleanup; report limit failures with retry guidance instead of guessing an installation route ([#340](https://github.com/Muneer320/klicky/pull/340), fixes [#336](https://github.com/Muneer320/klicky/issues/336)).
+
+- Own the macOS supplementary media-key worker and native resources, report nonfatal setup failures, and recover from the correct timeout event (fixes [#327](https://github.com/Muneer320/klicky/issues/327)).
+
+- Bootstrap migrated macOS LaunchAgents after unloading their old definition so `service start` can restore playback ([#322](https://github.com/Muneer320/klicky/pull/322), fixes [#315](https://github.com/Muneer320/klicky/issues/315)).
+- Bound service-command pipe reads and output after leader exit, retaining process-group ownership through cleanup ([#323](https://github.com/Muneer320/klicky/pull/323), fixes [#317](https://github.com/Muneer320/klicky/issues/317)).
+- Prepare Unix pack/volume changes off the control loop with bounded queues, cancellation and serialized settings writes; silence playback before waiting for workers during shutdown, and share Linux/macOS playback dispatch while retaining native recovery ([#326](https://github.com/Muneer320/klicky/pull/326), fixes [#316](https://github.com/Muneer320/klicky/issues/316) and [#320](https://github.com/Muneer320/klicky/issues/320)).
+
 - Show the failing `config.json` or `sound.ogg` path and the original cause when a sound pack cannot be loaded (fixes [#304](https://github.com/Muneer320/klicky/issues/304)).
 - Run Windows qualification tooling checks when included sound-pack child sources change, preserving the existing native jobs and docs-only exclusions (identified in [#254](https://github.com/Muneer320/klicky/issues/254))
 - Use checked-in executable fixtures for Linux tray subprocess tests to avoid rewriting scripts immediately before execution while retaining argument and audio-error coverage ([#286](https://github.com/Muneer320/klicky/pull/286))
 - Include the selected configuration pathname in Unix and Windows load errors while retaining original causes, file safety checks and invalid file contents ([#285](https://github.com/Muneer320/klicky/pull/285), fixes [#279](https://github.com/Muneer320/klicky/issues/279))
 - Skip the conventional repository-root `.venv` during documentation validation and ignore its untracked files in Git while retaining checks on ordinary and nested directories ([#282](https://github.com/Muneer320/klicky/pull/282), fixes [#277](https://github.com/Muneer320/klicky/issues/277))
 - Keep sound-pack slices aligned to complete audio frames so stereo samples preserve their left and right channels ([#271](https://github.com/Muneer320/klicky/pull/271))
+- Keep already-loud slices unattenuated in website listening examples, matching app normalization while preserving preview sequencing and encoding (fixes [#330](https://github.com/Muneer320/klicky/issues/330)).
 
 ## 0.8.0 - 2026-12-03
 

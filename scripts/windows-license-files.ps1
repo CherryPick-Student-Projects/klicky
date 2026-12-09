@@ -21,6 +21,7 @@ function Get-KlickyLicenseFiles {
     $pending = [Collections.Generic.Stack[string]]::new()
     $pending.Push($Metadata.resolve.root)
     $inventory = [Collections.Generic.List[object]]::new()
+    $bundleFiles = [Collections.Generic.List[object]]::new()
     # Exact declarations in the reviewed runtime graph. New terms require review.
     $reviewedLicenses = @(
         '(Apache-2.0 OR MIT) AND BSD-3-Clause', '(MIT OR Apache-2.0) AND Unicode-3.0',
@@ -66,7 +67,7 @@ function Get-KlickyLicenseFiles {
             $notices = @($notice)
         }
         foreach ($notice in ($notices | Sort-Object FullName -Unique)) {
-            Add-BundleFile $notice.FullName "licenses/crates/$key/$($notice.Name)"
+            $bundleFiles.Add([pscustomobject]@{ Path = $notice.FullName; Name = "licenses/crates/$key/$($notice.Name)" })
         }
         $archiveName = $null
         if ($package.license -eq 'MPL-2.0') {
@@ -78,7 +79,7 @@ function Get-KlickyLicenseFiles {
                 throw "MPL source archive does not match Cargo checksum: $key"
             }
             $archiveName = "third-party-sources/$key.crate"
-            Add-BundleFile $archive $archiveName
+            $bundleFiles.Add([pscustomobject]@{ Path = $archive; Name = $archiveName })
         }
         $inventory.Add([ordered]@{
             name = $package.name; version = $package.version; license = $package.license
@@ -87,9 +88,12 @@ function Get-KlickyLicenseFiles {
         })
     }
     $rustNotices = Join-Path $Sysroot 'share/doc/rust'
-    Add-BundleFile (Join-Path $rustNotices 'COPYRIGHT-library.html') 'licenses/rust/COPYRIGHT-library.html'
+    $bundleFiles.Add([pscustomobject]@{ Path = (Join-Path $rustNotices 'COPYRIGHT-library.html'); Name = 'licenses/rust/COPYRIGHT-library.html' })
     foreach ($file in (Get-ChildItem -LiteralPath (Join-Path $rustNotices 'licenses') -File)) {
-        Add-BundleFile $file.FullName "licenses/rust/licenses/$($file.Name)"
+        $bundleFiles.Add([pscustomobject]@{ Path = $file.FullName; Name = "licenses/rust/licenses/$($file.Name)" })
     }
-    return @($inventory | Sort-Object name, version)
+    return [pscustomobject]@{
+        Crates = @($inventory | Sort-Object name, version)
+        Files = $bundleFiles.ToArray()
+    }
 }

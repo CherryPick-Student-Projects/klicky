@@ -2,6 +2,8 @@
 
 A Waybar custom module that shows Klicky's state and controls it. It is one standard-library Python 3 script, [`klicky_waybar.py`](klicky_waybar.py).
 
+For changes to the embedded client, follow the [shared bar client guide](../BAR_CLIENT.md).
+
 | Waybar action | What it does |
 | --- | --- |
 | Module text | `Klicky 80%` running, `Klicky paused`, `Klicky off` stopped, `Klicky ...` starting or not answering, `Klicky ?` status unavailable |

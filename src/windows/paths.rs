@@ -181,25 +181,26 @@ impl Paths {
             let mut root_names: Vec<String> = Vec::new();
             for entry in entries {
                 let entry = entry?;
-                if fs::metadata(entry.path())?.is_dir() {
-                    let name = entry
-                        .file_name()
-                        .into_string()
-                        .map_err(|_| anyhow::anyhow!("sound-pack name is not valid Unicode"))?;
-                    validate_pack_name(&name)?;
-                    for previous in &root_names {
-                        if same_name(previous, &name)? {
-                            bail!(
-                                "ambiguous Windows pack names {previous:?} and {name:?} in {}",
-                                root.display()
-                            );
-                        }
-                    }
-                    if root_names.len() == MAX_DISCOVERED_PACKS {
-                        bail!("Windows sound-pack discovery exceeds {MAX_DISCOVERED_PACKS} packs per root");
-                    }
-                    root_names.push(name);
+                if !fs::metadata(entry.path())?.is_dir() {
+                    continue;
                 }
+                let name = entry
+                    .file_name()
+                    .into_string()
+                    .map_err(|_| anyhow::anyhow!("sound-pack name is not valid Unicode"))?;
+                validate_pack_name(&name)?;
+                for previous in &root_names {
+                    if same_name(previous, &name)? {
+                        bail!(
+                            "ambiguous Windows pack names {previous:?} and {name:?} in {}",
+                            root.display()
+                        );
+                    }
+                }
+                if root_names.len() == MAX_DISCOVERED_PACKS {
+                    bail!("Windows sound-pack discovery exceeds {MAX_DISCOVERED_PACKS} packs per root");
+                }
+                root_names.push(name);
             }
             root_names.sort();
             for name in root_names {
@@ -210,12 +211,13 @@ impl Paths {
                         break;
                     }
                 }
-                if !overridden {
-                    if names.len() == MAX_DISCOVERED_PACKS {
-                        bail!("Windows sound-pack discovery exceeds {MAX_DISCOVERED_PACKS} distinct packs");
-                    }
-                    names.push(name);
+                if overridden {
+                    continue;
                 }
+                if names.len() == MAX_DISCOVERED_PACKS {
+                    bail!("Windows sound-pack discovery exceeds {MAX_DISCOVERED_PACKS} distinct packs");
+                }
+                names.push(name);
             }
         }
         names.sort();

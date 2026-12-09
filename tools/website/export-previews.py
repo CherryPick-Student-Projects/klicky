@@ -33,7 +33,7 @@ def main():
             begin = start * rate // 1000
             samples = pcm[begin:begin + duration * rate // 1000]
             peak = max((abs(value) for value in samples), default=0)
-            gain = min(6, 32767 * 0.85 / peak) if peak else 1
+            gain = max(1, min(6, 32767 * 0.85 / peak)) if peak else 1
             offset = int((0.14 + index * 0.28) * rate)
             for frame, value in enumerate(samples):
                 if offset + frame >= len(timeline):

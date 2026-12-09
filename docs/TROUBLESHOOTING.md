@@ -106,6 +106,8 @@ Restart after changing permission. The commands below are for a source install. 
 ~/.local/bin/klicky status
 ```
 
+If only supplementary media/function-row keys are silent, check the daemon diagnostics for `Supplementary media-key listener unavailable`. The message names the failed setup or recovery stage; it does not establish that permission was denied. Ordinary-key playback can continue. Check permissions for the installed executable if needed, then restart Klicky to retry. No automatic permission prompt or setup retry is performed.
+
 A responsive service and an available stream confirm process and audio state. Check ordinary typing separately to verify keyboard access. Apple documents how [Input Monitoring controls keyboard access](https://support.apple.com/guide/mac-help/mchl4cedafb6/mac).
 
 Check pack, volume and the files under `~/Library/Application Support/klicky/sounds`. [Media and function keys](ARCHITECTURE.md#macos) use a separate input path.

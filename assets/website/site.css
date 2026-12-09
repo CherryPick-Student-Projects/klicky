@@ -1321,8 +1321,42 @@ audio {
   .docs-hero-mascot {
     width: 76px;
   }
-  .table-scroll table {
-    min-width: 580px;
+  /* Stack each table row on narrow screens. The explicit table roles in the
+     markup keep the table semantics that display: block removes in Safari. */
+  .docs-content .table-scroll table,
+  .docs-content .table-scroll tbody,
+  .docs-content .table-scroll tr,
+  .docs-content .table-scroll td {
+    display: block;
+  }
+  .docs-content .table-scroll thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .docs-content .table-scroll tr {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .docs-content .table-scroll td {
+    padding: 6px 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+  .docs-content .table-scroll td:before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+  .docs-content .table-scroll code {
+    white-space: normal;
   }
 }
 @media (prefers-reduced-motion: reduce) {

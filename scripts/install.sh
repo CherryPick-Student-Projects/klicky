@@ -3,7 +3,7 @@
 set -euo pipefail
 
 source_install=0
-version=0.8.0
+version=0.9.0
 menu=1
 omarchy=1
 for argument in "$@"; do

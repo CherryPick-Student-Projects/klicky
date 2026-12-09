@@ -4,17 +4,17 @@
 
 ## Installation channels
 
-[v0.8.0](https://github.com/Muneer320/klicky/releases/tag/v0.8.0) is the current stable GitHub release. An existing checkout builds the revision you checked out. Package channels can update separately; check their version before installing.
+[v0.9.0](https://github.com/Muneer320/klicky/releases/tag/v0.9.0) is the current stable GitHub release. An existing checkout builds the revision you checked out. Package channels can update separately; check their version before installing.
 
 | Platform and channel | What is available |
 | --- | --- |
 | Windows 11 x64 · Microsoft Store | The [Store listing](https://apps.microsoft.com/detail/9NLVFX7T2X6Q) is live. Microsoft Store determines which version you receive. See [Store setup](#microsoft-store). |
-| Windows 11 x64 · standalone | The [stable release](https://github.com/Muneer320/klicky/releases/tag/v0.8.0) publishes an unsigned installer and portable ZIP. See [standalone setup](#standalone-installer-and-portable-zip). |
+| Windows 11 x64 · standalone | The [stable release](https://github.com/Muneer320/klicky/releases/tag/v0.9.0) publishes an unsigned installer and portable ZIP. See [standalone setup](#standalone-installer-and-portable-zip). |
 | Windows 11 x64 · Scoop | The [project bucket](https://github.com/Muneer320/scoop-bucket) installs the stable portable ZIP. See [Scoop setup](#scoop). |
 | macOS · Apple Silicon | The [project Homebrew tap](https://github.com/Muneer320/homebrew-tap) builds the stable release from source. The [macOS source installer](#macos) is also available. |
 | macOS · Intel | Use the [macOS source installer](#macos), which builds from the stable source archive. |
 | Ubuntu 24.04+ or compatible Debian · amd64 | The [signed APT repository](APT_REPOSITORY.md) publishes Debian packages from stable releases. |
-| Arch or Omarchy · x86_64 | Install the [published Arch package](https://github.com/Muneer320/klicky/releases/download/v0.8.0/klicky-0.8.0-1-x86_64.pkg.tar.zst) with the [Linux instructions](#linux). |
+| Arch or Omarchy · x86_64 | Install the [published Arch package](https://github.com/Muneer320/klicky/releases/download/v0.9.0/klicky-0.9.0-1-x86_64.pkg.tar.zst) with the [Linux instructions](#linux). |
 | Other Linux setups | See [Linux source builds](#linux-from-source). The download helper builds the stable source archive. |
 
 Publication is still pending for [WinGet (#93)](https://github.com/Muneer320/klicky/issues/93) and the [official Omarchy engine package (#143)](https://github.com/Muneer320/klicky/issues/143). [AUR publication](AUR_SUBMISSION.md) is deferred. Klicky Bar has its own [published marketplace listing](https://plugins.omarchy.org/plugin.html?id=io.github.muneer320.klicky-bar) and requires a separate engine install. Follow the [distribution rollout (#149)](https://github.com/Muneer320/klicky/issues/149) for status changes.
@@ -66,7 +66,7 @@ For the standalone installer, run in PowerShell:
 irm https://klicky.muneer320.tech/install.ps1 | iex
 ```
 
-The helper downloads and verifies the published installer, opens setup and starts the installed app. For a file download instead, use the [Windows installer](https://github.com/Muneer320/klicky/releases/download/v0.8.0/klicky-0.8.0-windows-x64-setup.exe).
+The helper downloads and verifies the published installer, opens setup and starts the installed app. For a file download instead, use the [Windows installer](https://github.com/Muneer320/klicky/releases/download/v0.9.0/klicky-0.9.0-windows-x64-setup.exe).
 
 Follow the wizard, choose your login-startup preference, then open Klicky from Start. Choose **Resume** from the tray menu to hear sounds. Rust, Visual Studio and separate sound downloads are not needed. The Windows installer and executables are unsigned.
 
@@ -192,12 +192,12 @@ Copy the command for your distribution. These download the package directly, wit
 ```bash
 # Ubuntu / Debian
 curl -fL --retry 2 -o klicky.deb \
-  https://klicky.muneer320.tech/pool/main/k/klicky/klicky_0.8.0-1_amd64.deb
+  https://klicky.muneer320.tech/pool/main/k/klicky/klicky_0.9.0-1_amd64.deb
 sudo apt install ./klicky.deb
 
 # Arch / Omarchy
 curl -fL --retry 2 -o klicky.pkg.tar.zst \
-  https://github.com/Muneer320/klicky/releases/download/v0.8.0/klicky-0.8.0-1-x86_64.pkg.tar.zst
+  https://github.com/Muneer320/klicky/releases/download/v0.9.0/klicky-0.9.0-1-x86_64.pkg.tar.zst
 sudo pacman -U ./klicky.pkg.tar.zst
 ```
 

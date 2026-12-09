@@ -255,15 +255,18 @@ fn plain_status_fails_when_live_playback_cannot_be_confirmed() {
         Timeout,
         Disappeared,
     }
-    for (reply, cause) in [
+    for (reply, causes) in [
         (
             Reply::Unsupported,
-            "does not support structured playback status",
+            &["does not support structured playback status"][..],
         ),
-        (Reply::Timeout, "IPC response timed out"),
+        (
+            Reply::Timeout,
+            &["IPC response timed out", "IPC timed out"][..],
+        ),
         (
             Reply::Disappeared,
-            "playback response does not match the live daemon",
+            &["playback response does not match the live daemon"][..],
         ),
     ] {
         let (home, listener) = plain_status_fixture();
@@ -294,7 +297,10 @@ fn plain_status_fails_when_live_playback_cannot_be_confirmed() {
             "{text}"
         );
         let stderr = String::from_utf8(output.stderr).unwrap();
-        assert!(stderr.contains(cause), "{stderr}");
+        assert!(
+            causes.iter().any(|cause| stderr.contains(cause)),
+            "{stderr}"
+        );
         server.join().unwrap();
     }
 }

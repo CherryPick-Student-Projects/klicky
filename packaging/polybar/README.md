@@ -2,6 +2,8 @@
 
 This optional `custom/script` module displays Klicky's state. A left click pauses or resumes a responsive engine. The module never starts or stops Klicky. Scrolling does not change volume.
 
+For changes to the embedded client, follow the [shared bar client guide](../BAR_CLIENT.md).
+
 | Label | Meaning |
 | --- | --- |
 | `Klicky running` | The engine is responding and manual Pause is off. |

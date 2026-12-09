@@ -1,4 +1,5 @@
-use std::sync::mpsc;
+mod settings;
+use std::sync::{mpsc, Arc};
 use std::thread;
 
 use anyhow::{bail, Context, Result};
@@ -46,27 +47,47 @@ pub fn run(benchmark: bool) -> Result<()> {
     // The daemon owns the lifecycle lock, so only it initializes missing settings.
     cfg.initialize_if_missing()?;
 
-    run_daemon(cfg, benchmark)?;
+    run_daemon(cfg, benchmark)
+}
 
-    Ok(())
+// Drop audio, then the active handle, before joining the PCM-owning worker.
+struct Resources {
+    player: audio_backend::Player,
+    pack: Arc<soundpack::SoundPack>,
+    settings: settings::Worker,
+    #[cfg(target_os = "macos")]
+    media_keys: Option<media_keys::Listener>,
+}
+impl Drop for Resources {
+    fn drop(&mut self) {
+        self.settings.cancel();
+        #[cfg(target_os = "macos")]
+        if let Some(listener) = &self.media_keys {
+            listener.request_stop();
+        }
+        self.player.stop();
+    }
 }
 
 fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
     let sound_roots = config::sound_roots();
 
-    // Load sound pack
     let pack_path = config::resolve_sound_pack(&cfg.sound_pack, &sound_roots)
         .with_context(|| format!("Sound pack '{}' not found", cfg.sound_pack))?;
-    let mut pack = soundpack::SoundPack::load(&pack_path)?;
-    let mut player = audio_backend::Player::with_config(&cfg)?;
-    player.set_volume(cfg.volume);
+    let pack = Arc::new(soundpack::SoundPack::load(&pack_path)?);
+    let mut resources = Resources {
+        player: audio_backend::Player::with_config(&cfg)?,
+        settings: settings::Worker::spawn(sound_roots, Arc::clone(&pack))?,
+        pack,
+        #[cfg(target_os = "macos")]
+        media_keys: None,
+    };
+    resources.player.set_volume(cfg.volume);
 
-    // IPC channel
-    let (ipc_tx, ipc_rx) = mpsc::channel();
+    let (ipc_tx, ipc_rx) = mpsc::sync_channel(8);
     ipc::start_server(ipc_tx)?;
 
-    // Key listener channel
-    let (key_tx, key_rx) = mpsc::channel();
+    let (key_tx, key_rx) = mpsc::sync_channel(256);
     let (listener_error_tx, listener_error_rx) = mpsc::channel();
     #[cfg(target_os = "macos")]
     let media_key_tx = key_tx.clone();
@@ -77,9 +98,16 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
     });
 
     #[cfg(target_os = "macos")]
-    media_keys::start_media_key_listener(media_key_tx);
+    {
+        resources.media_keys = match media_keys::Listener::spawn(media_key_tx) {
+            Ok(listener) => Some(listener),
+            Err(error) => {
+                eprintln!("Cannot start supplementary media-key worker: {error}; ordinary-key playback continues");
+                None
+            }
+        };
+    }
 
-    // Latency tracking
     let mut latencies: Vec<f64> = Vec::new();
 
     println!(
@@ -90,64 +118,67 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
     let mut playback = PlaybackControl::default();
     let mut audio_pending: Option<(Option<ipc::Request>, audio_backend::PendingReply)> = None;
 
-    // Main event loop
     loop {
-        {
-            refresh_audio(&mut player, &mut playback);
-            if let Some((request, response)) = &mut audio_pending {
-                match response.try_recv() {
-                    Ok(result) => {
-                        refresh_audio(&mut player, &mut playback);
-                        let (request, _) = audio_pending.take().expect("pending audio request");
-                        let response = match result {
-                            Ok(audio_backend::Reply::Outputs(list)) => {
-                                request.map(|mut request| request.outputs(list))
-                            }
-                            Ok(audio_backend::Reply::Changed(next)) => {
-                                cfg = next;
-                                request.map(|mut request| {
-                                    request.audio(player.status(playback.paused))
-                                })
-                            }
-                            Ok(audio_backend::Reply::Retrying) => request
-                                .map(|mut request| request.audio(player.status(playback.paused))),
-                            Err(error) => request.map(|mut request| request.reject(error)),
-                        };
-                        if let Some(Err(error)) = response {
-                            eprintln!("Failed to respond to audio request: {error:#}");
+        resources.settings.poll(
+            &mut cfg,
+            &mut resources.pack,
+            &mut resources.player,
+            &mut playback,
+        )?;
+        refresh_audio(&mut resources.player, &mut playback);
+        if let Some((request, response)) = &mut audio_pending {
+            match response.try_recv() {
+                Ok(result) => {
+                    refresh_audio(&mut resources.player, &mut playback);
+                    let (request, _) = audio_pending.take().expect("pending audio request");
+                    let response = match result {
+                        Ok(audio_backend::Reply::Outputs(list)) => {
+                            request.map(|mut request| request.outputs(list))
                         }
-                    }
-                    Err(mpsc::TryRecvError::Disconnected) => {
-                        let (request, _) = audio_pending.take().expect("pending audio request");
-                        if let Some(mut request) = request {
-                            let _ = request.reject("Audio worker stopped");
+                        Ok(audio_backend::Reply::Changed(next)) => {
+                            cfg = next;
+                            request.map(|mut request| {
+                                request.audio(resources.player.status(playback.paused))
+                            })
                         }
+                        Ok(audio_backend::Reply::Retrying) => request.map(|mut request| {
+                            request.audio(resources.player.status(playback.paused))
+                        }),
+                        Err(error) => request.map(|mut request| request.reject(error)),
+                    };
+                    if let Some(Err(error)) = response {
+                        eprintln!("Failed to respond to audio request: {error:#}");
                     }
-                    Err(mpsc::TryRecvError::Empty) if request.is_some() && response.expired() => {
-                        let cancelled = response.cancel();
-                        let mut request = request.take().expect("pending IPC request");
-                        if cancelled {
-                            audio_pending = None;
-                            let _ = request.reject("Audio request timed out");
-                        } else {
-                            // A settings write already started. Bound the IPC wait,
-                            // but serialize writes until the worker reports its result.
-                            let _ = request.reject(
-                                "Audio request timed out while applying settings; check status",
-                            );
-                        }
-                    }
-                    Err(mpsc::TryRecvError::Empty) => (),
                 }
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    let (request, _) = audio_pending.take().expect("pending audio request");
+                    if let Some(mut request) = request {
+                        let _ = request.reject("Audio worker stopped");
+                    }
+                }
+                Err(mpsc::TryRecvError::Empty) if request.is_some() && response.expired() => {
+                    let cancelled = response.cancel();
+                    let mut request = request.take().expect("pending IPC request");
+                    if cancelled {
+                        audio_pending = None;
+                        let _ = request.reject("Audio request timed out");
+                    } else {
+                        // A settings write already started. Bound the IPC wait,
+                        // but serialize writes until the worker reports its result.
+                        let _ = request.reject(
+                            "Audio request timed out while applying settings; check status",
+                        );
+                    }
+                }
+                Err(mpsc::TryRecvError::Empty) => (),
             }
         }
         if let Ok(error) = listener_error_rx.try_recv() {
             return Err(error.context("key listener stopped"));
         }
-        // Check for IPC commands (non-blocking)
-        while let Ok(mut request) = ipc_rx.try_recv() {
+        for mut request in ipc_rx.try_iter().take(8) {
             #[cfg(any(target_os = "linux", target_os = "macos"))]
-            if audio_pending.is_some()
+            if (audio_pending.is_some() || resources.settings.busy())
                 && matches!(
                     request.command,
                     ipc::Command::Switch { .. }
@@ -161,56 +192,27 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
                 )
             {
                 let _ = request
-                    .reject("audio settings change is still in progress; retry after it completes");
+                    .reject("settings change is still in progress; retry after it completes");
                 continue;
             }
             match request.command.clone() {
                 ipc::Command::Stop => {
+                    resources.settings.cancel();
+                    if let Some((_, response)) = &audio_pending {
+                        response.cancel();
+                    }
+                    resources.player.stop();
                     let _ = request.acknowledge();
                     if benchmark && !latencies.is_empty() {
                         print_latency_summary(&latencies);
                     }
                     return Ok(());
                 }
-                ipc::Command::Switch { pack: name } => {
-                    let result = switch_pack(
-                        &mut cfg,
-                        &mut pack,
-                        &name,
-                        &sound_roots,
-                        config::Config::save,
-                    );
-                    let response = match &result {
-                        Ok(()) => request.acknowledge(),
-                        Err(error) => request.reject(format!("{error:#}")),
-                    };
-                    if let Err(error) = result {
-                        eprintln!("Failed to switch to '{name}': {error:#}");
-                    } else {
-                        eprintln!("Switched to '{name}'");
-                    }
-                    if let Err(error) = response {
-                        eprintln!("Failed to respond to switch request: {error:#}");
-                    }
-                }
-                ipc::Command::Volume { level } => {
-                    let result = set_config_volume(&mut cfg, level, config::Config::save);
-                    let response = match &result {
-                        Ok(volume) => {
-                            player.set_volume(*volume);
-                            request.acknowledge()
-                        }
-                        Err(error) => request.reject(format!("{error:#}")),
-                    };
-                    if let Err(error) = result {
-                        eprintln!("Failed to set volume: {error:#}");
-                    }
-                    if let Err(error) = response {
-                        eprintln!("Failed to respond to volume request: {error:#}");
-                    }
+                ipc::Command::Switch { .. } | ipc::Command::Volume { .. } => {
+                    resources.settings.submit(request, &cfg)?;
                 }
                 ipc::Command::Pause | ipc::Command::Resume => {
-                    player.clear();
+                    resources.player.clear();
                     playback.set_paused(matches!(request.command, ipc::Command::Pause));
                     let _ = request.acknowledge();
                 }
@@ -223,10 +225,10 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
                 }
                 ipc::Command::Audio { command } => {
                     if command == crate::audio::AudioCommand::Status {
-                        refresh_audio(&mut player, &mut playback);
-                        let _ = request.audio(player.status(playback.paused));
+                        refresh_audio(&mut resources.player, &mut playback);
+                        let _ = request.audio(resources.player.status(playback.paused));
                     } else {
-                        match player.submit(command, &cfg) {
+                        match resources.player.submit(command, &cfg) {
                             Ok(response) => audio_pending = Some((Some(request), response)),
                             Err(error) => {
                                 let _ = request.reject(format!("{error:#}"));
@@ -240,41 +242,43 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
             }
         }
 
-        // Play sounds for key events (non-blocking, drain all pending)
-        while let Ok(key_event) = key_rx.try_recv() {
+        for key_event in key_rx.try_iter().take(64) {
             if !playback.accepts(key_event.timestamp) {
                 continue;
             }
-            if let Some(samples) = pack.samples.get(key_event.key_name) {
-                if is_function_key(key_event.key_name) {
-                    player.play_with_volume(
-                        samples,
-                        pack.channels,
-                        pack.sample_rate,
-                        key_playback_volume(cfg.volume, key_event.key_name),
-                    );
-                } else {
-                    player.play(samples, pack.channels, pack.sample_rate);
-                }
+            let pack = &resources.pack;
+            let Some(samples) = pack.samples.get(key_event.key_name) else {
+                continue;
+            };
+            if is_function_key(key_event.key_name) {
+                resources.player.play_with_volume(
+                    samples,
+                    pack.channels,
+                    pack.sample_rate,
+                    key_playback_volume(cfg.volume, key_event.key_name),
+                );
+            } else {
+                resources
+                    .player
+                    .play(samples, pack.channels, pack.sample_rate);
+            }
 
-                if benchmark {
-                    let latency_us = key_event.timestamp.elapsed().as_micros() as f64;
-                    let latency_ms = latency_us / 1000.0;
-                    latencies.push(latency_ms);
-                    eprintln!(
-                        "[{}] {:.2}ms  (avg: {:.2}ms, min: {:.2}ms, max: {:.2}ms, n={})",
-                        key_event.key_name,
-                        latency_ms,
-                        latencies.iter().sum::<f64>() / latencies.len() as f64,
-                        latencies.iter().cloned().fold(f64::INFINITY, f64::min),
-                        latencies.iter().cloned().fold(f64::NEG_INFINITY, f64::max),
-                        latencies.len(),
-                    );
-                }
+            if benchmark {
+                let latency_us = key_event.timestamp.elapsed().as_micros() as f64;
+                let latency_ms = latency_us / 1000.0;
+                latencies.push(latency_ms);
+                eprintln!(
+                    "[{}] {:.2}ms  (avg: {:.2}ms, min: {:.2}ms, max: {:.2}ms, n={})",
+                    key_event.key_name,
+                    latency_ms,
+                    latencies.iter().sum::<f64>() / latencies.len() as f64,
+                    latencies.iter().cloned().fold(f64::INFINITY, f64::min),
+                    latencies.iter().cloned().fold(f64::NEG_INFINITY, f64::max),
+                    latencies.len(),
+                );
             }
         }
 
-        // Small sleep to avoid busy-spinning
         thread::sleep(std::time::Duration::from_micros(500));
     }
 }
@@ -330,49 +334,43 @@ fn print_latency_summary(latencies: &[f64]) {
     eprintln!("  p99:  {:.2}ms", p99);
 }
 
-fn switch_pack(
-    config: &mut config::Config,
-    pack: &mut soundpack::SoundPack,
-    name: &str,
-    roots: &[std::path::PathBuf],
-    persist: impl FnOnce(&config::Config) -> Result<()>,
-) -> Result<()> {
-    let path = config::resolve_sound_pack(name, roots)
-        .with_context(|| format!("sound pack '{name}' not found"))?;
-    let new_pack = soundpack::SoundPack::load(&path)?;
-    let next = config::Config {
-        sound_pack: name.to_string(),
-        volume: config.volume,
-        audio_output: config.audio_output.clone(),
-    };
-    persist(&next)?;
-    *config = next;
-    *pack = new_pack;
-    Ok(())
-}
-
-fn set_config_volume(
-    config: &mut config::Config,
-    level: f32,
-    save: impl FnOnce(&config::Config) -> Result<()>,
-) -> Result<f32> {
-    if !level.is_finite() || !(0.0..=1.0).contains(&level) {
-        bail!("Volume must be between 0.0 and 1.0");
-    }
-    let next = config::Config {
-        sound_pack: config.sound_pack.clone(),
-        volume: level,
-        audio_output: config.audio_output.clone(),
-    };
-    save(&next)?;
-    *config = next;
-    Ok(level)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::audio_request::RequestDeadline;
+    use settings::{Change, Prepared};
     use std::path::PathBuf;
+    fn switch_pack(
+        config: &mut config::Config,
+        pack: &mut Arc<soundpack::SoundPack>,
+        name: &str,
+        roots: &[PathBuf],
+        persist: impl FnOnce(&config::Config) -> Result<()>,
+    ) -> Result<()> {
+        let deadline =
+            RequestDeadline::new(std::time::Instant::now() + std::time::Duration::from_secs(120));
+        if let Prepared::Pack(next, next_pack) =
+            settings::prepare(Change::Pack(name.into()), config, roots, &deadline, persist)?
+        {
+            *config = next;
+            *pack = next_pack;
+        }
+        Ok(())
+    }
+    fn set_config_volume(
+        config: &mut config::Config,
+        level: f32,
+        persist: impl FnOnce(&config::Config) -> Result<()>,
+    ) -> Result<f32> {
+        let deadline =
+            RequestDeadline::new(std::time::Instant::now() + std::time::Duration::from_secs(120));
+        if let Prepared::Volume(next) =
+            settings::prepare(Change::Volume(level), config, &[], &deadline, persist)?
+        {
+            *config = next;
+        }
+        Ok(level)
+    }
 
     #[test]
     fn pause_and_resume_discard_old_events_without_replaying_them() {
@@ -412,7 +410,7 @@ mod tests {
             volume: 0.5,
             audio_output: Default::default(),
         };
-        let mut pack = soundpack::SoundPack::load(&roots[0].join("eg-oreo"))?;
+        let mut pack = Arc::new(soundpack::SoundPack::load(&roots[0].join("eg-oreo"))?);
         let old_channels = pack.channels;
         let old_rate = pack.sample_rate;
         let old_keys = pack
@@ -448,7 +446,7 @@ mod tests {
             volume: 0.5,
             audio_output: Default::default(),
         };
-        let mut pack = soundpack::SoundPack::load(&roots[0].join("eg-oreo"))?;
+        let mut pack = Arc::new(soundpack::SoundPack::load(&roots[0].join("eg-oreo"))?);
         let mut persisted_name = None;
 
         switch_pack(

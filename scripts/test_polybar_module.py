@@ -33,6 +33,9 @@ with path.with_suffix(".log").open("a") as log:
     log.write(" ".join(args) + "\\n")
 state = json.loads(path.read_text())
 mode = state.get("mode")
+if args == ["update", "--check", "--json"]:
+    print("error: unexpected argument '--json' found", file=sys.stderr)
+    sys.exit(2)
 if args == ["status", "--json"]:
     if mode in ("timeout", "closed-stdout", "large-stdout"):
         path.with_suffix(".pid").write_text(str(os.getpid()))
@@ -265,7 +268,7 @@ class TestPolybar(unittest.TestCase):
             with self.subTest(label=label):
                 self.configure(update_summary=summary)
                 self.assertEqual(adapter.update_label([str(self.fake)]), label)
-                self.assertEqual(self.calls(), ["update --check"])
+                self.assertEqual(self.calls(), ["update --check --json", "update --check"])
 
     def test_malformed_update_summary_and_timeout(self):
         for summary in ("", NEWER_SUMMARY.replace("0.9.0", "%{A1:untrusted:}"),
@@ -296,13 +299,13 @@ class TestPolybar(unittest.TestCase):
                 watcher.send_signal(signal.SIGUSR1)
                 self.assertEqual(label(), "Klicky 0.8.0: current (check APT availability)")
                 self.assertFalse(select.select([watcher.stdout], [], [], 0.15)[0])
-                self.assertEqual(self.calls(), ["update --check"])
+                self.assertEqual(self.calls(), ["update --check --json", "update --check"])
 
                 self.configure(status(paused=True), mode="update-failure")
                 watcher.send_signal(signal.SIGUSR1)
                 self.assertEqual(label(), "Klicky updates: checking")
                 self.assertEqual(label(), "Klicky updates: check failed")
-                self.assertEqual(self.calls(), ["update --check"])
+                self.assertEqual(self.calls(), ["update --check --json", "update --check"])
                 self.assertTrue(json.loads(self.state.read_text())["status"]["paused"])
             finally:
                 watcher.terminate()
