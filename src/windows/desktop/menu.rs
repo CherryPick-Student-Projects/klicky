@@ -149,7 +149,7 @@ fn build(snapshot: Snapshot) -> Result<Built> {
             .filter(|other| other.name == device.name)
             .count()
             > 1;
-        let mut text = menu_text(name).replace('&', "&&");
+        let mut text = menu_text(name);
         if duplicates {
             text.push_str(&format!(" ({})", index + 1));
         }
@@ -176,7 +176,7 @@ fn build(snapshot: Snapshot) -> Result<Built> {
             0,
             &format!(
                 "Output: {}",
-                menu_text(active.name.as_deref().unwrap_or(&active.id)).replace('&', "&&")
+                menu_text(active.name.as_deref().unwrap_or(&active.id))
             ),
             MF_GRAYED,
         )?;
@@ -184,7 +184,7 @@ fn build(snapshot: Snapshot) -> Result<Built> {
         output_menu.item(0, "No confirmed active output", MF_GRAYED)?;
     }
     if let Some(error) = outputs_error {
-        output_menu.item(0, &menu_text(&error).replace('&', "&&"), MF_GRAYED)?;
+        output_menu.item(0, &menu_text(&error), MF_GRAYED)?;
     }
     output_menu.item(
         REFRESH_OUTPUTS,
