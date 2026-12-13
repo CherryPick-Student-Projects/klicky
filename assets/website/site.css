@@ -395,11 +395,16 @@ details > p:last-child {
 }
 .hero-facts {
   display: flex;
-  gap: 23px;
+  gap: 12px 23px;
   flex-wrap: wrap;
   font-size: 0.78rem;
-  color: #e3cfe8;
+  color: #f3e8f7;
   margin-top: 33px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #21152fd6;
+  width: fit-content;
+  max-width: 100%;
 }
 .hero-facts span:before {
   content: "✦";
@@ -678,6 +683,12 @@ audio {
   flex-wrap: wrap;
   font-weight: 800;
   font-size: 0.85rem;
+}
+.method-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding-block: 2px;
 }
 .note {
   border-left: 3px solid var(--violet);
