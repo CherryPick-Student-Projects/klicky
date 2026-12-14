@@ -1,0 +1,71 @@
+name: Contributor credit reminder
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: contributor-credit-reminder-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  remind:
+    if: github.repository == 'Muneer320/klicky' && github.event.pull_request.base.ref == 'master'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - name: Check proposed credits without executing PR code
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          ACCOUNT_TYPE: ${{ github.event.pull_request.user.type }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CREDIT_EXEMPT: ${{ contains(github.event.pull_request.labels.*.name, 'contributor-credit-exempt') }}
+        run: |
+          set -euo pipefail
+          if [ "$ACCOUNT_TYPE" = Bot ] || [ "$CREDIT_EXEMPT" = true ]; then exit 0; fi
+          ready=false
+          for attempt in 1 2 3 4 5 6; do
+            pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")
+            if [ "$(jq -r .head.sha <<< "$pr")" != "$HEAD_SHA" ] || [ "$(jq -r .state <<< "$pr")" != open ]; then
+              echo 'PR changed or closed; skipping obsolete event.'
+              exit 0
+            fi
+            if [ "$(jq -r .mergeable <<< "$pr")" = false ]; then
+              echo 'PR has merge conflicts; recheck after resolution.'
+              exit 0
+            fi
+            if [ "$(jq -r .mergeable <<< "$pr")" = true ] &&
+               git fetch --no-tags --depth=2 origin "refs/pull/$PR_NUMBER/merge" &&
+               [ "$(git rev-parse FETCH_HEAD^2)" = "$HEAD_SHA" ] &&
+               [ "$(git rev-parse FETCH_HEAD^1)" = "$(jq -r .base.sha <<< "$pr")" ]; then
+              ready=true
+              break
+            fi
+            echo "Waiting for current merge reference (attempt $attempt/6)."
+            sleep 5
+          done
+          if [ "$ready" != true ]; then
+            echo '::error::Could not obtain a current PR merge reference; rerun the reminder.'
+            exit 1
+          fi
+          credits=$(mktemp)
+          git show FETCH_HEAD:CONTRIBUTORS.md > "$credits"
+          status=0
+          python3 -B scripts/sync-contributor-avatars.py --check-author "$PR_AUTHOR" --credits-file "$credits" || status=$?
+          if [ "$status" = 0 ]; then exit 0; fi
+          if [ "$status" != 2 ]; then exit "$status"; fi
+          marker='<!-- klicky-contributor-credit-reminder -->'
+          comments=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --jq '.[] | select(.user.login == "github-actions[bot]") | .body')
+          if grep -F "$marker" <<< "$comments" > /dev/null; then
+            exit 0
+          fi
+          printf '%s\n\nHey @%s! Thanks for contributing to Klicky!\n\nPlease append your GitHub profile and a short contribution summary to [CONTRIBUTORS.md](https://github.com/Muneer320/klicky/blob/master/CONTRIBUTORS.md) in this PR. You do not need to update the README or website; our automation handles those after merge. If you prefer not to be listed, ask a maintainer for an exception.\n' "$marker" "$PR_AUTHOR" | gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file -

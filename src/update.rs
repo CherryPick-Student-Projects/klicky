@@ -1,4 +1,6 @@
 //! Explicit update checks and handoff to the installation's existing owner.
+pub mod schedule;
+
 use std::io::{self, IsTerminal, Write};
 use std::path::Path;
 use std::process::Command;

@@ -159,7 +159,7 @@ def main() -> None:
             "dists/stable/main/binary-amd64/Packages.gz",
         ]
         missing = [
-            name for name in required_files if not (repository / name).is_file()
+            name for name in required_files if not (repository / name).is_file() or not (repository / name).stat().st_size
         ]
         if missing:
             raise RuntimeError(

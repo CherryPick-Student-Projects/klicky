@@ -4,6 +4,13 @@ Klicky uses one resident process per user session. Linux/macOS retain their Unix
 
 ## Explicit updates
 
+`src/update/schedule.rs` is a pure, inactive foundation for future automatic
+discovery: a 15-second startup gate, daily success cadence, bounded exponential
+failure retries, server cooldowns and local request coalescing. Its caller supplies
+suspend-inclusive monotonic time. Persistence, cross-process coordination, default
+preferences and native notifications are follow-up work. Nothing currently calls
+the scheduler, so checks still require an explicit action.
+
 The optional [Linux tray helper](LINUX_TRAY.md) is a separate Rust crate in `packaging/linux-tray`. It exports StatusNotifierItem/D-BusMenu through `ksni` and invokes the existing CLI asynchronously. It does not own input, audio, engine settings or engine lifetime. The default engine build and dependencies are unchanged.
 
 `src/update.rs` supplies both CLIs and the Windows tray with stable-release checks and installation-channel detection. Checks use a bounded HTTPS curl request only after an explicit action. Windows tray network work runs on the metadata worker, away from input, audio and GUI callbacks. Confirmed updates are handed to the installation owner; source and unknown copies receive manual guidance. The update command never becomes a second package manager. Explicit checks also offer schema-versioned JSON; the shared Python bar client and Omarchy validate release facts independently of display wording. Compatibility retries are limited to a CLI that explicitly rejects the JSON flag, using the remaining original deadline.
@@ -32,10 +39,16 @@ flowchart LR
 
 ## Module map
 
+The shared `quiet` module is an inactive foundation for independent manual Pause,
+session snooze and microphone quiet reasons. It takes suspend-inclusive monotonic
+time from its caller and performs no I/O. Engine gates, input invalidation, native
+clocks and user controls are follow-up work; current playback behavior is unchanged.
+
 | Module | Responsibility |
 |---|---|
 | `src/main.rs` | Thin executable entrypoint into the platform-selected library CLI |
 | `src/lib.rs` | Shared types and compile-time platform entrypoints |
+| `src/quiet.rs` | Pure session quiet reasons and bounded snooze deadlines; not yet connected to an engine |
 | `src/cli.rs` | Linux/macOS CLI dispatch |
 | `src/engine.rs` | Linux/macOS daemon lifecycle, bounded IPC/input dispatch and playback activation |
 | `src/engine/settings.rs` | One bounded Unix preparation/persistence and PCM-retention worker, cancellation and commit ownership |

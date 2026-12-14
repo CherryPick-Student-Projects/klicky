@@ -13,20 +13,32 @@ Please follow our [Code of Conduct](CODE_OF_CONDUCT.md) in issues, pull requests
 
 ## Before starting
 
-Open an issue before changing any of these areas:
+Before implementing any change, including a small fix, documentation update or
+test, find the issue that covers it. Reuse the existing issue when the scope
+matches. If none does, open a focused issue first. Follow the issue's claim and
+assignment instructions, coordinate planned or reserved work there, and link the
+issue in your pull request.
 
-- Public CLI commands or configuration keys
-- Sound-pack format
-- Input permissions
-- Audio engine or buffer policy
-- Platform support claims
-- Production dependencies
+All repository changes must be developed on a feature branch and submitted through a pull request to `master`. Do not commit directly to `master`; wait for the relevant CI and validation checks to pass before merging. The generated-avatar job below is a narrowly scoped automation exception, still subject to branch protection.
 
-Straightforward bug fixes, documentation corrections, and narrowly scoped tests can go directly to a pull request.
+## Contributor credit
 
-All repository changes must be developed on a feature branch and submitted through a pull request to `master`. Do not commit directly to `master`; wait for the relevant CI and validation checks to pass before merging.
+For your first contribution, append your name or GitHub handle, profile link and a short contribution summary to the table in [CONTRIBUTORS.md](CONTRIBUTORS.md). You can include this in the same PR as your work; the credit ships when the PR merges. Copy an existing row and replace the handle in its profile and history links. Keep one row per person and leave existing entries in place.
+
+The required contributor policy check fails if your GitHub account is missing from the proposed contributor table. Add your entry in the same PR; existing contributors pass without a reminder. GitHub bots are exempt. If you prefer not to be listed, ask a maintainer for the `contributor-credit-exempt` PR label.
+
+For later contributions, expand your existing summary only when you contribute in a new area or need to correct it. Use the existing full merged-PR and commit-history links instead of listing every PR manually. For completed work outside Git, such as testing, design or sound recordings, link the relevant issue, discussion or artifact so the credit can be reviewed too.
+
+Only maintain your entry in CONTRIBUTORS.md. After maintainers complete the linked setup, the dedicated avatar workflow updates the README and website portraits automatically after merge; do not regenerate or edit those sections in your PR. Written credits without a GitHub profile remain welcome. Maintainers can find setup and recovery details in [Contributor-avatar automation](docs/CONTRIBUTOR_AVATARS.md).
+
+Please keep credits factual and limited to the work being contributed. You can request a correction or removal through a documentation PR or Discussion. Maintainers review credits alongside the rest of the contribution.
 
 ## Contribution board
+
+The pinned [contributor tracker](https://github.com/Muneer320/klicky/issues/396)
+lists open tasks, descriptions, labels, assignments and pull requests. Its generated
+section refreshes when issue or PR metadata changes; discussion and claims stay
+on the individual issues.
 
 Use the [contribution board](https://github.com/users/Muneer320/projects/1) to
 find available work and check its current status. Keep discussion on the original

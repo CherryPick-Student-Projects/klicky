@@ -1,0 +1,138 @@
+name: Contributor avatars
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - CONTRIBUTORS.md
+      - README.md
+      - packaging/apt/index.html
+      - scripts/sync-contributor-avatars.py
+      - scripts/test_contributor_avatars.py
+      - .github/workflows/contributor-avatars.yml
+  # Always report the required read-only gate, including unrelated PRs.
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: contributor-avatar-${{ github.event.pull_request.number || 'sync' }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Contributor avatar policy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: python3 -B -m unittest discover -s scripts -p test_contributor_avatars.py
+      - name: Require contributor credit
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          ACCOUNT_TYPE: ${{ github.event.pull_request.user.type }}
+          CREDIT_EXEMPT: ${{ contains(github.event.pull_request.labels.*.name, 'contributor-credit-exempt') }}
+        run: |
+          if [ "$ACCOUNT_TYPE" = Bot ] || [ "$CREDIT_EXEMPT" = true ]; then exit 0; fi
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          trusted=$(mktemp -d)
+          git show "$BASE_SHA:scripts/sync-contributor-avatars.py" > "$trusted/checker.py"
+          python3 -I -B - "$trusted/checker.py" <<'PY'
+          import os
+          import runpy
+          import subprocess
+          import sys
+
+          checker = runpy.run_path(sys.argv[1])
+          credits = subprocess.check_output(
+              ["git", "show", "HEAD:CONTRIBUTORS.md"], text=True, encoding="utf-8")
+          if os.environ["PR_AUTHOR"].lower() not in {
+              name.lower() for name in checker["profiles"](credits)
+          }:
+              sys.exit("Add your own entry to CONTRIBUTORS.md; see CONTRIBUTING.md#contributor-credit.")
+          PY
+      - name: Reject manual avatar edits, allow credit-only PRs
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          python3 -B scripts/sync-contributor-avatars.py --check-pr "$BASE_SHA"
+  sync:
+    if: >-
+      github.repository == 'Muneer320/klicky' &&
+      github.ref == 'refs/heads/master' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      github.actor != vars.KLICKY_AVATAR_BOT_LOGIN
+    needs: test
+    environment: contributor-avatars
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check dedicated App configuration
+        env:
+          CLIENT_ID: ${{ vars.KLICKY_AVATAR_APP_CLIENT_ID }}
+          BOT_LOGIN: ${{ vars.KLICKY_AVATAR_BOT_LOGIN }}
+        run: |
+          test -n "$CLIENT_ID" && test -n "$BOT_LOGIN" || {
+            echo '::error::Configure the dedicated contributor-avatar App and protected environment; see docs/CONTRIBUTOR_AVATARS.md.'
+            exit 1
+          }
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app-token
+        with:
+          client-id: ${{ vars.KLICKY_AVATAR_APP_CLIENT_ID }}
+          private-key: ${{ secrets.KLICKY_AVATAR_APP_PRIVATE_KEY }}
+          owner: Muneer320
+          repositories: klicky
+          permission-contents: write
+      - uses: actions/checkout@v7
+        with:
+          ref: master
+          token: ${{ steps.app-token.outputs.token }}
+      - name: Commit generated avatar sections
+        shell: bash
+        env:
+          BOT_LOGIN: ${{ vars.KLICKY_AVATAR_BOT_LOGIN }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$BOT_LOGIN" = "${APP_SLUG}[bot]" || {
+            echo '::error::Configured avatar bot does not match the dedicated App.'
+            exit 1
+          }
+          git config user.name "$BOT_LOGIN"
+          bot_id=$(gh api "users/$BOT_LOGIN" --jq .id)
+          git config user.email "${bot_id}+${BOT_LOGIN}@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            git fetch origin master
+            git checkout --detach FETCH_HEAD
+            base=$(git rev-parse HEAD)
+            python3 -B scripts/sync-contributor-avatars.py
+            python3 -B scripts/sync-contributor-avatars.py --check
+            if git diff --quiet -- README.md packaging/apt/index.html; then
+              echo 'Avatars already synchronized.'
+              exit 0
+            fi
+            git add -- README.md packaging/apt/index.html
+            git commit -m 'docs: synchronize contributor avatars'
+            python3 -B scripts/sync-contributor-avatars.py --verify-generated "$base"
+            if git push origin HEAD:refs/heads/master; then
+              exit 0
+            fi
+            git fetch origin master
+            if [ "$(git rev-parse FETCH_HEAD)" = "$base" ]; then
+              echo '::error::Avatar push rejected. Check the dedicated App installation, Contents permission and PR/status-check ruleset exception; see docs/CONTRIBUTOR_AVATARS.md. No force push was attempted.'
+              exit 1
+            fi
+            echo "Master advanced; regenerating from its latest credits (attempt $attempt/3)."
+          done
+          echo '::error::Master kept advancing; rerun this workflow. No remote history was overwritten.'
+          exit 1

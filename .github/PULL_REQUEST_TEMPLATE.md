@@ -10,20 +10,17 @@ Explain the implementation and important tradeoffs.
 
 ## Related issues
 
-<!-- Link the original issue URL and any related pull requests.
+<!-- Link the issue used to coordinate this change and any related pull requests.
 Use "Related to" for work that is not complete upstream yet. -->
 
 ## Verification
 
-List the commands and hardware checks you ran.
-
-```text
-cargo fmt --check
-cargo check --all-targets
-cargo test
-cargo clippy --all-targets --all-features -- -D warnings
-cargo build --release
-```
+List the applicable commands, verification journeys, platforms and results.
+Explain any checks that were blocked, skipped or did not apply. Use the
+[verification guide](https://github.com/Muneer320/klicky/blob/master/AGENTS.md#verify-the-changed-behavior-then-stop) to select local
+checks for the affected component, including the separate manifest for Linux
+tray changes. Describe any remaining native desktop or physical hardware checks.
+Required CI still applies.
 
 ## UI evidence (when applicable)
 
@@ -36,7 +33,7 @@ For changes without UI impact, this section may be omitted. -->
 ## Checklist
 
 - [ ] The change is focused and contains no unrelated cleanup.
-- [ ] Formatting, check, tests, Clippy, and release build pass.
+- [ ] Applicable local checks and their results are documented above.
 - [ ] New behavior has focused tests where useful.
 - [ ] User-visible behavior is documented.
 - [ ] UI changes include screenshots or a short recording in the description (not applicable to changes without UI impact).

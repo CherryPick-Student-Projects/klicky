@@ -62,6 +62,24 @@ python3 scripts/export-omarchy-plugin.py /tmp/klicky-bar-export
 
 The destination must not already exist. `SOURCE.json` records the core source commit and file hashes. Exporting does not publish or install anything. Publication and marketplace submission require a reviewed candidate and matching engine release.
 
+### Automated controller tests
+
+The **Omarchy controller behavior** CI job runs all three controller fixtures
+with real Quickshell from a dated Arch Linux Archive snapshot in a disposable
+container. The fixture CLI and state use temporary paths, and Qt runs offscreen
+with isolated home and XDG directories. On a compatible Arch/Omarchy system
+with Quickshell on your PATH, run the same cases from the repository root:
+
+```sh
+python3 -B -m unittest -v scripts.test_omarchy_controller
+```
+
+Without Quickshell, local discovery skips these tests. The CI job requires the
+runtime and reports each result. The separate **Omarchy plugin export** job
+checks QML syntax and candidate packaging. Real popup, terminal and desktop
+session qualification still follows the checklist below and
+[#401](https://github.com/Muneer320/klicky/issues/401).
+
 ### Local Omarchy validation
 
 On the Omarchy desktop, build/install the matching engine from the same reviewed core checkout first, then confirm that `klicky status --json` returns `schema_version: 1`. Back up `~/.config/omarchy/shell.json` before testing. Export into a new directory and validate it:

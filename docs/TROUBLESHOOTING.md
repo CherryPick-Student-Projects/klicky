@@ -12,7 +12,7 @@ Start with `klicky status`. On Linux and macOS, the playback line shows whether 
 | Volume is **0** | Raise it to a low audible level. If Klicky is also paused, resume separately. [Volume and Pause](CLI.md#common-commands) |
 | The engine is stopped or playback is unknown | If the engine is stopped, use `klicky service start` for this session. For `playback: unknown` or an unresponsive process, check `klicky service status` and the platform steps below before trying to start it again. [Service commands](CLI.md#common-commands) |
 | Klicky is running, unpaused and above zero, but the output is unavailable | Check the intended device in the system sound settings. On a build with `klicky audio status`, check the requested output and its availability. If a remembered device is missing, reconnect it or choose an available output. **Retry audio** preserves Pause on these builds. [Output support by platform](CLI.md#audio-output-controls) |
-| The tray icon, menu or bar item is missing | Check `klicky status` first. If the engine is running, check for a hidden icon or reopen the configured helper. See [Windows](WINDOWS.md#everyday-controls), [macOS](#macos), [Omarchy](OMARCHY.md#troubleshooting) or [Linux tray compatibility](LINUX_TRAY.md#desktop-compatibility-and-qualification). |
+| The tray icon, menu or bar item is missing | Check `klicky status` first. If the engine is running, check for a hidden icon or reopen the configured helper. See [Windows](WINDOWS.md#everyday-controls), [macOS](#macos), [Omarchy](OMARCHY.md#troubleshooting) or [Linux tray compatibility](LINUX_TRAY.md#desktop-compatibility-and-qualification), including [GNOME extension checks](LINUX_TRAY.md#gnome-shell). |
 
 **Resume** clears manual Pause. **Start/Stop** controls the engine for this session. **Quit** in the macOS menu or optional Linux tray closes the helper and leaves the engine running. **Quit** in the Windows tray exits Klicky. Login startup controls what launches at sign-in. Use Start/Stop for the current session instead of `service enable` or `service disable`, which also change startup.
 
@@ -141,6 +141,25 @@ Use another Terminal for `~/.local/bin/klicky stop`, then `~/.local/bin/klicky s
 </details>
 
 ## Linux
+
+### GNOME tray icon or menu is missing
+
+First separate the tray controller from the audio engine:
+
+```sh
+klicky status
+pgrep -a klicky-tray
+gnome-extensions list
+gnome-shell --version
+```
+
+- If `klicky status` reports the engine stopped, start it for this session with `klicky service start`. A missing icon does not itself mean the engine stopped.
+- If `klicky-tray` is absent, launch **Klicky controls** from the application menu if installed. To install the optional helper, follow the [Linux tray guide](LINUX_TRAY.md#build-and-install), then launch it from that menu; installation does not start it. For a visible terminal session, run the installed helper directly: `~/.local/bin/klicky-tray --cli "/absolute/path/to/klicky"` (replace the CLI path with the executable used by your installation).
+- If the helper is running but its icon is absent, check whether the GNOME session has an enabled, compatible **AppIndicator and KStatusNotifierItem Support** extension. Your distribution may already package or enable one; check its GNOME integration documentation before installing anything.
+- If the extension is missing, disabled or marked incompatible, follow your distribution's supported extension installation/update instructions only if you choose to. Compare its supported GNOME versions with `gnome-shell --version`, then sign out and back in if the extension requires a session restart.
+- If the icon appears but the menu does not open or actions do not update, stop only the existing tray helper before relaunching it in a terminal. If the menu works, choose **Quit tray helper (keep playback)**. If it does not, stop the helper process for your user with `pkill -TERM -x klicky-tray`, then confirm it has exited with `pgrep -a klicky-tray` (no output means it is stopped). This does not stop the engine or change its login-startup preference. Now run the direct-run command above and inspect its output. The application-menu launcher uses `Terminal=false`, so it does not show terminal output. Check the engine separately with `klicky status`; a visible icon is not proof that the engine is responsive.
+
+Do not install a GNOME extension or rewrite GNOME settings as an automatic troubleshooting step. The shared helper has not been qualified on every GNOME release or extension version. See the [GNOME validation checklist](LINUX_TRAY.md#gnome-shell) and report the distribution, GNOME Shell version, session type, extension/version and helper version when asking for support.
 
 <details>
 <summary><strong>No input or sound</strong></summary>

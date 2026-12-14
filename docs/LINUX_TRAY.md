@@ -86,7 +86,32 @@ Removal removes only unchanged files recorded by this installer from their activ
 
 ## Desktop compatibility and qualification
 
-KDE Plasma and LXQt provide compatible tray hosts. GNOME Shell needs a separately installed, compatible AppIndicator/StatusNotifier extension; GNOME setup is tracked in [#204](https://github.com/Muneer320/klicky/issues/204). This change does not ship an extension. Bare i3 or another bar needs an SNI host or a separate CLI-based adapter.
+KDE Plasma and LXQt provide compatible tray hosts. GNOME Shell can use the same helper when a compatible AppIndicator/StatusNotifier extension is enabled for the installed GNOME Shell version. Klicky does not bundle, install, enable or configure that extension. See [GNOME setup and validation](#gnome-shell) before relying on the icon. Bare i3 or another bar needs an SNI host or a separate CLI-based adapter.
+
+### GNOME Shell
+
+The shared helper registers a standard StatusNotifierItem and D-BusMenu; it does not add a GNOME Shell extension. GNOME Shell may therefore run Klicky normally while showing no tray icon until a compatible AppIndicator/StatusNotifier extension is available and enabled.
+
+1. Check whether your distribution already provides tray integration. Review its GNOME desktop packages and extension settings, or inspect the installed extensions with:
+   `gnome-extensions list`
+   Use `gnome-extensions info EXTENSION_UUID` to inspect the selected extension's state and version.
+2. Look for **AppIndicator and KStatusNotifierItem Support** (often packaged under a distribution-specific name). Check the extension release information or its installed `metadata.json` `shell-version` field against the version shown by **Settings → About** or `gnome-shell --version`. For an installed extension, inspect the `metadata.json` belonging to its UUID (commonly under `~/.local/share/gnome-shell/extensions/UUID/` or `/usr/share/gnome-shell/extensions/UUID/`); for example, `sed -n '/"shell-version"/,/]/p' /path/to/metadata.json` displays the declared supported versions.
+3. If it is missing or disabled, use your distribution's documented package/extension route or the GNOME Extensions website only if you choose to install it. Do not run an installer command copied from another distribution, and do not change GNOME settings or install an extension without your approval.
+4. Sign out and back in, or restart the GNOME Shell session using the method supported by your session. Then open **Klicky controls** and check the menu.
+
+If your distribution already enables a compatible extension, no additional extension installation should be necessary. A listed extension is not proof that it is enabled or compatible: use `gnome-extensions info EXTENSION_UUID` to inspect its state and installed version, then check its release information or `metadata.json` `shell-version` field for compatibility with the running GNOME Shell release. If you choose to enable an already-installed extension, use your distribution's supported settings UI or run `gnome-extensions enable EXTENSION_UUID` after checking the UUID. If the extension is incompatible, update it through the distribution-supported route or use another supported tray host; Klicky does not provide a GNOME-specific extension fallback.
+
+#### GNOME validation record
+
+A real-session qualification must record the distribution and release, GNOME Shell version, Wayland/X11 session type, extension name/version and how it was installed. In that session, verify:
+
+- Menu opens and all playback, Pause/Resume, volume and sound-pack actions update their displayed state.
+- **Start playback at login** changes only the engine startup preference. Separately, the optional helper autostart entry launches the controller at sign-in when explicitly installed; removal clears only that helper-owned entry.
+- Keyboard navigation reaches every action and submenu; labels, focus and checked/disabled states remain readable in both light and dark themes.
+- The icon and menu recover after the supported shell/session restart. Confirm whether a hidden icon, disabled extension or stopped helper caused any initial absence.
+- Removal leaves the engine, its settings and unrelated GNOME extensions/settings intact.
+
+Protocol tests, Xvfb and Omarchy/Hyprland sessions do not establish GNOME compatibility. Until a named GNOME session and extension version have been recorded, treat GNOME rendering, keyboard access, restart recovery and login startup as unqualified.
 
 Use `klicky-tray --help` for direct-run options. An absent tray host fails with guidance by default; `--wait-for-tray` stays available until a host appears. If a host disappears after registration, the helper waits for it to return while playback remains unchanged. Direct runs include the Klicky logo as embedded pixmaps; the installer also supplies an absolute PNG path. `--icon NAME_OR_PATH` keeps an explicit theme-name or image-path override, with embedded artwork available to hosts as a fallback. Menu rendering and icon-name preference can vary by tray host.
 
