@@ -31,16 +31,34 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -B -m unittest discover -s scripts -p test_contributor_avatars.py
+      - name: Select trusted avatar policy base
+        if: github.event_name == 'pull_request'
+        id: policy-base
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          policy_base="$BASE_SHA"
+          if ! git cat-file -e "$BASE_SHA:scripts/sync-contributor-avatars.py"; then
+            # Bootstrap only the known student-fork base that predates this policy.
+            if [ "$GITHUB_REPOSITORY" != CherryPick-Student-Projects/klicky ] ||
+               [ "$BASE_SHA" != a64a873a2e536b56fa99e4ed40ad43754efa90a0 ]; then
+              echo 'Trusted avatar policy is missing from the PR base.' >&2
+              exit 1
+            fi
+            policy_base=14e53e7ef2a85283f8f9fa0101a138b4b86990b4
+            git fetch --no-tags --depth=1 https://github.com/Muneer320/klicky.git "$policy_base"
+          fi
+          printf 'sha=%s\n' "$policy_base" >> "$GITHUB_OUTPUT"
       - name: Require contributor credit
         if: github.event_name == 'pull_request'
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ steps.policy-base.outputs.sha }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
           ACCOUNT_TYPE: ${{ github.event.pull_request.user.type }}
           CREDIT_EXEMPT: ${{ contains(github.event.pull_request.labels.*.name, 'contributor-credit-exempt') }}
         run: |
           if [ "$ACCOUNT_TYPE" = Bot ] || [ "$CREDIT_EXEMPT" = true ]; then exit 0; fi
-          git fetch --no-tags --depth=1 origin "$BASE_SHA"
           trusted=$(mktemp -d)
           git show "$BASE_SHA:scripts/sync-contributor-avatars.py" > "$trusted/checker.py"
           python3 -I -B - "$trusted/checker.py" <<'PY'
@@ -60,9 +78,8 @@ jobs:
       - name: Reject manual avatar edits, allow credit-only PRs
         if: github.event_name == 'pull_request'
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ steps.policy-base.outputs.sha }}
         run: |
-          git fetch --no-tags --depth=1 origin "$BASE_SHA"
           python3 -B scripts/sync-contributor-avatars.py --check-pr "$BASE_SHA"
   sync:
     if: >-
