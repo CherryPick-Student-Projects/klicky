@@ -72,6 +72,31 @@ jobs:
           if-no-files-found: error
           retention-days: ${{ github.event_name == 'pull_request' && 3 || 14 }}
 
+  omarchy-controller:
+    needs: scope
+    if: needs.scope.outputs.omarchy != 'false'
+    name: Omarchy controller behavior
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run the offscreen controller fixtures in Arch Linux
+        run: |
+          docker run --rm \
+            --mount "type=bind,source=$GITHUB_WORKSPACE,target=/work,readonly" \
+            --workdir /work \
+            archlinux@sha256:0324bd70c1c4b19f8fbaf4e3e288445ca85fda2b511567e8696e6c395e6c6917 \
+            bash -euc '
+              printf "%s\n" "Server = https://archive.archlinux.org/repos/2026/12/12/\$repo/os/\$arch" > /etc/pacman.d/mirrorlist
+              pacman -Syu --noconfirm --needed python quickshell
+              command -v quickshell || { echo "Quickshell is required for the controller tests." >&2; exit 1; }
+              pacman -Q quickshell
+              sandbox=$(mktemp -d)
+              export HOME="$sandbox/home" XDG_CONFIG_HOME="$sandbox/config" XDG_CACHE_HOME="$sandbox/cache" XDG_DATA_HOME="$sandbox/data" XDG_STATE_HOME="$sandbox/state"
+              mkdir -p "$HOME"
+              python -B -m unittest -v scripts.test_omarchy_controller
+            '
+
   macos-installation:
     needs: scope
     if: needs.scope.outputs.macos_lifecycle != 'false'
@@ -156,9 +181,9 @@ jobs:
         run: test "$SCOPE_RESULT" = success
       - uses: actions/checkout@v7
         if: matrix.os == 'ubuntu-latest' || needs.scope.outputs.native == 'true'
-      - name: Install shell linter
+      - name: Install shell linters
         if: matrix.os == 'ubuntu-latest'
-        run: sudo apt-get update && sudo apt-get install -y shellcheck
+        run: sudo apt-get update && sudo apt-get install -y shellcheck fish
       - name: Install Linux dependencies
         if: matrix.os == 'ubuntu-latest' && needs.scope.outputs.native == 'true'
         run: sudo apt-get install -y libasound2-dev libpulse-dev
@@ -177,7 +202,7 @@ jobs:
         run: |
           python3 scripts/check-docs.py
           python3 -B scripts/sync-bar-clients.py --check
-          python3 -B -m unittest scripts/test_check_docs.py scripts/test_ci_scope.py scripts/test_helper_icons.py scripts/test_omarchy_controller.py
+          python3 -B -m unittest scripts/test_check_docs.py scripts/test_ci_scope.py scripts/test_helper_icons.py scripts/test_omarchy_controller.py scripts/test_website_assets.py
       - uses: actions/setup-node@v6
         if: matrix.os == 'ubuntu-latest' && contains(needs.scope.outputs.codeql, 'javascript-typescript')
         with:
@@ -188,6 +213,13 @@ jobs:
         run: |
           npm ci
           npm run lint
+      - name: Verify website browser rendering
+        if: matrix.os == 'ubuntu-latest' && (contains(needs.scope.outputs.codeql, 'javascript-typescript') || needs.scope.outputs.packages == 'true')
+        run: |
+          python3 -m venv "$RUNNER_TEMP/website-venv"
+          "$RUNNER_TEMP/website-venv/bin/pip" install playwright
+          "$RUNNER_TEMP/website-venv/bin/playwright" install --with-deps chromium
+          "$RUNNER_TEMP/website-venv/bin/python" scripts/check-website.py
       - name: Check Linux installer lifecycle
         if: matrix.os == 'ubuntu-latest'
         run: python3 -B -m unittest scripts/test_install_lifecycle.py
@@ -205,6 +237,7 @@ jobs:
         run: |
           for script in scripts/*.sh packaging/omarchy-bar/*.sh src/update/*.sh; do bash -n "$script"; done
           shellcheck scripts/*.sh packaging/omarchy-bar/*.sh src/update/*.sh
+          fish -n packaging/completions/klicky.fish
       - name: Check macOS menu bar helper
         if: matrix.os == 'macos-latest' && needs.scope.outputs.native == 'true'
         run: |

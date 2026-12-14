@@ -4,6 +4,43 @@
 
 Use `klicky --help` or `klicky help COMMAND` to inspect the build you installed. Pick the command you need; you do not need to run every example.
 
+## Fish shell completions
+
+Linux and macOS users can optionally copy the static completion file from a
+Klicky source checkout into Fish's per-user completion directory. From the
+checkout root, run these commands in Fish:
+
+```fish
+mkdir -p ~/.config/fish/completions
+cp packaging/completions/klicky.fish ~/.config/fish/completions/klicky.fish
+```
+
+If you set `XDG_CONFIG_HOME`, use `$XDG_CONFIG_HOME/fish/completions` instead.
+Fish loads the file automatically when you complete `klicky`. For a one-session
+preview without installing it, run `source packaging/completions/klicky.fish`.
+Try `klicky au<Tab>` and `klicky service autostart <Tab>`.
+
+Completions offer the Unix commands, nested commands and their flags. They do not
+run Klicky, discover devices, read your packs, change settings or contact the
+network. Type pack names, volume values and device IDs yourself. Windows uses a
+different CLI and is not covered by this file.
+The file checks the OS once when loaded: backend suggestions are `pulse-audio`
+on Linux (including PipeWire's PulseAudio interface) and `core-audio` on macOS.
+
+To remove the installed copy, run
+`rm ~/.config/fish/completions/klicky.fish` (adjust for `XDG_CONFIG_HOME` if set),
+then start a new Fish session. No application or shell-startup file is changed.
+Refresh the copy after upgrading Klicky. Contributors changing `src/cli.rs` or
+`AudioCommand` in `src/audio.rs` should update the static command tree and check:
+
+```fish
+fish -n packaging/completions/klicky.fish
+source packaging/completions/klicky.fish
+complete -C 'klicky audio '
+complete -C 'klicky audio select --backend '
+complete -C 'klicky service autostart '
+```
+
 ## Which build do you have?
 
 The examples describe [v0.9.0](https://github.com/Muneer320/klicky/releases/tag/v0.9.0). Run `klicky --version` to check your installed build, and `klicky help COMMAND` to check its options. Older releases can expose fewer commands. [Release notes](https://github.com/Muneer320/klicky/releases/tag/v0.9.0) record the platform qualification and remaining limits.

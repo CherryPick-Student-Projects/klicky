@@ -66,6 +66,37 @@ Enable registers the Store startup task or sibling desktop shortcut and starts t
 
 The installer rechecks the user PATH before writing or deleting it. If the text, registry type, or existence changed while it prepared the update, it leaves PATH alone and reports a warning. Windows does not provide an atomic compare-and-write for this registry value. An edit made between the final check and the write can still be overwritten. The readback only verifies what was stored immediately after the write.
 
+### Optional Pause and Resume keyboard shortcuts
+
+With Klicky running, Windows shortcuts can send the same `pause` and `resume`
+commands as the [CLI](CLI.md). A console window may briefly appear when you
+trigger either shortcut. First find the full path to `klicky.exe`:
+
+| Installation | Where to find the executable |
+| --- | --- |
+| Standalone installer | Open `%LOCALAPPDATA%\Programs\Klicky` in File Explorer. |
+| Portable ZIP | Use `klicky.exe` from the folder where you extracted the ZIP. |
+| Scoop | Run `(Get-Command klicky.exe -CommandType Application -All).Source` in PowerShell. Use the Scoop shim path if multiple installs are listed. |
+| Microsoft Store | Run the same command and use the enabled alias under `%LOCALAPPDATA%\Microsoft\WindowsApps`. If it is missing, look for Klicky under **Settings → Apps → Advanced app settings → App execution aliases**. |
+
+1. On your desktop, right-click and choose **New → Shortcut**. In the location
+   field, enter the full executable path in quotes, followed by a space and
+   `pause`. For example:
+
+   ```text
+   "C:\Program Files\My Portable Apps\Klicky\klicky.exe" pause
+   ```
+
+2. Name it **Pause Klicky**. Make another shortcut with the same path and
+   `resume` instead of `pause`, then name it **Resume Klicky**.
+3. In each shortcut's **Properties → Shortcut** tab, select **Shortcut key**
+   and choose a different unused combination. Windows may add modifiers such
+   as Ctrl+Alt. Check the displayed combination against your Windows and app
+   shortcuts before saving. Keep the shortcuts on your desktop, and verify
+   each action by checking the tray state while Klicky is running.
+4. To remove a binding, clear **Shortcut key** in Properties or delete its
+   shortcut file. This leaves Klicky and its settings in place.
+
 ## Choose where Klicky plays
 
 The output picker is available from v0.8.0.

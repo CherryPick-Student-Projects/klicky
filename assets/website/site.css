@@ -508,6 +508,74 @@ details > p:last-child {
   max-width: 480px;
   margin-bottom: 0;
 }
+.contributor-window {
+  --edge-fade: clamp(48px, 10vw, 120px);
+  overflow-x: auto;
+  margin-bottom: 24px;
+}
+.contributor-track {
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  justify-content: center;
+}
+.contributor-faces {
+  display: flex;
+  flex: none;
+  gap: 14px;
+  padding: 8px 7px;
+  margin: 0;
+  list-style: none;
+}
+.contributor-faces a {
+  display: block;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  background: var(--surface);
+  box-shadow: 0 3px 0 var(--line);
+}
+.contributor-faces img {
+  display: block;
+  width: 56px;
+  height: 56px;
+  border-radius: 11px;
+}
+.contributor-faces[aria-hidden] {
+  display: none;
+}
+.contributor-window.is-overflowing {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--edge-fade), #000 calc(100% - var(--edge-fade)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--edge-fade), #000 calc(100% - var(--edge-fade)), transparent);
+}
+.is-overflowing .contributor-track {
+  animation: contributor-drift 65s linear infinite;
+}
+.is-overflowing .contributor-faces[aria-hidden] {
+  display: flex;
+}
+.contributor-window:hover .contributor-track {
+  animation-play-state: paused;
+}
+.contributor-window:has(a:focus-visible) {
+  overflow-x: auto;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.contributor-window:has(a:focus-visible) .contributor-track {
+  animation: none;
+}
+.contributor-window:has(a:focus-visible) .contributor-faces[aria-hidden] {
+  display: none;
+}
+@keyframes contributor-drift {
+  to { transform: translateX(-50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .contributor-window.is-overflowing { overflow-x: auto; }
+  .is-overflowing .contributor-faces[aria-hidden] { display: none; }
+}
 .sound-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -556,6 +624,22 @@ details > p:last-child {
   color: #d9b9eb;
   margin-bottom: 12px;
   font-size: 0.72rem;
+}
+.listen-command {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.listen-command code {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.listen-command .copy {
+  position: static;
+  flex: none;
 }
 audio {
   display: block;

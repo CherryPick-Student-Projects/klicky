@@ -23,6 +23,7 @@ mod media_keys;
 mod native_sink;
 mod playback;
 mod player;
+pub mod quiet;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod service;
 mod soundpack;

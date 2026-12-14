@@ -22,7 +22,7 @@ I expanded it to Linux and Windows, with help from contributors. The main additi
 - Wayland and X11 independence
 - Linux media-key mapping
 - Platform-scoped dependencies
-- A persistent Rodio 0.22 mixer
+- A persistent audio mixer using Rodio
 - Configurable low-latency buffer fallbacks
 - Capped per-key loudness normalization
 - Linux udev and systemd integration

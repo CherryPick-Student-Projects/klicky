@@ -280,7 +280,7 @@ Without systemd/udev, provide keyboard-device access and use your session's star
 
 ## Uninstall
 
-Choose the method you installed with. The download-helper commands stop Klicky, disable its login startup and remove the app plus its installed menu/tray/bar controls. **These helpers keep settings and custom packs by default.**
+Choose the method you installed with. The download-helper commands stop Klicky, disable its login startup and remove the engine and its bundled desktop controls. If you installed the optional source-built Linux tray, [remove it separately](LINUX_TRAY.md#login-startup-upgrade-and-removal). **These helpers keep settings and custom packs by default.**
 
 Installed through Microsoft Store? Follow [Store removal](#microsoft-store); it clears package-private data. For Homebrew or Scoop, use [package-manager removal](#package-manager-removal).
 

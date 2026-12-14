@@ -72,3 +72,36 @@ Start Klicky normally before the controlled sequence; record physical Space pres
 `--baseline baseline-analysis.json` compares matching route/recording/timing-map/volume/reference identities and includes both acquisitions' uncertainty when evaluating the 5 ms p95 regression limit. Matching labels alone do not establish matched hardware; inspect provenance. Microphone processing and acoustic actuation offsets remain limitations even on a dual-boot machine.
 
 Hosted CI checks compilation and tool behavior. It has no physical keyboard/audio qualification role. Recordings, calibration files, local review artifacts and machine-specific results must not be committed or automatically published.
+
+## Windows sign-in readiness comparison
+
+The read-only [login collector](login-readiness.ps1) polls the standalone Klicky CLI for verified engine readiness. It neither launches the desktop nor changes Windows startup entries. Arrange real sign-out/sign-in sessions with the maintainer before collecting trials. Use the same passive collector launch mechanism and settings for both startup routes.
+
+From PowerShell 7 in the current user's interactive Windows session, create a trial directory under your local app data before running the collector:
+
+```powershell
+$trialDirectory = Join-Path $env:LOCALAPPDATA 'KlickyResearch/login-trials'
+New-Item -ItemType Directory -Path $trialDirectory -Force | Out-Null
+pwsh -NoProfile -File tools/windows-qualification/login-readiness.ps1 `
+  -Executable 'C:\Path\To\Klicky\klicky.exe' -Route shortcut -Condition idle `
+  -Output (Join-Path $trialDirectory 'shortcut-idle-01.json')
+```
+
+- Alternate routes on the same machine, with at least five sign-ins per route and load condition. Use one startup route per trial and the same release binaries, output device, configuration and non-admin account. Record the load recipe and whether the machine was plugged in. A task trial requires a separately approved temporary, current-user, interactive, least-privilege task. Confirm its exact cleanup and preserve the original startup and approval state.
+- If you have an independently recorded sign-in timestamp, supply it with `-SignInTime` and record its source and precision with the trial notes. Otherwise, report Explorer-relative timings explicitly. Exclude or flag ambiguous Explorer instances and Explorer restarts. The collector startup time is also recorded so late observation can be identified.
+- Compare the first witnessed desktop start, first responsive diagnostics, and first `ready` reply. A prior verified non-ready request start and the first ready response bound when the collector could establish readiness. Without that earlier observation, the result has an upper endpoint only. Report missing or timed-out trials and use timing ranges or medians with their sample counts. A zero duplicate observation does not prove no brief overlap happened between polls.
+- Verify the tray icon and audible output separately. The collector also timestamps its first observation of the Windows Audio service running. That, a diagnostics reply, and the engine ready state cannot prove audible playback. Keep the raw trial files and machine details local. Share aggregate results and limitations before proposing any behavior change or default.
+
+### Summarize local trials
+
+Keep one matched set per directory with only collector JSON files. Separate battery and AC runs, machines, settings and load recipes manually. From the repository root with Python 3.11 or newer, run:
+
+```powershell
+python -B tools/windows-qualification/compare_login.py $trialDirectory --baseline sign_in_utc
+```
+
+Use `--baseline explorer_started_utc` for an explicitly Explorer-relative report. A desktop or collector that started before Explorer needs an independent sign-in baseline. The [reporter](compare_login.py) rejects missing or repeated baseline timestamps and mixed Windows versions, binary hashes, polling intervals or observation durations. Review trial notes for matching conditions and missing sessions. Files alone cannot establish these.
+
+The four groups show counts, median and range in seconds for each observed event. Compare `ready` (first observed ready reply) alongside `collector` (collector start), `not_ready_by_end` and `upper_only`. The `bound_width` measures the interval from a prior verified non-ready request to the ready observation where available. Missing events never count as zero seconds. Investigate groups with fewer than five ready observations, process overlap or multiple verified instances before drawing conclusions. Multiple instances could be sequential. The report makes no recommendation about the default.
+
+For equal groups of at least five trials per route with every trial ready and no observed overlap or multiple verified instances, `shortcut_minus_task_seconds` compares the two sample medians. A positive observed difference means the task's ready reply was observed earlier. The lower bound subtracts the task's median observation time from the shortcut's median prior non-ready request time. The upper bound uses the reverse endpoints with the same subtraction order. A missing required prior observation leaves that bound null. These bounds describe polling uncertainty only. They do not account for clock errors, differences between sessions or changes in engine state. If the interval includes zero, polling alone could explain the observed difference.

@@ -80,7 +80,7 @@
         >
         <div class="nav-links">
           <a class="secondary" href="./#sounds">Sound room</a
-          ><a href="https://github.com/Muneer320/klicky">Source</a
+          ><a href="https://github.com/Muneer320/klicky" target="_blank" rel="noopener noreferrer">Source</a
           ><a class="nav-cta" href="#installation">Install</a>
         </div>
       </nav>
@@ -172,10 +172,10 @@
             </table>
           </div>
           <p>
-            <a href="https://github.com/Muneer320/klicky/releases">Releases</a>
+            <a href="https://github.com/Muneer320/klicky/releases" target="_blank" rel="noopener noreferrer">Releases</a>
             and the
             <a
-              href="https://github.com/Muneer320/klicky/blob/master/CHANGELOG.md"
+              href="https://github.com/Muneer320/klicky/blob/master/CHANGELOG.md" target="_blank" rel="noopener noreferrer"
               >source changelog</a
             >
             cover downloads and changes. Project-owned <a href="#homebrew">Homebrew</a>
@@ -188,7 +188,7 @@
             playback controls. Remembered audio outputs work across Linux, macOS
             and Windows. An optional Linux tray and Waybar/i3blocks/Polybar
             adapters are also available.
-            <a href="https://github.com/Muneer320/klicky/releases/tag/v0.9.0">Release notes and qualification limits</a>
+            <a href="https://github.com/Muneer320/klicky/releases/tag/v0.9.0" target="_blank" rel="noopener noreferrer">Release notes and qualification limits</a>
             describe the tested coverage. Package-manager updates can arrive later;
             check <code>klicky --version</code> after installation.
           </p>
@@ -218,6 +218,7 @@
             <pre><code id="linux-setup">curl -fsSL https://klicky.muneer320.tech/install.sh | bash</code></pre>
             <button
               class="copy"
+              type="button"
               data-copy="linux-setup"
               hidden
               aria-label="Copy Linux setup"
@@ -245,7 +246,7 @@ systemctl --user enable --now klicky.service</code></pre>
             <p>
               For key inspection and manual setup, use the
               <a
-                href="https://github.com/Muneer320/klicky/blob/master/docs/APT_REPOSITORY.md"
+                href="https://github.com/Muneer320/klicky/blob/master/docs/APT_REPOSITORY.md" target="_blank" rel="noopener noreferrer"
                 >APT guide</a
               >. Confirm exactly one primary key:
               <code>DBB6 7AE4 78D2 FFCE C663 7B55 9899 E554 D358 0D8F</code>.
@@ -287,7 +288,7 @@ cd klicky
             Ubuntu/Debian; pulseaudio-libs-devel on Fedora).
             For non-systemd setup or source-to-package migration, see
             <a
-              href="https://github.com/Muneer320/klicky/blob/master/docs/INSTALLATION.md#linux-from-source"
+              href="https://github.com/Muneer320/klicky/blob/master/docs/INSTALLATION.md#linux-from-source" target="_blank" rel="noopener noreferrer"
               >advanced installation</a
             >.
           </p>
@@ -298,7 +299,7 @@ cd klicky
             On Omarchy 4.5 or later, Klicky Bar gives you pause/resume, sound
             packs, volume, engine controls and optional login startup beside
             your other bar widgets. Find it in the
-            <a href="https://plugins.omarchy.org/plugin.html?id=io.github.muneer320.klicky-bar">official Omarchy plugin marketplace</a>.
+            <a href="https://plugins.omarchy.org/plugin.html?id=io.github.muneer320.klicky-bar" target="_blank" rel="noopener noreferrer">official Omarchy plugin marketplace</a>.
             The listing uses manual setup: install the Klicky engine (0.6.0
             or later) separately first, then add the plugin:
           </p>
@@ -312,7 +313,7 @@ cd klicky
             If using the one-line engine installer, add
             <code>--no-omarchy-toggle</code> to skip the older start/stop toggle.
             Already have that toggle? Follow the
-            <a href="https://github.com/Muneer320/klicky/blob/master/docs/OMARCHY.md">migration guide</a>
+            <a href="https://github.com/Muneer320/klicky/blob/master/docs/OMARCHY.md" target="_blank" rel="noopener noreferrer">migration guide</a>
             so you keep one control and preserve your existing layout.
           </p>
           <pre><code>omarchy plugin update io.github.muneer320.klicky-bar
@@ -330,6 +331,7 @@ omarchy plugin remove io.github.muneer320.klicky-bar</code></pre>
             <pre><code id="mac-setup">curl -fsSL https://klicky.muneer320.tech/install.sh | bash</code></pre>
             <button
               class="copy"
+              type="button"
               data-copy="mac-setup"
               hidden
               aria-label="Copy macOS setup"
@@ -371,14 +373,14 @@ omarchy plugin remove io.github.muneer320.klicky-bar</code></pre>
           <p>On <strong>Apple Silicon</strong>, with Homebrew and Apple Command Line Tools installed:</p>
           <pre><code>brew install muneer320/tap/klicky &amp;&amp; brew services start muneer320/tap/klicky &amp;&amp; klicky service enable</code></pre>
           <p>The tap builds the app, sounds and menu helper from source. Check Input Monitoring for the actual binary shown by <code>brew info klicky</code>, then run <code>klicky service start</code>. To omit the menu, leave out <code>brew services start muneer320/tap/klicky</code>.</p>
-          <p>Intel Macs use the <a href="#macos">one-line source installer</a>. Klicky still supports Intel; Homebrew has <a href="https://docs.brew.sh/Support-Tiers#future-macos-support">ended its supported Intel coverage</a>. Remove a previous source installation without purge before switching. Keep one installation and one menu helper.</p>
+          <p>Intel Macs use the <a href="#macos">one-line source installer</a>. Klicky still supports Intel; Homebrew has <a href="https://docs.brew.sh/Support-Tiers#future-macos-support" target="_blank" rel="noopener noreferrer">ended its supported Intel coverage</a>. Remove a previous source installation without purge before switching. Keep one installation and one menu helper.</p>
           <details><summary>Update or remove Homebrew Klicky</summary>
             <p>Update:</p>
             <pre><code>klicky service stop &amp;&amp; brew update &amp;&amp; brew upgrade muneer320/tap/klicky &amp;&amp; brew services restart muneer320/tap/klicky &amp;&amp; klicky service start</code></pre>
             <p>If you do not use the menu, omit <code>brew services restart muneer320/tap/klicky</code> from that line.</p>
             <p>Remove both login registrations and the package:</p>
             <pre><code>klicky service disable &amp;&amp; brew services stop muneer320/tap/klicky &amp;&amp; brew uninstall muneer320/tap/klicky</code></pre>
-            <p>Run the full removal line before uninstalling; plain <code>brew uninstall</code> cannot clean the independently managed daemon registration. Settings/custom packs stay in <code>~/Library/Application Support/klicky</code>. Delete that folder afterward only if you want to erase them too. <a href="https://github.com/Muneer320/homebrew-tap">Tap documentation</a>.</p>
+            <p>Run the full removal line before uninstalling; plain <code>brew uninstall</code> cannot clean the independently managed daemon registration. Settings/custom packs stay in <code>~/Library/Application Support/klicky</code>. Delete that folder afterward only if you want to erase them too. <a href="https://github.com/Muneer320/homebrew-tap" target="_blank" rel="noopener noreferrer">Tap documentation</a>.</p>
           </details>
         </section>
         <section id="scoop">
@@ -394,17 +396,17 @@ klicky service start</code></pre>
 scoop update
 scoop update klicky
 klicky service start</code></pre>
-            <p>Remove with <code>scoop uninstall klicky</code>. Its hook stops only the owned app and removes only its login shortcut. Shared settings/custom packs remain in <code>%LOCALAPPDATA%\Klicky</code>, including with Scoop's <code>--purge</code>. Delete that folder only after removing every Klicky copy if you also want to erase your data. <a href="https://github.com/Muneer320/scoop-bucket">Bucket documentation</a>.</p>
+            <p>Remove with <code>scoop uninstall klicky</code>. Its hook stops only the owned app and removes only its login shortcut. Shared settings/custom packs remain in <code>%LOCALAPPDATA%\Klicky</code>, including with Scoop's <code>--purge</code>. Delete that folder only after removing every Klicky copy if you also want to erase your data. <a href="https://github.com/Muneer320/scoop-bucket" target="_blank" rel="noopener noreferrer">Bucket documentation</a>.</p>
           </details>
         </section>
         <section id="windows">
           <h2>Windows.</h2>
-          <p><a class="store-badge" href="https://apps.microsoft.com/detail/9NLVFX7T2X6Q"><img src="assets/microsoft-store.svg" width="161" height="44" alt="Download Klicky from the Microsoft Store" /></a></p>
+          <p><a class="store-badge" href="https://apps.microsoft.com/detail/9NLVFX7T2X6Q" target="_blank" rel="noopener noreferrer"><img src="assets/microsoft-store.svg" width="161" height="44" alt="Download Klicky from the Microsoft Store" /></a></p>
           <p><strong>Windows 11 x64 desktop.</strong> Install Klicky from the Store, then open it from Start. All ten sound packs are included; the Store manages updates. Choose sounds, volume and optional login startup from the tray.</p>
           <details>
             <summary><strong>Microsoft Store: CLI, custom sounds and app data</strong></summary>
             <p>Use <code>klicky</code> in a new terminal. If the command is missing, check Settings → Apps → Advanced app settings → App execution aliases. Login startup starts disabled and can be enabled in the tray; Windows Startup settings remain in control.</p>
-            <p>New Store settings and custom packs use the package's private data area. Store updates and Repair preserve it; Reset and uninstall clear it. Back up custom packs before switching methods or clearing data. <a href="https://github.com/Muneer320/klicky/blob/master/docs/WINDOWS.md#files-and-custom-sounds">Find the Store data folder</a>.</p>
+            <p>New Store settings and custom packs use the package's private data area. Store updates and Repair preserve it; Reset and uninstall clear it. Back up custom packs before switching methods or clearing data. <a href="https://github.com/Muneer320/klicky/blob/master/docs/WINDOWS.md#files-and-custom-sounds" target="_blank" rel="noopener noreferrer">Find the Store data folder</a>.</p>
           </details>
           <h3>Standalone installer and portable ZIP</h3>
           <p>For the standalone installer, run in PowerShell:</p>
@@ -412,6 +414,7 @@ klicky service start</code></pre>
             <pre><code id="win-setup">irm https://klicky.muneer320.tech/install.ps1 | iex</code></pre>
             <button
               class="copy"
+              type="button"
               data-copy="win-setup"
               hidden
               aria-label="Copy Windows setup"
@@ -428,12 +431,12 @@ klicky service start</code></pre>
           <p>
             Download the
             <a
-              href="https://github.com/Muneer320/klicky/releases/download/v0.9.0/klicky-0.9.0-windows-x64-setup.exe"
+              href="https://github.com/Muneer320/klicky/releases/download/v0.9.0/klicky-0.9.0-windows-x64-setup.exe" target="_blank" rel="noopener noreferrer"
               >setup EXE</a
             >
             or
             <a
-              href="https://github.com/Muneer320/klicky/releases/download/v0.9.0/klicky-0.9.0-windows-x64.zip"
+              href="https://github.com/Muneer320/klicky/releases/download/v0.9.0/klicky-0.9.0-windows-x64.zip" target="_blank" rel="noopener noreferrer"
               >portable ZIP</a
             >. For portable use, extract everything into a stable folder and
             open <code>klicky-desktop.exe</code>. Keep both executables, sounds
@@ -444,7 +447,7 @@ klicky service start</code></pre>
             initial targets.
             <a href="#windows-security">Security help</a> ·
             <a
-              href="https://github.com/Muneer320/klicky/blob/master/docs/WINDOWS.md"
+              href="https://github.com/Muneer320/klicky/blob/master/docs/WINDOWS.md" target="_blank" rel="noopener noreferrer"
               >Windows controls and recovery guide</a
             >.
           </p>
@@ -461,6 +464,7 @@ klicky switch cherrymx-blue-pbt
 klicky volume 0.5</code></pre>
             <button
               class="copy"
+              type="button"
               data-copy="first-cli"
               hidden
               aria-label="Copy first CLI commands"
@@ -582,7 +586,7 @@ klicky volume 0.5</code></pre>
             install it with <code>sudo pacman -U</code>; the repository update
             route does not fetch GitHub package files.
             The Windows tray also offers <strong>Check for updates</strong>.
-            <a href="https://github.com/Muneer320/klicky/blob/master/docs/INSTALLATION.md#centralized-update-command">Update routes and behavior</a>.
+            <a href="https://github.com/Muneer320/klicky/blob/master/docs/INSTALLATION.md#centralized-update-command" target="_blank" rel="noopener noreferrer">Update routes and behavior</a>.
           </p>
           <p>
             Pause, mute, Stop and Quit are different.
@@ -593,7 +597,7 @@ klicky volume 0.5</code></pre>
             tray exits Klicky. Login startup is a separate choice. A running
             older engine cannot serve the audio commands and needs an upgrade.
             Details:
-            <a href="https://github.com/Muneer320/klicky/blob/master/docs/CLI.md#audio-output-controls">audio-output controls</a>.
+            <a href="https://github.com/Muneer320/klicky/blob/master/docs/CLI.md#audio-output-controls" target="_blank" rel="noopener noreferrer">audio-output controls</a>.
           </p>
           <h3>Windows additions</h3>
           <p>
@@ -615,7 +619,7 @@ klicky volume 0.5</code></pre>
             loaded, saved and applied. If a response fails or times out, check
             status and logs before retrying.
             <a
-              href="https://github.com/Muneer320/klicky/blob/master/docs/CLI.md"
+              href="https://github.com/Muneer320/klicky/blob/master/docs/CLI.md" target="_blank" rel="noopener noreferrer"
               >Full CLI reference →</a
             >
           </p>
@@ -632,7 +636,7 @@ volume = 0.8</code></pre>
             leaving it out follows the system default. Linux's ALSA-only
             fallback supports only the system default, not a remembered device;
             see the
-            <a href="https://github.com/Muneer320/klicky/blob/master/docs/CLI.md#audio-output-controls">audio-output controls</a>
+            <a href="https://github.com/Muneer320/klicky/blob/master/docs/CLI.md#audio-output-controls" target="_blank" rel="noopener noreferrer">audio-output controls</a>
             for the fallback boundaries.
           </p>
           <div
@@ -666,7 +670,7 @@ volume = 0.8</code></pre>
                 </tr>
                 <tr role="row">
                   <td role="cell" data-label="System">Windows Microsoft Store</td>
-                  <td role="cell" data-label="User settings and sounds"><a href="https://github.com/Muneer320/klicky/blob/master/docs/WINDOWS.md#files-and-custom-sounds">Package-private app data</a> for new settings</td>
+                  <td role="cell" data-label="User settings and sounds"><a href="https://github.com/Muneer320/klicky/blob/master/docs/WINDOWS.md#files-and-custom-sounds" target="_blank" rel="noopener noreferrer">Package-private app data</a> for new settings</td>
                 </tr>
               </tbody>
             </table>
@@ -683,7 +687,7 @@ volume = 0.8</code></pre>
             device rule when access is managed elsewhere. These are advanced
             environment options, not config fields.
             <a
-              href="https://github.com/Muneer320/klicky/blob/master/docs/CONFIGURATION.md"
+              href="https://github.com/Muneer320/klicky/blob/master/docs/CONFIGURATION.md" target="_blank" rel="noopener noreferrer"
               >Configuration reference →</a
             >
           </p>
@@ -722,7 +726,7 @@ else
     klicky switch my-pack
 fi</code></pre>
           <p>
-            The <a href="https://github.com/Muneer320/klicky/blob/master/docs/SOUND_PACKS.md#directory-layout">platform-specific guide</a>
+            The <a href="https://github.com/Muneer320/klicky/blob/master/docs/SOUND_PACKS.md#directory-layout" target="_blank" rel="noopener noreferrer">platform-specific guide</a>
             covers macOS, standalone Windows and Store data paths, backups,
             updates and safe removal. The folder name is the CLI pack name.
           </p>
@@ -731,7 +735,7 @@ fi</code></pre>
             Include common keys, avoid clipping and redistribute only recordings
             you have permission to use.
             <a
-              href="https://github.com/Muneer320/klicky/blob/master/docs/SOUND_PACKS.md"
+              href="https://github.com/Muneer320/klicky/blob/master/docs/SOUND_PACKS.md" target="_blank" rel="noopener noreferrer"
               >Format and supported key names →</a
             >
           </p>
@@ -802,7 +806,7 @@ fi</code></pre>
             and discards obsolete input across transitions. Its adapters
             preserve the separate Unix implementation.
             <a
-              href="https://github.com/Muneer320/klicky/blob/master/docs/ARCHITECTURE.md"
+              href="https://github.com/Muneer320/klicky/blob/master/docs/ARCHITECTURE.md" target="_blank" rel="noopener noreferrer"
               >Module map, concurrency and lifecycle →</a
             >
           </p>
@@ -826,7 +830,7 @@ fi</code></pre>
             keyboard listener. Its small script copies commands and prevents
             overlapping previews.
             <a
-              href="https://github.com/Muneer320/klicky/blob/master/SECURITY.md"
+              href="https://github.com/Muneer320/klicky/blob/master/SECURITY.md" target="_blank" rel="noopener noreferrer"
               >Security model and private reporting →</a
             >
           </p>
@@ -848,7 +852,7 @@ fi</code></pre>
             Compare speakers or wired output when diagnosing an out-of-sync
             feeling.
             <a
-              href="https://github.com/Muneer320/klicky/blob/master/docs/BENCHMARKS.md"
+              href="https://github.com/Muneer320/klicky/blob/master/docs/BENCHMARKS.md" target="_blank" rel="noopener noreferrer"
               >Read the measurement guide →</a
             >
           </p>
@@ -913,7 +917,7 @@ launchctl print "gui/$(id -u)/dev.klicky.menu"</code></pre>
                 or restore a quarantined file just to finish. Note the
                 build/detection name, keep full logs private and use the
                 <a
-                  href="https://github.com/Muneer320/klicky/blob/master/SECURITY.md"
+                  href="https://github.com/Muneer320/klicky/blob/master/SECURITY.md" target="_blank" rel="noopener noreferrer"
                   >private reporting route</a
                 >. A suspected false positive needs confirmation. Antivirus
                 detections and unsigned-app reputation warnings are different
@@ -933,11 +937,11 @@ launchctl print "gui/$(id -u)/dev.klicky.menu"</code></pre>
           </div>
           <p>
             <a
-              href="https://github.com/Muneer320/klicky/blob/master/docs/TROUBLESHOOTING.md"
+              href="https://github.com/Muneer320/klicky/blob/master/docs/TROUBLESHOOTING.md" target="_blank" rel="noopener noreferrer"
               >More troubleshooting</a
             >
             ·
-            <a href="https://github.com/Muneer320/klicky/issues/new"
+            <a href="https://github.com/Muneer320/klicky/issues/new" target="_blank" rel="noopener noreferrer"
               >Report a bug</a
             >. Include OS, build, output and reproduction steps; you need not
             share what you typed.
@@ -1010,7 +1014,7 @@ systemctl --user start klicky.service</code></pre>
             replacing/moving a portable copy. Keep recovery material after a
             failed update.
             <a
-              href="https://github.com/Muneer320/klicky/blob/master/docs/WINDOWS.md#installation-and-recovery"
+              href="https://github.com/Muneer320/klicky/blob/master/docs/WINDOWS.md#installation-and-recovery" target="_blank" rel="noopener noreferrer"
               >Recovery details →</a
             >
           </p>
@@ -1018,8 +1022,8 @@ systemctl --user start klicky.service</code></pre>
         <section id="remove">
           <h2>Until the next click.</h2>
           <p>
-            Removal stops the app, disables owned login startup and removes
-            installed controls.
+            The download helpers stop Klicky, disable its owned login startup
+            and remove the engine and its bundled desktop controls.
             <strong>Download-helper removal keeps settings and custom sounds by default.</strong> Purge explicitly deletes them. Microsoft Store removal clears package-private data.
           </p>
           <h3>Microsoft Store</h3>
@@ -1029,6 +1033,7 @@ systemctl --user start klicky.service</code></pre>
             <pre><code id="unix-remove">curl -fsSL https://klicky.muneer320.tech/uninstall.sh | bash</code></pre>
             <button
               class="copy"
+              type="button"
               data-copy="unix-remove"
               hidden
               aria-label="Copy Unix uninstall command"
@@ -1045,11 +1050,16 @@ systemctl --user start klicky.service</code></pre>
             their binaries, LaunchAgents and menu images. Rust and Apple tools
             remain; macOS keyboard-access permissions can be removed manually.
           </p>
+          <p id="optional-tray-removal">
+            If you installed the optional source-built Linux tray,
+            <a href="https://github.com/Muneer320/klicky/blob/master/docs/LINUX_TRAY.md#login-startup-upgrade-and-removal" target="_blank" rel="noopener noreferrer">remove it separately</a>.
+          </p>
           <h3>Windows installer setup</h3>
           <div class="command">
             <pre><code id="win-remove">irm https://klicky.muneer320.tech/uninstall.ps1 | iex</code></pre>
             <button
               class="copy"
+              type="button"
               data-copy="win-remove"
               hidden
               aria-label="Copy Windows uninstall command"
@@ -1074,7 +1084,7 @@ systemctl --user start klicky.service</code></pre>
             or delete arbitrary portable/development folders. After closing all
             copies, its purge command can remove shared settings.
             <a
-              href="https://github.com/Muneer320/klicky/blob/master/docs/INSTALLATION.md#uninstall"
+              href="https://github.com/Muneer320/klicky/blob/master/docs/INSTALLATION.md#uninstall" target="_blank" rel="noopener noreferrer"
               >Complete removal guide →</a
             >
           </p>
@@ -1089,53 +1099,53 @@ systemctl --user start klicky.service</code></pre>
           <ul>
             <li>
               <a
-                href="https://github.com/Muneer320/klicky/blob/master/CONTRIBUTING.md"
+                href="https://github.com/Muneer320/klicky/blob/master/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer"
                 >Contributor setup and PR workflow</a
               >
             </li>
             <li>
               <a
-                href="https://github.com/Muneer320/klicky/blob/master/docs/ARCHITECTURE.md"
+                href="https://github.com/Muneer320/klicky/blob/master/docs/ARCHITECTURE.md" target="_blank" rel="noopener noreferrer"
                 >Architecture and module map</a
               >
             </li>
             <li>
               <a
-                href="https://github.com/Muneer320/klicky/blob/master/docs/SOUND_PACKS.md"
+                href="https://github.com/Muneer320/klicky/blob/master/docs/SOUND_PACKS.md" target="_blank" rel="noopener noreferrer"
                 >Sound-pack authoring</a
               >
             </li>
             <li>
               <a
-                href="https://github.com/Muneer320/klicky/blob/master/docs/WEBSITE.md#artwork"
+                href="https://github.com/Muneer320/klicky/blob/master/docs/WEBSITE.md#artwork" target="_blank" rel="noopener noreferrer"
                 >Artwork and exports</a
               >
             </li>
             <li>
               <a
-                href="https://github.com/Muneer320/klicky/blob/master/docs/PACKAGING.md#release-checklist"
+                href="https://github.com/Muneer320/klicky/blob/master/docs/PACKAGING.md#release-checklist" target="_blank" rel="noopener noreferrer"
                 >Release checklist</a
               >
             </li>
             <li>
               <a
-                href="https://github.com/Muneer320/klicky/blob/master/ACKNOWLEDGEMENTS.md"
+                href="https://github.com/Muneer320/klicky/blob/master/ACKNOWLEDGEMENTS.md" target="_blank" rel="noopener noreferrer"
                 >Credits and notices</a
               >
             </li>
           </ul>
           <p>
             Built on
-            <a href="https://github.com/Sauhard74/klicky"
+            <a href="https://github.com/Sauhard74/klicky" target="_blank" rel="noopener noreferrer"
               >Sauhard Gupta's original Klicky</a
             >, with work by
-            <a href="https://muneer320.tech/">Muneer Alam</a> and contributors.
-            <a href="https://muneer320.tech/projects/klicky/"
+            <a href="https://muneer320.tech/" target="_blank" rel="noopener noreferrer">Muneer Alam</a> and contributors.
+            <a href="https://muneer320.tech/projects/klicky/" target="_blank" rel="noopener noreferrer"
               >Read the engineering story</a
             >
             or the
             <a
-              href="https://dev.to/muneer320/i-wanted-keyboard-sounds-on-linux-then-i-fell-down-the-audio-stack-3b1d"
+              href="https://dev.to/muneer320/i-wanted-keyboard-sounds-on-linux-then-i-fell-down-the-audio-stack-3b1d" target="_blank" rel="noopener noreferrer"
               >audio deep dive on DEV</a
             >.
           </p>
@@ -1155,31 +1165,31 @@ systemctl --user start klicky.service</code></pre>
               <ul role="list">
                 <li><a href="guide.html">Documentation</a></li>
                 <li><a href="privacy.html">Privacy</a></li>
-                <li><a href="https://github.com/Muneer320/klicky">Source</a></li>
-                <li><a href="https://github.com/Muneer320/klicky/releases">Releases</a></li>
-                <li><a href="https://github.com/Muneer320/klicky/issues">Get help</a></li>
-                <li><a href="https://github.com/sponsors/Muneer320">Sponsor</a></li>
+                <li><a href="https://github.com/Muneer320/klicky" target="_blank" rel="noopener noreferrer">Source</a></li>
+                <li><a href="https://github.com/Muneer320/klicky/releases" target="_blank" rel="noopener noreferrer">Releases</a></li>
+                <li><a href="https://github.com/Muneer320/klicky/issues" target="_blank" rel="noopener noreferrer">Get help</a></li>
+                <li><a href="https://github.com/sponsors/Muneer320" target="_blank" rel="noopener noreferrer">Sponsor</a></li>
               </ul>
             </div>
             <div class="footer-group">
               <p class="footer-label">Explore</p>
               <ul role="list">
-                <li><a href="https://github.com/Muneer320/klicky/blob/master/docs/CHARACTER.md">Meet Klicky</a></li>
-                <li><a href="https://muneer320.tech/projects/klicky/">Engineering story</a></li>
-                <li><a href="https://dev.to/muneer320/i-wanted-keyboard-sounds-on-linux-then-i-fell-down-the-audio-stack-3b1d">Audio deep dive (DEV)</a></li>
-                <li><a href="https://alternativeto.net/software/klicky/about/">AlternativeTo</a></li>
-                <li><a href="https://www.pitchhut.com/project/klicky">PitchHut</a></li>
-                <li><a href="https://www.saashub.com/klicky">SaaSHub</a></li>
+                <li><a href="https://github.com/Muneer320/klicky/blob/master/docs/CHARACTER.md" target="_blank" rel="noopener noreferrer">Meet Klicky</a></li>
+                <li><a href="https://muneer320.tech/projects/klicky/" target="_blank" rel="noopener noreferrer">Engineering story</a></li>
+                <li><a href="https://dev.to/muneer320/i-wanted-keyboard-sounds-on-linux-then-i-fell-down-the-audio-stack-3b1d" target="_blank" rel="noopener noreferrer">Audio deep dive (DEV)</a></li>
+                <li><a href="https://alternativeto.net/software/klicky/about/" target="_blank" rel="noopener noreferrer">AlternativeTo</a></li>
+                <li><a href="https://www.pitchhut.com/project/klicky" target="_blank" rel="noopener noreferrer">PitchHut</a></li>
+                <li><a href="https://www.saashub.com/klicky" target="_blank" rel="noopener noreferrer">SaaSHub</a></li>
               </ul>
             </div>
           </nav>
         </div>
         <div class="footer-bottom">
-          <p>Maintained by <a href="https://muneer320.tech/">Muneer Alam</a> and contributors.</p>
+          <p>Maintained by <a href="https://muneer320.tech/" target="_blank" rel="noopener noreferrer">Muneer Alam</a> and contributors.</p>
           <ul class="footer-meta" role="list" aria-label="Acknowledgements">
-            <li><a href="https://github.com/Sauhard74/klicky">Original macOS project</a></li>
-            <li><a href="https://github.com/Muneer320/klicky/blob/master/ACKNOWLEDGEMENTS.md">Credits</a></li>
-            <li><a href="https://github.com/Muneer320/klicky/blob/master/LICENSE">MIT license</a></li>
+            <li><a href="https://github.com/Sauhard74/klicky" target="_blank" rel="noopener noreferrer">Original macOS project</a></li>
+            <li><a href="https://github.com/Muneer320/klicky/blob/master/ACKNOWLEDGEMENTS.md" target="_blank" rel="noopener noreferrer">Credits</a></li>
+            <li><a href="https://github.com/Muneer320/klicky/blob/master/LICENSE" target="_blank" rel="noopener noreferrer">MIT license</a></li>
           </ul>
         </div>
       </div>

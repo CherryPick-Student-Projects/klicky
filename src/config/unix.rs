@@ -122,8 +122,12 @@ pub fn resolve_sound_pack(name: &str, roots: &[PathBuf]) -> Option<PathBuf> {
 pub fn available_sound_packs(roots: &[PathBuf]) -> Result<Vec<String>> {
     let mut names = BTreeSet::new();
     for root in roots.iter().filter(|root| root.is_dir()) {
-        for entry in fs::read_dir(root)? {
-            let entry = entry?;
+        for entry in fs::read_dir(root)
+            .with_context(|| format!("read sound pack directory {}", root.display()))?
+        {
+            let entry = entry.with_context(|| {
+                format!("read entry in sound pack directory {}", root.display())
+            })?;
             if entry.path().is_dir() {
                 names.insert(entry.file_name().to_string_lossy().into_owned());
             }
@@ -204,10 +208,39 @@ mod tests {
         fs::create_dir_all(system.join("shared")).unwrap();
         fs::write(system.join("not-a-pack"), b"ignored").unwrap();
 
-        let packs = available_sound_packs(&[user, system]).unwrap();
+        let packs = available_sound_packs(&[user, root.join("missing"), system]).unwrap();
 
         assert_eq!(packs, vec!["alpha", "shared", "zebra"]);
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn available_sound_packs_reports_unreadable_root() {
+        let root = test_root("unreadable-listing");
+        fs::create_dir_all(&root).unwrap();
+        fs::set_permissions(&root, fs::Permissions::from_mode(0o000)).unwrap();
+
+        let readable = fs::read_dir(&root).is_ok();
+        let result = available_sound_packs(std::slice::from_ref(&root));
+
+        // Restore permissions and remove the fixture before assertions.
+        fs::set_permissions(&root, fs::Permissions::from_mode(0o700)).unwrap();
+        fs::remove_dir_all(&root).unwrap();
+
+        if readable {
+            eprintln!("Skipping permission-denial check: directory remains readable");
+            return;
+        }
+
+        let error = result.unwrap_err();
+        assert_eq!(
+            error.downcast_ref::<io::Error>().unwrap().kind(),
+            io::ErrorKind::PermissionDenied
+        );
+        assert_eq!(
+            error.to_string(),
+            format!("read sound pack directory {}", root.display())
+        );
     }
 
     #[test]

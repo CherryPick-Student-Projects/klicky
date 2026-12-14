@@ -149,7 +149,7 @@ fn build(snapshot: Snapshot) -> Result<Built> {
             .filter(|other| other.name == device.name)
             .count()
             > 1;
-        let mut text = menu_text(name).replace('&', "&&");
+        let mut text = menu_text(name);
         if duplicates {
             text.push_str(&format!(" ({})", index + 1));
         }
@@ -176,7 +176,7 @@ fn build(snapshot: Snapshot) -> Result<Built> {
             0,
             &format!(
                 "Output: {}",
-                menu_text(active.name.as_deref().unwrap_or(&active.id)).replace('&', "&&")
+                menu_text(active.name.as_deref().unwrap_or(&active.id))
             ),
             MF_GRAYED,
         )?;
@@ -184,7 +184,7 @@ fn build(snapshot: Snapshot) -> Result<Built> {
         output_menu.item(0, "No confirmed active output", MF_GRAYED)?;
     }
     if let Some(error) = outputs_error {
-        output_menu.item(0, &menu_text(&error).replace('&', "&&"), MF_GRAYED)?;
+        output_menu.item(0, &menu_text(&error), MF_GRAYED)?;
     }
     output_menu.item(
         REFRESH_OUTPUTS,
@@ -513,4 +513,265 @@ fn menu_text(text: &str) -> String {
         .take(180)
         .map(|c| if c.is_control() { ' ' } else { c })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::audio::{
+        AudioStatus, Availability, Backend, OutputDevice, OutputList, OutputPreference,
+    };
+    use crate::windows::protocol::Snapshot as ProtocolSnapshot;
+
+    fn read_menu_items(hmenu: HMENU) -> Vec<String> {
+        let count = unsafe { GetMenuItemCount(Some(hmenu)) };
+        assert!(count >= 0, "GetMenuItemCount failed");
+        (0..count)
+            .map(|pos| {
+                let len = unsafe { GetMenuStringW(hmenu, pos as u32, None, MF_BYPOSITION) };
+                if len <= 0 {
+                    return String::new();
+                }
+                let mut buf = vec![0u16; (len as usize) + 1];
+                let copied =
+                    unsafe { GetMenuStringW(hmenu, pos as u32, Some(&mut buf), MF_BYPOSITION) };
+                String::from_utf16_lossy(&buf[..copied as usize])
+            })
+            .collect()
+    }
+
+    fn find_submenu(parent: HMENU, title: &str) -> HMENU {
+        let items = read_menu_items(parent);
+        let pos = items
+            .iter()
+            .position(|item| item == title)
+            .unwrap_or_else(|| panic!("missing submenu {title:?} in {items:?}"));
+        let sub = unsafe { GetSubMenu(parent, pos as i32) };
+        assert!(
+            !sub.is_invalid(),
+            "GetSubMenu returned invalid handle for {title:?}"
+        );
+        sub
+    }
+
+    fn base_snapshot() -> Snapshot {
+        Snapshot {
+            view: View {
+                snapshot: ProtocolSnapshot {
+                    state: EngineState::Ready,
+                    sound_pack: "Click & Clack".to_owned(),
+                    volume: 0.75,
+                },
+                audio: AudioStatus {
+                    schema_version: 1,
+                    requested: Some(OutputPreference::SystemDefault),
+                    active: None,
+                    availability: Availability::Available,
+                    manual_paused: false,
+                    can_select: true,
+                    can_enumerate: true,
+                    can_retry: false,
+                },
+                paused: false,
+                busy: false,
+                last_error: None,
+                finished: false,
+                already_running: false,
+                diagnostics: None,
+            },
+            packs: vec!["Click & Clack".to_owned(), "Plain Pack".to_owned()],
+            error: None,
+            busy: false,
+            menu_open: false,
+            refreshing: false,
+            login_status: None,
+            login_busy: false,
+            outputs: None,
+            outputs_loading: false,
+            outputs_error: None,
+            checking: false,
+            update_error: None,
+            update_check: None,
+        }
+    }
+
+    #[test]
+    fn escapes_output_active_error_and_pack_labels_exactly_once_in_native_menu() {
+        let mut snapshot = base_snapshot();
+        snapshot.error = Some("Startup & audio && config".to_owned());
+        snapshot.outputs_error = Some("WASAPI & device && error".to_owned());
+        snapshot.view.audio.active = Some(OutputDevice {
+            backend: Backend::Wasapi,
+            id: "dev-1".to_owned(),
+            name: Some("USB & DAC".to_owned()),
+        });
+        snapshot.outputs = Some(OutputList {
+            schema_version: 1,
+            devices: vec![
+                OutputDevice {
+                    backend: Backend::Wasapi,
+                    id: "dev-1".to_owned(),
+                    name: Some("USB & DAC".to_owned()),
+                },
+                OutputDevice {
+                    backend: Backend::Wasapi,
+                    id: "dev-2".to_owned(),
+                    name: Some("A & B && C".to_owned()),
+                },
+            ],
+            default_id: Some("dev-1".to_owned()),
+            suggested_speakers_id: None,
+        });
+
+        let built = build(snapshot).expect("build tray menu");
+        let root_items = read_menu_items(built.menu.0);
+        assert!(
+            root_items
+                .iter()
+                .any(|s| s == "Startup && audio &&&& config"),
+            "root items: {root_items:?}"
+        );
+
+        let output_items = read_menu_items(find_submenu(built.menu.0, "Audio output"));
+        assert!(
+            output_items.iter().any(|s| s == "USB && DAC"),
+            "single ampersand device should escape once: {output_items:?}"
+        );
+        assert!(
+            output_items.iter().any(|s| s == "A && B &&&& C"),
+            "multi-ampersand device should escape once per ampersand: {output_items:?}"
+        );
+        assert!(
+            output_items.iter().any(|s| s == "Output: USB && DAC"),
+            "active output label should escape once: {output_items:?}"
+        );
+        assert!(
+            output_items
+                .iter()
+                .any(|s| s == "WASAPI && device &&&& error"),
+            "output error label should escape once: {output_items:?}"
+        );
+
+        let pack_items = read_menu_items(find_submenu(built.menu.0, "Sound pack"));
+        assert!(
+            pack_items.iter().any(|s| s == "Click && Clack"),
+            "pack labels must retain common mnemonic escaping: {pack_items:?}"
+        );
+    }
+
+    #[test]
+    fn cleans_control_chars_preserves_unicode_and_disambiguates_duplicates_with_ampersands() {
+        let mut snapshot = base_snapshot();
+        let raw_name = "Line\r\n\tCafé & DAC\u{0000}\u{001F} 🎧".to_owned();
+        snapshot.outputs = Some(OutputList {
+            schema_version: 1,
+            devices: vec![
+                OutputDevice {
+                    backend: Backend::Wasapi,
+                    id: "dup-1".to_owned(),
+                    name: Some(raw_name.clone()),
+                },
+                OutputDevice {
+                    backend: Backend::Wasapi,
+                    id: "dup-2".to_owned(),
+                    name: Some(raw_name),
+                },
+            ],
+            default_id: None,
+            suggested_speakers_id: Some("dup-2".to_owned()),
+        });
+        snapshot.view.audio.active = Some(OutputDevice {
+            backend: Backend::Wasapi,
+            id: "dup-1".to_owned(),
+            name: Some("Headset\t&\nMic \u{2014} 日本語".to_owned()),
+        });
+        snapshot.outputs_error = Some("Err\r\nA & B\u{0007}".to_owned());
+
+        let built = build(snapshot).expect("build tray menu");
+        let output_items = read_menu_items(find_submenu(built.menu.0, "Audio output"));
+
+        // Control chars become spaces, Unicode is preserved, duplicate suffixes and
+        // suggested-speakers tag stay intact, and ampersands escape exactly once.
+        assert!(
+            output_items
+                .iter()
+                .any(|s| s == "Line   Café && DAC   🎧 (1)"),
+            "first duplicate device mismatch: {output_items:?}"
+        );
+        assert!(
+            output_items
+                .iter()
+                .any(|s| s == "Line   Café && DAC   🎧 (2) (suggested speakers)"),
+            "second duplicate device mismatch: {output_items:?}"
+        );
+        assert!(
+            output_items
+                .iter()
+                .any(|s| s == "Output: Headset && Mic \u{2014} 日本語"),
+            "active output cleanup mismatch: {output_items:?}"
+        );
+        assert!(
+            output_items.iter().any(|s| s == "Err  A && B "),
+            "outputs_error cleanup mismatch: {output_items:?}"
+        );
+    }
+
+    #[test]
+    fn truncates_before_escaping_across_ampersand_unicode_and_duplicate_boundaries() {
+        let mut snapshot = base_snapshot();
+        // 179 ASCII chars + ampersand at char 180 + trailing text with another ampersand.
+        let boundary_name = format!("{}&tail&drop", "a".repeat(179));
+        // 178 multi-byte Unicode chars + two ampersands at chars 179..=180 + trailing chars.
+        let unicode_boundary = format!("{}&&dropped&", "é".repeat(178));
+        let long_error = format!("{}&rest&ignored", "e".repeat(179));
+
+        snapshot.outputs = Some(OutputList {
+            schema_version: 1,
+            devices: vec![
+                OutputDevice {
+                    backend: Backend::Wasapi,
+                    id: "long-1".to_owned(),
+                    name: Some(boundary_name.clone()),
+                },
+                OutputDevice {
+                    backend: Backend::Wasapi,
+                    id: "long-2".to_owned(),
+                    name: Some(boundary_name),
+                },
+            ],
+            default_id: None,
+            suggested_speakers_id: None,
+        });
+        snapshot.view.audio.active = Some(OutputDevice {
+            backend: Backend::Wasapi,
+            id: "long-active".to_owned(),
+            name: Some(unicode_boundary),
+        });
+        snapshot.outputs_error = Some(long_error);
+
+        let built = build(snapshot).expect("build tray menu");
+        let output_items = read_menu_items(find_submenu(built.menu.0, "Audio output"));
+
+        let expected_dup_1 = format!("{}&& (1)", "a".repeat(179));
+        let expected_dup_2 = format!("{}&& (2)", "a".repeat(179));
+        let expected_active = format!("Output: {}&&&&", "é".repeat(178));
+        let expected_err = format!("{}&&", "e".repeat(179));
+
+        assert!(
+            output_items.iter().any(|s| s == &expected_dup_1),
+            "truncated duplicate 1 mismatch: {output_items:?}"
+        );
+        assert!(
+            output_items.iter().any(|s| s == &expected_dup_2),
+            "truncated duplicate 2 mismatch: {output_items:?}"
+        );
+        assert!(
+            output_items.iter().any(|s| s == &expected_active),
+            "truncated unicode active output mismatch: {output_items:?}"
+        );
+        assert!(
+            output_items.iter().any(|s| s == &expected_err),
+            "truncated error mismatch: {output_items:?}"
+        );
+    }
 }

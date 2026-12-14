@@ -22,6 +22,7 @@ Start with the [project overview](../README.md) or the [visual field guide](http
 | Topic | Read |
 |---|---|
 | Local setup, tests and pull requests | [Contributing](../CONTRIBUTING.md) |
+| Configure automatic contributor portraits | [Contributor-avatar automation](CONTRIBUTOR_AVATARS.md) |
 | Available work and contribution status | [Contribution board](https://github.com/users/Muneer320/projects/1) |
 | Components, input and audio flow | [Architecture](ARCHITECTURE.md) |
 | Maintain Linux bar adapters | [Shared bar client](../packaging/BAR_CLIENT.md) |

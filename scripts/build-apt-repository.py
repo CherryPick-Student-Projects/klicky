@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import hashlib
 import html
 import os
 import re
@@ -144,6 +145,39 @@ def copy_site_assets(output: Path) -> None:
         shutil.copy2(root / "packaging/apt" / name, output / name)
     for name in ("install.sh", "install.ps1", "uninstall.sh", "uninstall.ps1"):
         shutil.copy2(root / "scripts" / name, output / name)
+
+
+
+# Only relative website asset URLs are rewritten; package and installer URLs
+# must remain stable. Hash the final CSS bytes after versioning its font URLs.
+ASSET_ATTRIBUTE = re.compile(r'(\b(?:src|href|poster)\s*=\s*["\'])(/?assets/[^"\'?#]+)(?:\?v=[0-9a-f]{64})?(["\'])')
+FONT_URL = re.compile(r'(url\(["\']?)(fonts/[^)"\'?#]+)(?:\?v=[0-9a-f]{64})?(["\']?\))')
+
+
+def asset_version(path: Path) -> str:
+    data = path.read_bytes()
+    if not data:
+        raise ValueError(f"Empty website asset: {path}")
+    return hashlib.sha256(data).hexdigest()
+
+
+def version_site_assets(output: Path) -> None:
+    def rewrite(match: re.Match, base: Path) -> str:
+        prefix, name, suffix = match.groups()
+        return f"{prefix}{name}?v={asset_version(base / name.lstrip('/'))}{suffix}"
+
+    css = output / "assets/site.css"
+    asset_version(css)
+    css.write_text(FONT_URL.sub(
+        lambda match: rewrite(match, css.parent),
+        css.read_text(encoding="utf-8"),
+    ), encoding="utf-8", newline="\n")
+    for name in ("index.html", "guide.html", "privacy.html", "404.html"):
+        page = output / name
+        page.write_text(ASSET_ATTRIBUTE.sub(
+            lambda match: rewrite(match, output),
+            page.read_text(encoding="utf-8"),
+        ), encoding="utf-8", newline="\n")
 
 
 def build_repository(
@@ -325,6 +359,7 @@ def build_repository(
         (publish / "index.html").write_text(
             render_index(public_url, versions, fingerprint), encoding="utf-8")
         copy_site_assets(publish)
+        version_site_assets(publish)
 
         output.mkdir(parents=True, exist_ok=True)
         for path in output.iterdir():

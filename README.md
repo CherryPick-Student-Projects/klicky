@@ -211,7 +211,7 @@ curl -fsSL https://klicky.muneer320.tech/uninstall.sh | bash
 irm https://klicky.muneer320.tech/uninstall.ps1 | iex
 ```
 
-These stop Klicky and remove its installed desktop controls. Settings and custom packs stay unless you choose [purge removal](docs/INSTALLATION.md#uninstall).
+These stop Klicky and remove the engine and its bundled desktop controls. If you installed the optional source-built Linux tray, [remove it separately](docs/LINUX_TRAY.md#login-startup-upgrade-and-removal). Settings and custom packs stay unless you choose [purge removal](docs/INSTALLATION.md#uninstall).
 
 Installed with Homebrew or Scoop? Use [package-manager removal](docs/INSTALLATION.md#package-manager-removal) instead. Portable Windows copies have [separate removal steps](docs/INSTALLATION.md#uninstall).
 
@@ -232,5 +232,34 @@ Klicky uses native keyboard input on each OS and prepares audio before you type.
 | Check releases and project history | [Releases](https://github.com/Muneer320/klicky/releases) · [Changelog](CHANGELOG.md) |
 
 I first saw [Sauhard Gupta's original macOS project](https://github.com/Sauhard74/klicky) running on a Mac and wanted it on my Omarchy machine. So I adapted it for Linux, then kept going until Windows joined in. [Read the development story.](https://muneer320.tech/projects/klicky/) · [About me](https://muneer320.tech/)
+
+## Contributors
+
+Klicky keeps growing thanks to the people sharing code, documentation, fixes and testing. Thank you!
+
+<p align="center">
+<!-- contributor-avatars -->
+<a href="https://github.com/Muneer320"><img src="https://github.com/Muneer320.png?size=96" width="48" height="48" alt="Muneer320" title="Muneer320"></a>
+<a href="https://github.com/trippusultan"><img src="https://github.com/trippusultan.png?size=96" width="48" height="48" alt="trippusultan" title="trippusultan"></a>
+<a href="https://github.com/Sauhard74"><img src="https://github.com/Sauhard74.png?size=96" width="48" height="48" alt="Sauhard74" title="Sauhard74"></a>
+<a href="https://github.com/akshaj658"><img src="https://github.com/akshaj658.png?size=96" width="48" height="48" alt="akshaj658" title="akshaj658"></a>
+<a href="https://github.com/erdellll"><img src="https://github.com/erdellll.png?size=96" width="48" height="48" alt="erdellll" title="erdellll"></a><br>
+<a href="https://github.com/givi588"><img src="https://github.com/givi588.png?size=96" width="48" height="48" alt="givi588" title="givi588"></a>
+<a href="https://github.com/EhsanAzish80"><img src="https://github.com/EhsanAzish80.png?size=96" width="48" height="48" alt="EhsanAzish80" title="EhsanAzish80"></a>
+<a href="https://github.com/adembilge"><img src="https://github.com/adembilge.png?size=96" width="48" height="48" alt="adembilge" title="adembilge"></a>
+<a href="https://github.com/alexgdemier"><img src="https://github.com/alexgdemier.png?size=96" width="48" height="48" alt="alexgdemier" title="alexgdemier"></a>
+<a href="https://github.com/amritkang165"><img src="https://github.com/amritkang165.png?size=96" width="48" height="48" alt="amritkang165" title="amritkang165"></a><br>
+<a href="https://github.com/forsakenhug"><img src="https://github.com/forsakenhug.png?size=96" width="48" height="48" alt="forsakenhug" title="forsakenhug"></a>
+<a href="https://github.com/iyazici00"><img src="https://github.com/iyazici00.png?size=96" width="48" height="48" alt="iyazici00" title="iyazici00"></a>
+<a href="https://github.com/Nandaninaulaa"><img src="https://github.com/Nandaninaulaa.png?size=96" width="48" height="48" alt="Nandaninaulaa" title="Nandaninaulaa"></a>
+<a href="https://github.com/Yurii201811"><img src="https://github.com/Yurii201811.png?size=96" width="48" height="48" alt="Yurii201811" title="Yurii201811"></a>
+<a href="https://github.com/zgy"><img src="https://github.com/zgy.png?size=96" width="48" height="48" alt="zgy" title="zgy"></a><br>
+<a href="https://github.com/ethereal19"><img src="https://github.com/ethereal19.png?size=96" width="48" height="48" alt="ethereal19" title="ethereal19"></a>
+<a href="https://github.com/polu1907"><img src="https://github.com/polu1907.png?size=96" width="48" height="48" alt="polu1907" title="polu1907"></a>
+<a href="https://github.com/flaviomartil"><img src="https://github.com/flaviomartil.png?size=96" width="48" height="48" alt="flaviomartil" title="flaviomartil"></a>
+<!-- /contributor-avatars -->
+</p>
+
+[Meet the contributors and their work](CONTRIBUTORS.md) · [Find a task](https://github.com/Muneer320/klicky/issues/396) · [Make your first contribution](CONTRIBUTING.md)
 
 [MIT license](LICENSE) · [Acknowledgements and third-party credits](ACKNOWLEDGEMENTS.md). Third-party notices are included with packaged downloads.

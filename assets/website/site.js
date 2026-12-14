@@ -13,6 +13,7 @@ const detectedOS = unsupportedOS
         ? "linux"
         : null;
 
+const osHint = document.getElementById("os-hint");
 const tabSelectors = new Map();
 for (const group of document.querySelectorAll("[data-tabs]")) {
   const panels = [...group.children].filter((child) => child.dataset.tabLabel);
@@ -42,6 +43,9 @@ for (const group of document.querySelectorAll("[data-tabs]")) {
       buttons[i].setAttribute("aria-selected", String(i === index));
       buttons[i].tabIndex = i === index ? 0 : -1;
     });
+    if (group.id === "install-platforms" && osHint) {
+      osHint.textContent = `${panels[index].dataset.tabLabel} selected. You can choose another system or installation method.`;
+    }
   };
   panels.forEach((panel, index) => {
     tabSelectors.set(panel, () => select(index));
@@ -73,10 +77,6 @@ for (const group of document.querySelectorAll("[data-tabs]")) {
       ? panels.findIndex((panel) => panel.id === `os-${detectedOS}`)
       : 0;
   select(Math.max(0, initial));
-  if (group.id === "install-platforms" && detectedOS) {
-    document.getElementById("os-hint").textContent =
-      `${panels[initial].dataset.tabLabel} selected for this browser. You can choose another system.`;
-  }
 }
 
 // A link to a tab panel, or to anything inside one, reveals it and its parents.
@@ -97,11 +97,6 @@ const revealFragment = () => {
     }
   }
   if (found) {
-    const hint = document.getElementById("os-hint");
-    if (hint) {
-      hint.textContent =
-        "Opened from your link. You can choose another system or method.";
-    }
     target.scrollIntoView();
   }
 };
@@ -109,40 +104,60 @@ revealFragment();
 window.addEventListener("hashchange", revealFragment);
 
 const copyStatus = document.getElementById("copy-status");
+let announcementTimer;
+let latestCopy = 0;
+
+const announceCopy = (message, request) => {
+  if (!copyStatus || request !== latestCopy) {
+    return;
+  }
+  window.clearTimeout(announcementTimer);
+  copyStatus.textContent = "";
+  // Give repeated messages a distinct live-region update.
+  announcementTimer = window.setTimeout(() => {
+    if (request === latestCopy) {
+      copyStatus.textContent = message;
+    }
+  }, 60);
+};
+
 for (const button of document.querySelectorAll("[data-copy]")) {
   button.hidden = false;
-  const copyCommand = async () => {
+  let labelTimer;
+  const command = button.getAttribute("aria-label")?.replace(/^Copy\s+/i, "") || "Command";
+  const copyCommand = async (request) => {
     const code = document.getElementById(button.dataset.copy);
     if (!code) {
       return;
     }
     try {
       await navigator.clipboard.writeText(code.textContent.trim());
-      button.textContent = "Copied";
-      if (copyStatus) {
-        copyStatus.textContent = "Command copied.";
+      if (request !== latestCopy) {
+        return;
       }
+      button.textContent = "Copied";
+      announceCopy(`${command} copied.`, request);
     } catch {
+      if (request !== latestCopy) {
+        return;
+      }
       const selection = window.getSelection();
       const range = document.createRange();
       range.selectNodeContents(code);
       selection.removeAllRanges();
       selection.addRange(range);
       button.textContent = "Select & copy";
-      if (copyStatus) {
-        copyStatus.textContent =
-          "Command selected. Use your browser's Copy command.";
-      }
+      announceCopy(`${command} selected. Use your browser's Copy command.`, request);
     }
-    window.setTimeout(() => {
+    window.clearTimeout(labelTimer);
+    labelTimer = window.setTimeout(() => {
       button.textContent = "Copy";
     }, 2200);
   };
   button.addEventListener("click", () => {
-    copyCommand().catch(() => {
-      if (copyStatus) {
-        copyStatus.textContent = "Copy unavailable. Select the command manually.";
-      }
+    const request = ++latestCopy;
+    copyCommand(request).catch(() => {
+      announceCopy("Copy unavailable. Select the command manually.", request);
     });
   });
 }
@@ -165,4 +180,21 @@ for (const player of players) {
   });
   player.addEventListener("pause", reflectPlayback);
   player.addEventListener("ended", reflectPlayback);
+}
+
+const contributorWindow = document.querySelector(".contributor-window");
+if (contributorWindow && "ResizeObserver" in window && CSS.supports("selector(:has(a:focus-visible))")) {
+  const track = contributorWindow.querySelector(".contributor-track");
+  const portraits = track.querySelector(".contributor-faces");
+  const repeat = portraits.cloneNode(true);
+  repeat.setAttribute("aria-hidden", "true");
+  for (const link of repeat.querySelectorAll("a")) {
+    link.tabIndex = -1;
+  }
+  track.append(repeat);
+  const resizePortraits = () => {
+    const overflow = portraits.scrollWidth > contributorWindow.clientWidth;
+    contributorWindow.classList.toggle("is-overflowing", overflow);
+  };
+  new ResizeObserver(resizePortraits).observe(contributorWindow);
 }

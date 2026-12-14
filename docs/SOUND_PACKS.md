@@ -66,7 +66,7 @@ On Windows v0.9.0 or later, you can check the folder before copying it:
 & $klicky validate-pack .\my-pack
 ```
 
-The check loads the pack without starting playback or changing settings. Fix any reported error before installing it. See the [CLI reference](CLI.md#windows-commands) for details.
+The check loads the pack without starting playback or changing settings. Fix any reported error before installing it. See the [CLI reference](CLI.md#windows-only-controls) for details.
 
 With `$klicky` and `$sounds` set by the matching block above, copy the pack and select it. This block keeps your chosen sounds path:
 

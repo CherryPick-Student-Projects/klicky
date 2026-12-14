@@ -19,9 +19,11 @@ all project documentation for every task.
 - Start with the relevant symbols, callers and existing tests. Prefer the simplest
   complete fix; avoid speculative abstractions, unrelated cleanup and tests that
   merely repeat the implementation. Reuse regression coverage when it already fits.
-- Search existing issues/PRs before proposing work. Agree scopes for planned or
-  reserved work; straightforward fixes/docs/tests can go directly to a PR as
-  CONTRIBUTING describes. Leave unrelated failures noted instead of expanding scope.
+- Before implementing any change, find the matching issue or open a focused one
+  if none covers it. Follow the issue's claim and assignment instructions in
+  line with [the contribution workflow](CONTRIBUTING.md#before-starting).
+  Coordinate planned or reserved work on the issue and link it in the PR.
+  Record unrelated failures separately.
 
 ## Find the owning component
 
@@ -95,6 +97,12 @@ In PowerShell set `$env:PYTHONUTF8 = '1'` for Python. A root `.venv/` is support
   need the maintainer's agreed scope; a planning issue alone does not authorize them.
 
 ## Leave a useful handoff
+
+Follow [Contributor credit](CONTRIBUTING.md#contributor-credit) when preparing a
+first-time human contributor's PR, or updating an existing contributor's summary
+for work in a new area. Credit the human contributor, not the assisting tool.
+Maintain only their entry in CONTRIBUTORS.md; the dedicated automation owns
+README and website avatar sections.
 
 At PR completion, update affected docs and the relevant Unreleased changelog entry
 with issue/PR links. Group related small fixes; do not add an entry for every local
