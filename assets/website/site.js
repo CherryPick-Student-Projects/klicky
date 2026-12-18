@@ -79,7 +79,7 @@ for (const group of document.querySelectorAll("[data-tabs]")) {
   select(Math.max(0, initial));
 }
 
-// A link to a tab panel, or to anything inside one, reveals it and its parents.
+// Reveal tab panels and pack disclosures before scrolling to a fragment.
 const revealFragment = () => {
   let id = location.hash.slice(1);
   try {
@@ -95,13 +95,19 @@ const revealFragment = () => {
       select();
       found = true;
     }
+    if (node.matches("details.pack[hidden]")) {
+      clearSoundFilters?.();
+    }
+    if (node.matches("details.pack") && !node.open) {
+      node.open = true;
+      found = true;
+    }
   }
   if (found) {
     target.scrollIntoView();
   }
 };
-revealFragment();
-window.addEventListener("hashchange", revealFragment);
+let clearSoundFilters;
 
 const copyStatus = document.getElementById("copy-status");
 let announcementTimer;
@@ -161,6 +167,95 @@ for (const button of document.querySelectorAll("[data-copy]")) {
     });
   });
 }
+// Start both operations in the click task. A browser may consume user
+// activation for sharing, so a denied copy also gets a separate gesture.
+const sharePreview = async (data) => {
+  try {
+    if (!navigator.share || (navigator.canShare && !navigator.canShare(data))) {
+      return false;
+    }
+    await navigator.share(data);
+    return true;
+  } catch (error) {
+    // Closing the sheet should leave the address bar alone.
+    return error?.name === "AbortError";
+  }
+};
+
+const copyPreview = async (url) => {
+  try {
+    await navigator.clipboard.writeText(url);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+for (const link of document.querySelectorAll(".preview-link")) {
+  const variant = link.closest(".listen").querySelector(".variant").textContent.trim();
+  let feedbackTimer;
+  const retry = document.createElement("button");
+  retry.type = "button";
+  retry.className = "copy preview-copy";
+  retry.textContent = "Copy link";
+  retry.setAttribute("aria-label", "Copy link for " + variant);
+  retry.hidden = true;
+  link.after(retry);
+
+  const finish = (request, url, copied, sheetHandled) => {
+    if (request !== latestCopy) {
+      return;
+    }
+    window.clearTimeout(feedbackTimer);
+    link.classList.toggle("copied", copied);
+    if (copied) {
+      retry.hidden = document.activeElement !== retry;
+      feedbackTimer = window.setTimeout(() => link.classList.remove("copied"), 2200);
+      announceCopy("Preview link copied.", request);
+      return;
+    }
+    retry.hidden = false;
+    if (sheetHandled) {
+      announceCopy("Use Copy link to copy the preview URL.", request);
+      return;
+    }
+    try {
+      if (location.href !== url) {
+        history.pushState(null, "", url);
+      }
+      announceCopy("Copy the preview link from the address bar.", request);
+    } catch {
+      announceCopy("Use the preview link's context menu to copy its address.", request);
+    }
+  };
+
+  retry.addEventListener("blur", () => {
+    if (link.classList.contains("copied")) {
+      retry.hidden = true;
+    }
+  });
+  const start = (nativeShare) => {
+    const request = ++latestCopy;
+    const url = link.href;
+    Promise.all([
+      nativeShare && sharePreview({ title: "Klicky · " + variant, url }),
+      copyPreview(url),
+    ]).then(([sheetHandled, copied]) => {
+      finish(request, url, copied, sheetHandled);
+    }).catch(() => {
+      announceCopy("Use the preview link's context menu to copy its address.", request);
+    });
+  };
+  retry.addEventListener("click", () => start(false));
+  link.addEventListener("click", (event) => {
+    if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+      return;
+    }
+    event.preventDefault();
+    start(true);
+  });
+}
+
 const previews = [...document.querySelectorAll("audio")];
 const players = [...document.querySelectorAll("audio, video")];
 const soundRoom = document.getElementById("sounds");
@@ -181,6 +276,55 @@ for (const player of players) {
   player.addEventListener("pause", reflectPlayback);
   player.addEventListener("ended", reflectPlayback);
 }
+
+const soundFilters = document.querySelector(".sound-filters");
+if (soundRoom && soundFilters) {
+  const packSearch = soundFilters.querySelector("#sound-pack-search");
+  const switchType = soundFilters.querySelector("#sound-switch-type");
+  const resultCount = soundRoom.querySelector("#sound-results");
+  const emptyState = soundRoom.querySelector("#sound-empty");
+  const packs = [...soundRoom.querySelectorAll(".sound-grid > .pack")];
+
+  const updateSoundFilters = () => {
+    const query = packSearch.value.trim().toLowerCase();
+    const type = switchType.value;
+    let visible = 0;
+
+    for (const pack of packs) {
+      const nameMatches = pack.dataset.packName.includes(query);
+      const typeMatches = type === "all" || pack.dataset.switchType === type;
+      const matches = nameMatches && typeMatches;
+
+      if (!matches) {
+        for (const audio of pack.querySelectorAll("audio")) {
+          if (!audio.paused && !audio.ended) {
+            audio.pause();
+          }
+        }
+        pack.open = false;
+      }
+      pack.hidden = !matches;
+      visible += Number(matches);
+    }
+
+    resultCount.textContent = `Showing ${visible} of ${packs.length} packs`;
+    emptyState.hidden = visible !== 0;
+    reflectPlayback();
+  };
+
+  clearSoundFilters = () => {
+    packSearch.value = "";
+    switchType.value = "all";
+    updateSoundFilters();
+  };
+  packSearch.addEventListener("input", updateSoundFilters);
+  switchType.addEventListener("change", updateSoundFilters);
+  soundFilters.hidden = false;
+  updateSoundFilters();
+}
+
+revealFragment();
+window.addEventListener("hashchange", revealFragment);
 
 const contributorWindow = document.querySelector(".contributor-window");
 if (contributorWindow && "ResizeObserver" in window && CSS.supports("selector(:has(a:focus-visible))")) {

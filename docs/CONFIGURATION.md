@@ -20,6 +20,38 @@ volume = 0.8
 
 Pause is a session control and is not persisted in configuration. Startup is managed through the operating system's service/desktop controls.
 
+## Automatic-discovery preference (Unreleased)
+
+The coordination foundation reserves a persistent opt-out:
+
+```toml
+[updates]
+automatic = false
+```
+
+Missing `updates` or `automatic` defaults to `true`. Pack, volume and output
+changes preserve this preference. The default table may be omitted when saving.
+Manual checks remain available regardless of this preference. This foundation
+does not start automatic checks or notifications; native helper integration
+follows separately. Automatic installation is never permitted.
+
+Older releases ignore this table and can discard it on their next settings save.
+After a downgrade and upgrade, check the preference again before using a release
+that enables automatic discovery. Quiet deadlines and microphone observations
+are never configuration fields.
+
+Future helper workers use a separate private `ROOT/updates/metadata-v1.json`,
+bounded to 64 KiB and 16 installation contexts. It contains update cadence,
+release results and notification reservations, not playback settings. Do not edit
+the cache or remove its persistent lock file while a helper owns it. Missing or
+corrupt metadata recovers checks; corruption conservatively suppresses automatic
+notifications for that cache to avoid repeated interruptions. Deleting metadata
+also deletes its deduplication history. No exactly-once visible delivery is promised.
+In-place upgrades retain this history; version and route are refreshed from the
+current executable. Coordination fails before creating files if no absolute
+per-user data root is available; automatic metadata never falls back to the
+working directory.
+
 ## Audio-output preference
 
 This table is available from v0.8.0; see [which build you have](CLI.md#which-build-do-you-have). Release v0.7.0 ignores an `[audio_output]` table and leaves it out the next time it saves settings.

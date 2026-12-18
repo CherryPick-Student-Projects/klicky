@@ -116,6 +116,34 @@ Linux distribution packages can install shared packs under `/usr/share/klicky/so
 
 On macOS, user packs go in `~/Library/Application Support/klicky/sounds`. Windows standalone/Scoop copies use `%LOCALAPPDATA%\Klicky\sounds`; new Microsoft Store data uses the [package-private sounds folder](WINDOWS.md#files-and-custom-sounds). Back up Store custom packs before Reset or uninstall. Bundled packs stay in `sounds` beside the executable. Windows user packs override bundled names using Windows ordinal comparison. Windows validates pack names, bounds discovery/preparation and rejects malformed or incomplete OGG containers; see the [Windows guide](WINDOWS.md). Use the tray or CLI for live changes instead of editing active configuration.
 
+### Generate a pack from a slice table
+
+The optional [authoring tool](../tools/build_sound_pack.py) copies an existing
+Vorbis OGG and converts explicit slice rows into `config.json`. It needs Python
+3, FFmpeg's `ffprobe`, and a Klicky executable that provides `validate-pack`
+(for example, Windows v0.9.0). Write a UTF-8 CSV like this in `slices.csv`:
+
+```csv
+key,start_ms,duration_ms
+KeyA,0,120
+Space,120,160
+Return,280,150
+```
+
+Use [supported key names](#supported-key-names) and whole milliseconds. Each
+key may appear once, and the full range must fit within the recording. From the
+repository root, run:
+
+```text
+python tools/build_sound_pack.py recording.ogg slices.csv my-pack
+```
+
+If the executables are outside PATH, pass `--klicky PATH` and
+`--ffprobe PATH`. The tool leaves the source OGG intact, checks the generated
+pack with Klicky, and refuses an existing destination. Install the resulting
+folder with the steps under [Directory layout](#directory-layout). To remove an
+installed copy, use [Remove a custom pack](#remove-a-custom-pack).
+
 ## Configuration format
 
 ```json
@@ -158,7 +186,9 @@ Windows also requires mono or stereo audio with a sample rate from 8 to 192 kHz,
 - At most 256 MiB of decoded 16-bit PCM, and a separate 256 MiB limit on the combined prepared key slices. Overlapping ranges count toward the prepared total each time they are copied.
 - One complete Vorbis OGG stream with valid page structure, checksums and an end-of-stream marker; malformed, truncated or chained streams are rejected.
 
-The Linux/macOS loader does not currently enforce these Windows preparation limits or the same container-integrity checks. Keep custom recordings small and verify the pack on each platform you intend to support.
+The Linux/macOS playback loader does not currently enforce these Windows preparation limits or the same container-integrity checks. The optional offline [Unix validator](CLI.md#offline-pack-validation) applies its own resource budget. Keep custom recordings small and verify the pack on each platform you intend to support.
+
+For a pack that works across platforms, start with a copy and keep the original recording. If a WAV was renamed to `sound.ogg`, [convert it to Vorbis](#make-a-pack-from-your-own-recording). For a truncated stream, export again from the complete recording. Check that `defines` contains at least one key, remove silent or out-of-range slices, and split large maps into separate packs within the limits above. Recheck the timings after conversion.
 
 Selecting a pack while the engine is stopped can save the folder choice without loading its audio. A successful offline `klicky switch` is therefore not a validation result; use the [foreground validation steps](#validate-a-pack) below.
 
@@ -213,6 +243,48 @@ This example turns one short click in a recording you made into a working pack t
 5. **Install and check it.** Follow the install steps for your platform under [Directory layout](#directory-layout), then use [Validate a pack](#validate-a-pack). A successful offline `klicky switch` only saves the folder name; it is not a check that the audio loads.
 
 Listening is a separate step from validation. A pack that loads can still sound clipped or too quiet, so type with it and adjust the start and duration in `config.json`. Editing the file in your working folder does not change the installed copy: after an adjustment, follow [Update a custom pack](#update-a-custom-pack) and switch to the pack again.
+
+### Trim silence and stray clicks
+
+Trim a working copy when a recording includes a false start, a long tail or a
+second click after the sound you want. Try it with this
+[original example WAV](media/trim-click-example.wav), available under the
+[repository license](../LICENSE).
+
+![Before trimming, a 550 ms waveform has stray clicks outside a shaded 115–245 ms selection. After trimming, the retained waveform spans 0–130 ms.](media/trim-click-waveforms.png)
+
+Run the commands below from the repository root.
+
+1. **Find the attack and tail.** Play the source, then use the quiet stretches
+   as a starting point for choosing the bounds:
+
+   ```bash
+   ffmpeg -hide_banner -i docs/media/trim-click-example.wav -af "silencedetect=noise=-40dB:d=0.02" -f null -
+   ```
+
+   FFmpeg reports seconds. In the example, the attack begins near **120 ms**.
+   Start the selection at **115 ms** to leave a little room before it. Listen
+   past the main transient for the decay and end the selection at **245 ms**,
+   before the next stray click. For a noisier recording, adjust the threshold
+   and listen to the result. If a stray click overlaps the sound, choose another
+   take.
+
+2. **Export and listen.** Use those start and end timestamps in seconds. The
+   command creates a separate WAV and refuses to overwrite an existing output.
+
+   ```bash
+   ffmpeg -n -i docs/media/trim-click-example.wav -af "atrim=start=0.115:end=0.245,asetpts=PTS-STARTPTS" click-trimmed.wav
+   ffprobe -v error -show_entries format=duration -of csv=p=0 click-trimmed.wav
+   ```
+
+   The duration is `0.130000` seconds. Listen for the full attack and decay. If
+   you hear a cut at either edge, move that boundary into the nearby quiet
+   stretch and export again to a new file.
+
+Use the trimmed file as the input to the [Vorbis conversion above](#make-a-pack-from-your-own-recording).
+If this is the only sound in the resulting OGG, use `[0, 130]` for the example
+slice. [Loudness normalization](#loudness-normalization) adjusts the gain of a
+slice when the pack loads. Trimming chooses which samples go into that slice.
 
 ## Supported key names
 

@@ -236,3 +236,41 @@ fn creation_time(handle: HANDLE) -> Result<u64> {
     unsafe { GetProcessTimes(handle, &mut creation, &mut exit, &mut kernel, &mut user)? };
     Ok((u64::from(creation.dwHighDateTime) << 32) | u64::from(creation.dwLowDateTime))
 }
+
+#[cfg(test)]
+#[test]
+fn exit_wait_requires_the_retained_child_to_exit() -> Result<()> {
+    use std::io::{Read, Write};
+    use std::os::windows::io::AsHandle;
+    use std::process::{Command, Stdio};
+    use std::time::Duration;
+    const CHILD: &str = "KLICKY_TEST_EXIT_WAIT_CHILD";
+    if std::env::var_os(CHILD).is_some() {
+        // Only the test parent's private stdin pipe controls this child.
+        std::io::stdin().read_exact(&mut [0])?;
+        return Ok(());
+    }
+    let mut child = Command::new(std::env::current_exe()?)
+        .args([
+            "--exact",
+            "windows::process::exit_wait_requires_the_retained_child_to_exit",
+        ])
+        .env(CHILD, "1")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .spawn()?;
+    let handle = child.as_handle().try_clone_to_owned()?;
+    let process = ServerProcess {
+        identity: InstanceIdentity {
+            pid: child.id(),
+            creation_time: creation_time(HANDLE(handle.as_raw_handle()))?,
+            nonce: [1; 16],
+        },
+        handle,
+    };
+    assert!(!process.wait_until(Instant::now())?);
+    child.stdin.take().unwrap().write_all(&[1])?;
+    assert!(process.wait_until(Instant::now() + Duration::from_secs(10))?);
+    assert!(child.wait()?.success());
+    Ok(())
+}

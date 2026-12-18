@@ -1,5 +1,6 @@
 use anyhow::{bail, Context, Result};
 use clap::{Parser, Subcommand};
+use std::path::PathBuf;
 
 use crate::{config, engine, ipc, lifecycle, service};
 
@@ -16,6 +17,12 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
+    /// Show configuration and sound locations without starting Klicky
+    Paths {
+        /// Print schema-versioned JSON
+        #[arg(long)]
+        json: bool,
+    },
     /// Query or control this app's audio output
     Audio {
         #[command(subcommand)]
@@ -43,6 +50,8 @@ enum Commands {
     Stop,
     /// List available sound packs
     List,
+    /// Validate a sound-pack directory without starting Klicky
+    ValidatePack { directory: PathBuf },
     /// Switch to a different sound pack
     Switch { name: String },
     /// Set volume (0.0 - 1.0)
@@ -93,6 +102,7 @@ pub fn run() -> Result<()> {
     let cli = Cli::parse();
 
     match cli.command {
+        Commands::Paths { json } => crate::path_report::run(json)?,
         Commands::Audio { action } => cmd_audio(action)?,
         Commands::Update { check, yes, json } => {
             if json {
@@ -104,6 +114,14 @@ pub fn run() -> Result<()> {
         Commands::Start { benchmark } => engine::run(benchmark)?,
         Commands::Stop => service::stop()?,
         Commands::List => cmd_list()?,
+        Commands::ValidatePack { directory } => {
+            if !directory.is_dir() {
+                bail!("{} is not a directory", directory.display());
+            }
+            crate::soundpack::SoundPack::load_for_validation(&directory)
+                .with_context(|| format!("sound pack {} is not valid", directory.display()))?;
+            println!("Sound pack is valid: {}", directory.display());
+        }
         Commands::Switch { name } => cmd_switch(name)?,
         Commands::Volume { level } => cmd_volume(level)?,
         Commands::Status { json: false } => cmd_status()?,
@@ -209,7 +227,10 @@ fn cmd_list() -> Result<()> {
 
 fn cmd_switch(name: String) -> Result<()> {
     if config::resolve_sound_pack(&name, &config::sound_roots()).is_none() {
-        bail!("Sound pack '{}' not found", name);
+        bail!(
+            "Sound pack '{}' not found. Run 'klicky list' to see available sound packs.",
+            name
+        );
     }
 
     match ipc::send_command(&ipc::Command::Switch { pack: name.clone() }) {
@@ -321,12 +342,13 @@ fn status_volume_line(level: f32) -> String {
 }
 
 fn cmd_json_status() -> Result<()> {
-    let cfg = config::Config::load()?;
     let health = lifecycle::status(&config::runtime_dir())?;
     // Never substitute saved preferences for a live daemon's confirmed state.
+    // Saved configuration is read only when the daemon is not answering.
     let playback = if health.responsive {
         ipc::playback_status()?
     } else {
+        let cfg = config::Config::load()?;
         ipc::PlaybackState {
             sound_pack: cfg.sound_pack,
             volume: cfg.volume,

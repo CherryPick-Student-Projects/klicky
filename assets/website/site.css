@@ -576,6 +576,68 @@ details > p:last-child {
   .contributor-window.is-overflowing { overflow-x: auto; }
   .is-overflowing .contributor-faces[aria-hidden] { display: none; }
 }
+.sound-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(220px, 0.6fr);
+  gap: 14px 20px;
+  margin: 0 0 12px;
+  max-width: 760px;
+}
+.sound-filter-field {
+  min-width: 0;
+}
+.sound-filter-field label {
+  display: block;
+  margin-bottom: 7px;
+  color: #f0e4f5;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+.sound-filter-field input,
+.sound-filter-field select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 46px;
+  border: 1px solid #80648c;
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #21152f;
+  color: #fff3e6;
+  font: inherit;
+  font-size: 0.9rem;
+  color-scheme: dark;
+}
+.sound-filter-field input:focus-visible,
+.sound-filter-field select:focus-visible {
+  outline: 3px solid var(--honey);
+  outline-offset: 3px;
+}
+.sound-filter-help {
+  grid-column: 1 / -1;
+  margin: -4px 0 0;
+  color: #d3badc;
+  font-size: 0.78rem;
+}
+.sound-results {
+  min-height: 1.5em;
+  margin: 0 0 16px;
+  color: #f0e4f5;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+.sound-empty {
+  margin: 0 0 18px;
+  border: 1px dashed #9b7da7;
+  border-radius: 12px;
+  padding: 18px;
+  color: #f0e4f5;
+  font-size: 0.9rem;
+}
+.sound-grid[hidden],
+.sound-empty[hidden],
+.sound-filters[hidden] {
+  display: none;
+}
 .sound-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -609,15 +671,27 @@ details > p:last-child {
   margin: 13px 0 19px;
 }
 .listen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 10px;
   border-top: 1px solid #684a73;
   padding-top: 18px;
   margin-top: 17px;
+}
+.listen .variant,
+.listen-command {
+  flex: 0 0 100%;
+}
+.listen audio {
+  flex: 1 1 250px;
+  min-width: 0;
+  margin-bottom: 0;
 }
 .listen label,
 .listen .variant {
   font-size: 0.82rem;
   display: block;
-  margin-bottom: 9px;
 }
 .listen code {
   display: block;
@@ -629,7 +703,6 @@ details > p:last-child {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 12px;
 }
 .listen-command code {
   flex: 1;
@@ -647,6 +720,35 @@ audio {
   height: 36px;
   margin-bottom: 14px;
   color-scheme: dark;
+}
+.listen .preview-link {
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  color: #fff3e6;
+  text-decoration: none;
+}
+.listen .preview-copy {
+  position: static;
+  flex-basis: 100%;
+  min-height: 42px;
+}
+.preview-link::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff3e6' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 5M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19'/%3E%3C/svg%3E");
+}
+.preview-link.copied::before {
+  background: none;
+  content: "✓";
+  text-align: center;
+}
+.preview-link:hover,
+.preview-link:focus-visible {
+  border-color: currentColor;
 }
 .section-note {
   font-size: 0.8rem;
@@ -762,6 +864,12 @@ audio {
   flex-wrap: wrap;
   font-weight: 800;
   font-size: 0.85rem;
+}
+#linux-source .method-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding-block: 2px;
 }
 .note {
   border-left: 3px solid var(--violet);
@@ -1254,6 +1362,19 @@ audio {
     margin-top: 24px;
     gap: 12px;
     font-size: 0.7rem;
+    width: fit-content;
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: #210e3673;
+    color: #fff;
+    box-shadow: inset 0 1px #ffffff38;
+  }
+  @supports (backdrop-filter: blur(1.5px)) or (-webkit-backdrop-filter: blur(1.5px)) {
+    .hero-facts {
+      background: linear-gradient(120deg, #50245166, #210e3661);
+      -webkit-backdrop-filter: blur(1.5px) saturate(135%);
+      backdrop-filter: blur(1.5px) saturate(135%);
+    }
   }
   .hero .eyebrow {
     font-size: 0.65rem;
@@ -1300,6 +1421,13 @@ audio {
   }
   .sound-grid {
     grid-template-columns: 1fr;
+  }
+  .sound-filters {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .sound-filter-help {
+    grid-column: auto;
   }
   .pack {
     padding: 21px;

@@ -18,13 +18,22 @@ pub const COMMAND_TIMEOUT: Duration = Duration::from_secs(3);
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum Command {
     Stop,
-    Audio { command: crate::audio::AudioCommand },
-    Switch { pack: String },
-    Volume { level: f32 },
+    Audio {
+        command: crate::audio::AudioCommand,
+    },
+    Switch {
+        pack: String,
+    },
+    Volume {
+        level: f32,
+    },
     Status,
     PlaybackStatus,
     Pause,
     Resume,
+    Quiet {
+        command: crate::quiet::control::Command,
+    },
 }
 
 pub struct Request {
@@ -69,9 +78,22 @@ struct Response {
     audio: Option<crate::audio::AudioStatus>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     outputs: Option<crate::audio::OutputList>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    quiet: Option<crate::quiet::control::Status>,
 }
 
 impl Request {
+    pub fn quiet(&mut self, state: crate::quiet::control::Status) -> Result<()> {
+        state.validate()?;
+        self.queue_response(Response {
+            pid: std::process::id() as i32,
+            error: None,
+            playback: None,
+            audio: None,
+            outputs: None,
+            quiet: Some(state),
+        })
+    }
     #[cfg(any(target_os = "linux", target_os = "macos"))]
     pub fn outputs(&mut self, list: crate::audio::OutputList) -> Result<()> {
         list.validate()?;
@@ -81,6 +103,7 @@ impl Request {
             playback: None,
             audio: None,
             outputs: Some(list),
+            quiet: None,
         })
     }
     pub fn acknowledge(&mut self) -> Result<()> {
@@ -107,6 +130,7 @@ impl Request {
             playback: None,
             audio: Some(state),
             outputs: None,
+            quiet: None,
         })
     }
 
@@ -121,6 +145,7 @@ impl Request {
             playback,
             audio: None,
             outputs: None,
+            quiet: None,
         })
     }
 

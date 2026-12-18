@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 mod unix;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 pub use unix::{
-    available_sound_packs, ensure_runtime_dir, resolve_sound_pack, runtime_dir, socket_path,
-    sound_roots,
+    available_sound_packs, config_path, ensure_runtime_dir, resolve_sound_pack, runtime_dir,
+    socket_path, sound_roots, update_directory,
 };
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -19,6 +19,26 @@ pub struct Config {
         skip_serializing_if = "crate::audio::OutputPreference::is_default"
     )]
     pub audio_output: crate::audio::OutputPreference,
+    #[serde(default, skip_serializing_if = "UpdatePreferences::is_default")]
+    pub updates: UpdatePreferences,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct UpdatePreferences {
+    pub automatic: bool,
+}
+
+impl Default for UpdatePreferences {
+    fn default() -> Self {
+        Self { automatic: true }
+    }
+}
+
+impl UpdatePreferences {
+    pub fn is_default(&self) -> bool {
+        self.automatic
+    }
 }
 
 /// TOML stores floats as f64, which turns an f32 `0.8` into `0.800000011920929`.
@@ -33,6 +53,7 @@ impl Default for Config {
             sound_pack: "eg-oreo".to_string(),
             volume: 0.8,
             audio_output: Default::default(),
+            updates: Default::default(),
         }
     }
 }
@@ -49,6 +70,28 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::Config;
+
+    #[test]
+    fn automatic_update_default_and_opt_out_survive_playback_round_trips() {
+        let legacy: Config = toml::from_str("sound_pack='eg-oreo'\nvolume=0.1").unwrap();
+        assert!(legacy.updates.automatic);
+        let mut opted_out = legacy;
+        opted_out.updates.automatic = false;
+        opted_out.sound_pack = "another-pack".into();
+        opted_out.volume = 0.5;
+        opted_out.audio_output = crate::audio::OutputPreference::Device {
+            backend: crate::audio::Backend::Wasapi,
+            id: "fixture-output".into(),
+        };
+        let saved = toml::to_string_pretty(&opted_out).unwrap();
+        let roundtrip: Config = toml::from_str(&saved).unwrap();
+        assert!(!roundtrip.updates.automatic);
+        assert_eq!(roundtrip.sound_pack, "another-pack");
+        assert_eq!(roundtrip.audio_output, opted_out.audio_output);
+        assert!(!toml::to_string(&Config::default())
+            .unwrap()
+            .contains("[updates]"));
+    }
 
     #[test]
     fn saved_volume_uses_the_shortest_decimal() {

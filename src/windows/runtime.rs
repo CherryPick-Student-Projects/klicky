@@ -1,5 +1,8 @@
 //! One coordinator activates prepared state and retains ownership through teardown.
 mod activation;
+mod quiet;
+#[cfg(test)]
+mod tests;
 use std::os::windows::io::{AsHandle, AsRawHandle, BorrowedHandle, FromRawHandle, OwnedHandle};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -77,6 +80,44 @@ pub struct Controller {
     shared: Arc<Shared>,
 }
 impl Controller {
+    fn new(paused: bool) -> Result<(Self, Receiver<()>)> {
+        let changed = unsafe { CreateEventW(None, true, false, None)? };
+        let (wake, wakes) = bounded(1);
+        let config = Config::default();
+        let shared = Arc::new(Shared {
+            view: Mutex::new(View {
+                audio: crate::audio::AudioStatus {
+                    schema_version: 1,
+                    requested: None,
+                    active: None,
+                    availability: crate::audio::Availability::Initializing,
+                    manual_paused: paused,
+                    can_select: true,
+                    can_enumerate: true,
+                    can_retry: true,
+                },
+                snapshot: Snapshot {
+                    state: EngineState::Starting,
+                    sound_pack: config.sound_pack,
+                    volume: config.volume,
+                },
+                paused,
+                busy: true,
+                last_error: None,
+                finished: false,
+                already_running: false,
+                diagnostics: None,
+            }),
+            commands: Mutex::new(None),
+            changed: unsafe { OwnedHandle::from_raw_handle(changed.0) },
+            stop: AtomicBool::new(false),
+            desktop_active: AtomicBool::new(false),
+            desktop_epoch: AtomicU64::new(0),
+            wake,
+        });
+        Ok((Self { shared }, wakes))
+    }
+
     pub fn changed_handle(&self) -> BorrowedHandle<'_> {
         self.shared.changed.as_handle()
     }
@@ -121,41 +162,8 @@ pub struct Host {
 impl Host {
     /// The frontend must verify its desktop/session before enabling capture.
     pub fn spawn(paths: Paths, options: Options) -> Result<Self> {
-        let changed = unsafe { CreateEventW(None, true, false, None)? };
-        let (wake, wakes) = bounded(1);
-        let config = Config::default();
-        let shared = Arc::new(Shared {
-            view: Mutex::new(View {
-                audio: crate::audio::AudioStatus {
-                    schema_version: 1,
-                    requested: None,
-                    active: None,
-                    availability: crate::audio::Availability::Initializing,
-                    manual_paused: options.paused,
-                    can_select: true,
-                    can_enumerate: true,
-                    can_retry: true,
-                },
-                snapshot: Snapshot {
-                    state: EngineState::Starting,
-                    sound_pack: config.sound_pack,
-                    volume: config.volume,
-                },
-                paused: options.paused,
-                busy: true,
-                last_error: None,
-                finished: false,
-                already_running: false,
-                diagnostics: None,
-            }),
-            commands: Mutex::new(None),
-            changed: unsafe { OwnedHandle::from_raw_handle(changed.0) },
-            stop: AtomicBool::new(false),
-            desktop_active: AtomicBool::new(false),
-            desktop_epoch: AtomicU64::new(0),
-            wake,
-        });
-        let flags = Arc::clone(&shared);
+        let (controller, wakes) = Controller::new(options.paused)?;
+        let flags = Arc::clone(&controller.shared);
         let worker = thread::Builder::new()
             .name("klicky-engine".into())
             .spawn(move || {
@@ -201,7 +209,7 @@ impl Host {
                 }
             })?;
         Ok(Self {
-            controller: Controller { shared },
+            controller,
             worker: Some(worker),
         })
     }
@@ -272,7 +280,7 @@ struct State {
     config: Config,
     config_loaded: bool,
     pack: Option<SoundPack>,
-    paused: bool,
+    quiet: crate::quiet::QuietState,
     recovering: bool,
     desktop_epoch: u64,
     started: Instant,
@@ -293,7 +301,7 @@ impl State {
     fn new(paths: Paths, options: Options, shared: Arc<Shared>, wakes: Receiver<()>) -> Self {
         Self {
             paths,
-            paused: options.paused,
+            quiet: crate::quiet::QuietState::new(options.paused),
             options,
             shared,
             wakes,
@@ -384,6 +392,7 @@ impl State {
                 return Ok(());
             }
             self.apply_desktop();
+            self.refresh_quiet()?;
             for _ in 0..8 {
                 let Ok(pending) = self.commands.try_recv() else {
                     break;
@@ -393,6 +402,7 @@ impl State {
                     break;
                 }
             }
+            self.refresh_quiet()?;
             self.sync_capture();
             for _ in 0..32 {
                 let Ok(press) = self.keys.try_recv() else {
@@ -419,9 +429,16 @@ impl State {
                     select.recv(packs.availability());
                 }
             }
-            let wait = self.options.duration.map_or(TICK, |limit| {
+            let mut wait = self.options.duration.map_or(TICK, |limit| {
                 limit.saturating_sub(self.started.elapsed()).min(TICK)
             });
+            if self.quiet.reasons().snoozed {
+                wait = wait.min(
+                    self.quiet
+                        .snooze_remaining(crate::quiet::clock::now()?)
+                        .unwrap_or_default(),
+                );
+            }
             let _ = select.ready_timeout(wait);
             let _ = self.wakes.try_recv();
         }
@@ -576,7 +593,9 @@ impl State {
             EngineState::Failed
         } else if self.pack.is_none() || !self.input_ready {
             EngineState::Starting
-        } else if self.paused || !self.shared.desktop_active.load(Ordering::Acquire) {
+        } else if self.quiet.reasons().is_quiet()
+            || !self.shared.desktop_active.load(Ordering::Acquire)
+        {
             EngineState::Paused
         } else if self.output.as_ref().is_some_and(Output::is_available) {
             EngineState::Ready
@@ -620,7 +639,7 @@ impl State {
             } else {
                 Availability::Unavailable
             },
-            manual_paused: self.paused,
+            manual_paused: self.quiet.reasons().manual_paused,
             can_select: true,
             can_enumerate: true,
             can_retry: true,
@@ -663,7 +682,7 @@ impl State {
         if matches!(command, Command::Stop {} | Command::PrepareUpdate {}) {
             let update = super::protocol::UpdateState {
                 restart: !self.shared.stop.swap(true, Ordering::AcqRel) && self.stopping.is_none(),
-                paused: self.paused,
+                paused: self.quiet.reasons().manual_paused,
             };
             self.begin_stop();
             self.receipts
@@ -714,6 +733,19 @@ impl State {
             return;
         }
         match command {
+            Command::Quiet { command } => match self.apply_quiet(&command) {
+                Ok(quiet) => {
+                    pending.respond(Outcome::Quiet { quiet });
+                }
+                Err(error) => {
+                    let code = if error.downcast_ref::<crate::quiet::SnoozeError>().is_some() {
+                        ErrorCode::InvalidRequest
+                    } else {
+                        ErrorCode::Unavailable
+                    };
+                    pending.respond(failure(code, &format!("{error:#}")));
+                }
+            },
             Command::Audio { command } => {
                 use crate::audio::AudioCommand;
                 match command {
@@ -754,9 +786,20 @@ impl State {
                 }
             }
             Command::Pause { paused } => {
-                self.paused = paused;
-                self.sync_capture();
-                pending.respond(self.success());
+                if self.quiet.reasons().manual_paused == paused {
+                    pending.respond(self.success());
+                    return;
+                }
+                self.quiet.set_manual_paused(paused);
+                match self.fence_quiet() {
+                    Ok(()) => {
+                        pending.respond(self.success());
+                    }
+                    Err(error) => {
+                        self.fault = Some(format!("{error:#}"));
+                        pending.respond(failure(ErrorCode::Unavailable, &format!("{error:#}")));
+                    }
+                }
             }
             Command::Switch { pack } => {
                 let deadline = pending.deadline;
@@ -839,16 +882,23 @@ impl State {
         }
     }
 
+    fn accept_press(&mut self, press: &Press, epoch: u64, now: Instant) -> bool {
+        if press.epoch != epoch {
+            self.diagnostics.obsolete_epoch += 1;
+            return false;
+        }
+        if now.saturating_duration_since(press.key.timestamp) > input::MAX_KEY_AGE {
+            self.diagnostics.stale += 1;
+            return false;
+        }
+        true
+    }
+
     fn play(&mut self, press: Press) {
         let Some(input) = &self.input else {
             return;
         };
-        if press.epoch != input.epoch() {
-            self.diagnostics.obsolete_epoch += 1;
-            return;
-        }
-        if press.key.timestamp.elapsed() > input::MAX_KEY_AGE {
-            self.diagnostics.stale += 1;
+        if !self.accept_press(&press, input.epoch(), Instant::now()) {
             return;
         }
         if self.engine_state() != EngineState::Ready {
@@ -977,7 +1027,7 @@ impl State {
         let view = View {
             snapshot: self.snapshot(),
             audio: self.audio_status(),
-            paused: self.paused,
+            paused: self.quiet.reasons().manual_paused,
             busy: self.active.is_some() || self.packs.as_ref().is_some_and(Worker::is_busy),
             last_error: self
                 .failure

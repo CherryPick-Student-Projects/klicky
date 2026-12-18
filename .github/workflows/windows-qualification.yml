@@ -43,9 +43,6 @@ jobs:
       KLICKY_QUALIFICATION_TREE_STATE: clean
     steps:
       - uses: actions/checkout@v7
-      - name: Install Linux audio headers
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libpulse-dev
       - name: Install declared minimum Rust
         run: rustup toolchain install 1.87.0 --profile minimal --component rustfmt --component clippy
       - uses: ./.github/actions/rust-cache
@@ -60,6 +57,10 @@ jobs:
         run: cargo +1.87.0 clippy --locked --all-targets --manifest-path tools/windows-qualification/Cargo.toml -- -D warnings
       - name: Build qualification executable
         run: cargo +1.87.0 build --locked --release --manifest-path tools/windows-qualification/Cargo.toml
+      - name: Check qualification CLI
+        run: |
+          ./target/windows-qualification/release/klicky-qualify info
+          ./target/windows-qualification/release/klicky-qualify reference --pack sounds/eg-oreo --output target/reference.wav
       - name: Check analysis CLI
         run: python tools/windows-qualification/analyze.py --help
       - uses: actions/upload-artifact@v7
