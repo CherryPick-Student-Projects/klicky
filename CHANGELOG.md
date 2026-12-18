@@ -8,11 +8,34 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Document current sound-pack compatibility and add regression tests without changing Unix validation policy ([#415](https://github.com/Muneer320/klicky/issues/415)).
+
+- Link the community welcome, winter-program guide, tracker walkthrough and first-PR guide from the README and website contributor sections ([#459](https://github.com/Muneer320/klicky/issues/459)).
+
+- Add a copyable PowerShell documentation-check command and retain separate APT/website validation guidance ([#369](https://github.com/Muneer320/klicky/issues/369)).
+
+- Cover Windows coordinator, local control and login startup policies with isolated regression tests ([#414](https://github.com/Muneer320/klicky/issues/414)).
+
+- Show configuration and sound locations offline with `klicky paths` and `klicky paths --json` ([#392](https://github.com/Muneer320/klicky/issues/392)).
+
+- Illustrate how to trim a keystroke recording with a waveform and example commands ([#377](https://github.com/Muneer320/klicky/issues/377)).
+
+- Open the native share sheet for individual sound previews where supported and offer a separate copy action when clipboard access is blocked ([#385](https://github.com/Muneer320/klicky/issues/385)).
+
+- Build a sound pack from an OGG recording and a key-by-key slice table with `tools/build_sound_pack.py` ([#394](https://github.com/Muneer320/klicky/issues/394)).
+
+- Add inactive update coordination with private bounded metadata, OS-backed exclusion, crash retry reservations, notification deduplication and a persistent automatic-discovery opt-out; native activation follows separately ([#358](https://github.com/Muneer320/klicky/issues/358)).
+
+- Integrate independent quiet reasons into both engine owners with voice/input fencing and dedicated typed IPC, preserving manual Pause status and installer state; CLI snooze and detector controls follow separately ([#296](https://github.com/Muneer320/klicky/issues/296)).
+
 - Add an inactive update-discovery scheduler with daily success cadence, retry backoff, server cooldowns and local request coalescing; automatic checks are not enabled yet ([#358](https://github.com/Muneer320/klicky/issues/358)).
 
 - Add an inactive shared quiet-state foundation with independent manual Pause, session snooze and microphone reasons; engine and user controls follow separately ([#296](https://github.com/Muneer320/klicky/issues/296)).
 
 - Add an optional Qt Home window for confirmed playback and output status, Pause, Resume, and volume ([#293](https://github.com/Muneer320/klicky/issues/293)).
+- Add progressive pack-name and switch-type filters to the website sound room, with an announced result count and empty state ([#386](https://github.com/Muneer320/klicky/issues/386)).
+
+- Add offline sound-pack validation with `klicky validate-pack DIRECTORY` on Linux and macOS ([#393](https://github.com/Muneer320/klicky/issues/393)).
 
 - Summarize local Windows login trials by startup route and load, including polling uncertainty and missing observations ([#62](https://github.com/Muneer320/klicky/issues/62)).
 - Document GNOME AppIndicator/StatusNotifier setup, missing-icon diagnosis and the real-session qualification checklist for the optional Linux tray helper ([#204](https://github.com/Muneer320/klicky/issues/204)).
@@ -25,7 +48,15 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Clarify platform-specific sound paths, runtime files and macOS audio selection in the manual ([#368](https://github.com/Muneer320/klicky/issues/368)).
+
+- Improve Linux source-link targets and mobile hero text contrast with a subtle frosted surface ([#420](https://github.com/Muneer320/klicky/issues/420)).
+- Show actionable errors when selecting missing sound packs, including a `klicky list` hint for long pack names (fixes [#390](https://github.com/Muneer320/klicky/issues/390)).
+
 - Clarify separate removal of the optional Linux tray and fix the Windows sound-pack help link ([#421](https://github.com/Muneer320/klicky/issues/421)).
+
+- Release Waybar, i3blocks and Polybar client pipe readers after command timeouts by stopping the command's process group, so descendants holding stdout or stderr no longer retain threads until they exit ([#412](https://github.com/Muneer320/klicky/issues/412)).
+- Query the live daemon before loading saved configuration in `status --json`, so a malformed config file no longer hides confirmed live pack, volume and Pause state ([#417](https://github.com/Muneer320/klicky/issues/417)).
 
 - Generate README and website contributor avatars from the canonical credits, reject generated-output drift in PRs, and replace avatar synchronization PRs with dedicated-App commits so contributors only maintain their credit entry ([#425](https://github.com/Muneer320/klicky/issues/425)).
 
@@ -41,6 +72,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Build the Windows qualification tool’s portable CLI without playback dependencies on Linux and macOS ([#251](https://github.com/Muneer320/klicky/issues/251)).
 - Refresh the shared README and website social poster with the simplified Klicky artwork and matching image descriptions ([#360](https://github.com/Muneer320/klicky/pull/360)).
 - Refresh the root and Linux tray lockfiles to Serde 1.0.230 after 1.0.229 was yanked; retain all dependency-audit checks and exceptions unchanged ([#361](https://github.com/Muneer320/klicky/pull/361)).
 

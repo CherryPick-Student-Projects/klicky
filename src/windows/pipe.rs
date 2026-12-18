@@ -283,3 +283,18 @@ pub(super) fn process_logon_sid(process: HANDLE) -> Result<String> {
         Ok(text.to_string()?)
     }
 }
+
+#[cfg(test)]
+impl PipePool {
+    pub(super) fn isolated(owner: InstanceOwner) -> Result<Self> {
+        let nonce = u128::from_le_bytes(owner.identity().nonce);
+        let address = PipeAddress {
+            name: format!(r"\\.\pipe\Klicky.test.{nonce:x}")
+                .encode_utf16()
+                .chain(Some(0))
+                .collect(),
+            logon_sid: current_logon_sid()?,
+        };
+        Self::bind_at(owner, address)
+    }
+}

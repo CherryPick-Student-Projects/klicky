@@ -13,6 +13,8 @@ $env:KLICKY_QUALIFICATION_TREE_STATE = if (git status --porcelain=v1) { 'dirty' 
 cargo build --locked --release --manifest-path tools/windows-qualification/Cargo.toml
 ```
 
+On Linux and macOS, the portable `info` and `reference` commands build without audio development headers. Capture and playback require Windows.
+
 The standalone crate reuses the shared sound loader and Player. `baseline` uses that Player's buffer policy; the native Windows app has its own renderer. `device-default` explicitly requests CPAL's default buffer policy for comparison; neither request is a measured endpoint buffer.
 
 ## Controlled Windows recording

@@ -2,7 +2,10 @@
 //!
 //! The engine must expire snooze before status/input dispatch, clear voices and
 //! fence old input around quiet transitions, then combine these reasons with its
-//! existing lifecycle, session and audio gates. No runtime uses this module yet.
+//! existing lifecycle, session and audio gates.
+#[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+pub(crate) mod clock;
+pub mod control;
 use std::fmt;
 use std::time::Duration;
 
@@ -40,7 +43,8 @@ impl fmt::Display for SnoozeError {
 
 impl std::error::Error for SnoozeError {}
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct QuietReasons {
     pub manual_paused: bool,
     pub snoozed: bool,

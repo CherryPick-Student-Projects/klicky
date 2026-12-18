@@ -25,6 +25,7 @@ import json
 import os
 import queue
 import re
+import signal
 import stat
 import subprocess
 import sys
@@ -84,25 +85,45 @@ def _read_output(pipe, output):
         output.put(error)
 
 
+def _stop_command(child, readers, deadline):
+    """Stop the command group before reaping its leader, then bound reader cleanup."""
+    if child.returncode is None:
+        if os.name == "posix":
+            # An unreaped leader keeps its process-group ID, so this cannot hit a reused PID.
+            with contextlib.suppress(OSError):
+                os.killpg(child.pid, signal.SIGKILL)
+        child.kill()
+        child.wait()
+    # Killing the group closes descendants' copies of the pipes, so readers reach EOF.
+    for reader in readers:
+        reader.join(max(0, deadline - time.monotonic()))
+
+
 def run(klicky, args, timeout=TIMEOUT, diagnostics=False):
     deadline = time.monotonic() + timeout
+    # A private group lets cleanup stop descendants that inherited the pipes.
+    group = {"start_new_session": True} if os.name == "posix" else {}
     try:
         child = subprocess.Popen(
             [*klicky, *args],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE if diagnostics else subprocess.DEVNULL,
+            **group,
         )
     except OSError:
         raise Unavailable("klicky could not be run") from None
     output = queue.Queue(maxsize=1)
     # A reader thread supports the same bounded pipe read on Linux and Windows.
     reader = threading.Thread(target=_read_output, args=(child.stdout, output), daemon=True)
+    readers = [reader]
     errors = queue.Queue(maxsize=1)
     try:
         reader.start()
         if diagnostics:
-            threading.Thread(target=_read_output, args=(child.stderr, errors), daemon=True).start()
+            diagnostic_reader = threading.Thread(target=_read_output, args=(child.stderr, errors), daemon=True)
+            readers.append(diagnostic_reader)
+            diagnostic_reader.start()
         captured = output.get(timeout=max(0, deadline - time.monotonic()))
         if isinstance(captured, OSError):
             raise Unavailable("klicky output could not be read")
@@ -124,9 +145,7 @@ def run(klicky, args, timeout=TIMEOUT, diagnostics=False):
     except (queue.Empty, subprocess.TimeoutExpired):
         raise Unavailable("klicky did not answer in time") from None
     finally:
-        if child.poll() is None:
-            child.kill()
-            child.wait()
+        _stop_command(child, readers, deadline)
 
 
 def _reject_constant(name):

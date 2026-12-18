@@ -302,13 +302,53 @@
               and press Play to listen.
             </p>
           </div>
+          <div class="sound-filters" hidden>
+            <div class="sound-filter-field">
+              <label for="sound-pack-search">Pack name</label>
+              <input
+                id="sound-pack-search"
+                type="search"
+                autocomplete="off"
+                placeholder="Search pack names"
+                aria-describedby="sound-filter-help"
+              />
+            </div>
+            <div class="sound-filter-field">
+              <label for="sound-switch-type">Switch type</label>
+              <select id="sound-switch-type">
+                <option value="all">All switch types</option>
+                <option value="linear">Linear</option>
+                <option value="tactile">Tactile</option>
+                <option value="clicky">Clicky</option>
+                <option value="other">Other / not specified</option>
+              </select>
+            </div>
+            <p id="sound-filter-help" class="sound-filter-help">
+              Search pack names, including PBT/ABS variants, or filter by switch mechanism.
+            </p>
+          </div>
+          <p
+            id="sound-results"
+            class="sound-results"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+          ></p>
+          <p id="sound-empty" class="sound-empty" hidden>
+            No packs match those filters. Try another name or switch type.
+          </p>
           <div class="sound-grid">
-            <details class="pack" style="--pack-color: #a88dbb">
+            <details
+              class="pack"
+              data-pack-name="cherry mx black cherrymx-black-pbt cherrymx-black-abs"
+              data-switch-type="linear"
+              style="--pack-color: #a88dbb"
+            >
               <summary>
                 <span class="swatch" aria-hidden="true"></span>Cherry MX Black
               </summary>
               <p>A deeper voice for everyday typing.</p>
-              <div class="listen">
+              <div class="listen" id="preview-cherrymx-black-pbt">
                 <span class="variant" id="label-cherrymx-black-pbt"
                   >Cherry MX Black · PBT keycaps</span
                 ><div class="listen-command">
@@ -335,8 +375,10 @@
                     >Download the audio.</a
                   >
                 </audio>
+                <a class="copy preview-link" href="#preview-cherrymx-black-pbt"
+                  aria-label="Share preview link for Cherry MX Black · PBT keycaps">Share</a>
               </div>
-              <div class="listen">
+              <div class="listen" id="preview-cherrymx-black-abs">
                 <span class="variant" id="label-cherrymx-black-abs"
                   >Cherry MX Black · ABS keycaps</span
                 ><div class="listen-command">
@@ -363,14 +405,21 @@
                     >Download the audio.</a
                   >
                 </audio>
+                <a class="copy preview-link" href="#preview-cherrymx-black-abs"
+                  aria-label="Share preview link for Cherry MX Black · ABS keycaps">Share</a>
               </div>
             </details>
-            <details class="pack" style="--pack-color: #8fbded">
+            <details
+              class="pack"
+              data-pack-name="cherry mx blue cherrymx-blue-pbt cherrymx-blue-abs"
+              data-switch-type="clicky"
+              style="--pack-color: #8fbded"
+            >
               <summary>
                 <span class="swatch" aria-hidden="true"></span>Cherry MX Blue
               </summary>
               <p>A bright, characterful click.</p>
-              <div class="listen">
+              <div class="listen" id="preview-cherrymx-blue-pbt">
                 <span class="variant" id="label-cherrymx-blue-pbt"
                   >Cherry MX Blue · PBT keycaps</span
                 ><div class="listen-command">
@@ -397,8 +446,10 @@
                     >Download the audio.</a
                   >
                 </audio>
+                <a class="copy preview-link" href="#preview-cherrymx-blue-pbt"
+                  aria-label="Share preview link for Cherry MX Blue · PBT keycaps">Share</a>
               </div>
-              <div class="listen">
+              <div class="listen" id="preview-cherrymx-blue-abs">
                 <span class="variant" id="label-cherrymx-blue-abs"
                   >Cherry MX Blue · ABS keycaps</span
                 ><div class="listen-command">
@@ -425,14 +476,21 @@
                     >Download the audio.</a
                   >
                 </audio>
+                <a class="copy preview-link" href="#preview-cherrymx-blue-abs"
+                  aria-label="Share preview link for Cherry MX Blue · ABS keycaps">Share</a>
               </div>
             </details>
-            <details class="pack" style="--pack-color: #d8a178">
+            <details
+              class="pack"
+              data-pack-name="cherry mx brown cherrymx-brown-pbt cherrymx-brown-abs"
+              data-switch-type="tactile"
+              style="--pack-color: #d8a178"
+            >
               <summary>
                 <span class="swatch" aria-hidden="true"></span>Cherry MX Brown
               </summary>
               <p>A softer stop along the way.</p>
-              <div class="listen">
+              <div class="listen" id="preview-cherrymx-brown-pbt">
                 <span class="variant" id="label-cherrymx-brown-pbt"
                   >Cherry MX Brown · PBT keycaps</span
                 ><div class="listen-command">
@@ -459,8 +517,10 @@
                     >Download the audio.</a
                   >
                 </audio>
+                <a class="copy preview-link" href="#preview-cherrymx-brown-pbt"
+                  aria-label="Share preview link for Cherry MX Brown · PBT keycaps">Share</a>
               </div>
-              <div class="listen">
+              <div class="listen" id="preview-cherrymx-brown-abs">
                 <span class="variant" id="label-cherrymx-brown-abs"
                   >Cherry MX Brown · ABS keycaps</span
                 ><div class="listen-command">
@@ -487,14 +547,21 @@
                     >Download the audio.</a
                   >
                 </audio>
+                <a class="copy preview-link" href="#preview-cherrymx-brown-abs"
+                  aria-label="Share preview link for Cherry MX Brown · ABS keycaps">Share</a>
               </div>
             </details>
-            <details class="pack" style="--pack-color: #f195a7">
+            <details
+              class="pack"
+              data-pack-name="cherry mx red cherrymx-red-pbt cherrymx-red-abs"
+              data-switch-type="linear"
+              style="--pack-color: #f195a7"
+            >
               <summary>
                 <span class="swatch" aria-hidden="true"></span>Cherry MX Red
               </summary>
               <p>Another rhythm to settle into.</p>
-              <div class="listen">
+              <div class="listen" id="preview-cherrymx-red-pbt">
                 <span class="variant" id="label-cherrymx-red-pbt"
                   >Cherry MX Red · PBT keycaps</span
                 ><div class="listen-command">
@@ -521,8 +588,10 @@
                     >Download the audio.</a
                   >
                 </audio>
+                <a class="copy preview-link" href="#preview-cherrymx-red-pbt"
+                  aria-label="Share preview link for Cherry MX Red · PBT keycaps">Share</a>
               </div>
-              <div class="listen">
+              <div class="listen" id="preview-cherrymx-red-abs">
                 <span class="variant" id="label-cherrymx-red-abs"
                   >Cherry MX Red · ABS keycaps</span
                 ><div class="listen-command">
@@ -549,14 +618,21 @@
                     >Download the audio.</a
                   >
                 </audio>
+                <a class="copy preview-link" href="#preview-cherrymx-red-abs"
+                  aria-label="Share preview link for Cherry MX Red · ABS keycaps">Share</a>
               </div>
             </details>
-            <details class="pack" style="--pack-color: #ece3d8">
+            <details
+              class="pack"
+              data-pack-name="eg oreo eg-oreo"
+              data-switch-type="other"
+              style="--pack-color: #ece3d8"
+            >
               <summary>
                 <span class="swatch" aria-hidden="true"></span>EG Oreo
               </summary>
               <p>The default. A lovely place to start.</p>
-              <div class="listen">
+              <div class="listen" id="preview-eg-oreo">
                 <span class="variant" id="label-eg-oreo"
                   >EG Oreo · Included default</span
                 ><div class="listen-command">
@@ -580,14 +656,21 @@
                   Your browser cannot play this preview.
                   <a href="assets/audio/eg-oreo.mp3">Download the audio.</a>
                 </audio>
+                <a class="copy preview-link" href="#preview-eg-oreo"
+                  aria-label="Share preview link for EG Oreo · Included default">Share</a>
               </div>
             </details>
-            <details class="pack" style="--pack-color: #c084fc">
+            <details
+              class="pack"
+              data-pack-name="eg crystal purple eg-crystal-purple"
+              data-switch-type="other"
+              style="--pack-color: #c084fc"
+            >
               <summary>
                 <span class="swatch" aria-hidden="true"></span>EG Crystal Purple
               </summary>
               <p>Klicky has a soft spot for purple.</p>
-              <div class="listen">
+              <div class="listen" id="preview-eg-crystal-purple">
                 <span class="variant" id="label-eg-crystal-purple"
                   >EG Crystal Purple · Included pack</span
                 ><div class="listen-command">
@@ -614,6 +697,8 @@
                     >Download the audio.</a
                   >
                 </audio>
+                <a class="copy preview-link" href="#preview-eg-crystal-purple"
+                  aria-label="Share preview link for EG Crystal Purple · Included pack">Share</a>
               </div>
             </details>
           </div>
@@ -1111,13 +1196,22 @@ $env:KLICKY_SYSTEM_SOUNDS_DIR = (Resolve-Path .\sounds).Path
           <li><a href="https://github.com/iyazici00" target="_blank" rel="noopener noreferrer" title="iyazici00"><img src="https://github.com/iyazici00.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="iyazici00" /></a></li>
           <li><a href="https://github.com/Nandaninaulaa" target="_blank" rel="noopener noreferrer" title="Nandaninaulaa"><img src="https://github.com/Nandaninaulaa.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="Nandaninaulaa" /></a></li>
           <li><a href="https://github.com/Yurii201811" target="_blank" rel="noopener noreferrer" title="Yurii201811"><img src="https://github.com/Yurii201811.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="Yurii201811" /></a></li>
+          <li><a href="https://github.com/20vaidehiv-lgtm" target="_blank" rel="noopener noreferrer" title="20vaidehiv-lgtm"><img src="https://github.com/20vaidehiv-lgtm.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="20vaidehiv-lgtm" /></a></li>
           <li><a href="https://github.com/zgy" target="_blank" rel="noopener noreferrer" title="zgy"><img src="https://github.com/zgy.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="zgy" /></a></li>
           <li><a href="https://github.com/ethereal19" target="_blank" rel="noopener noreferrer" title="ethereal19"><img src="https://github.com/ethereal19.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="ethereal19" /></a></li>
           <li><a href="https://github.com/polu1907" target="_blank" rel="noopener noreferrer" title="polu1907"><img src="https://github.com/polu1907.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="polu1907" /></a></li>
           <li><a href="https://github.com/flaviomartil" target="_blank" rel="noopener noreferrer" title="flaviomartil"><img src="https://github.com/flaviomartil.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="flaviomartil" /></a></li>
+          <li><a href="https://github.com/jay23606" target="_blank" rel="noopener noreferrer" title="jay23606"><img src="https://github.com/jay23606.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="jay23606" /></a></li>
+          <li><a href="https://github.com/Sanjai-Gopal" target="_blank" rel="noopener noreferrer" title="Sanjai-Gopal"><img src="https://github.com/Sanjai-Gopal.png?size=96" width="56" height="56" loading="lazy" referrerpolicy="no-referrer" alt="Sanjai-Gopal" /></a></li>
         </ul>
           </div>
         </div>
+        <p>
+          Start with the <a href="https://github.com/Muneer320/klicky/discussions/166" target="_blank" rel="noopener noreferrer">community welcome</a>.
+          Read about <a href="https://github.com/Muneer320/klicky/discussions/456" target="_blank" rel="noopener noreferrer">winter programs</a>,
+          <a href="https://github.com/Muneer320/klicky/discussions/457" target="_blank" rel="noopener noreferrer">using the tracker</a>
+          and <a href="https://github.com/Muneer320/klicky/discussions/458" target="_blank" rel="noopener noreferrer">your first PR</a>.
+        </p>
         <div class="actions">
           <a class="button" href="https://github.com/Muneer320/klicky/blob/master/CONTRIBUTORS.md" target="_blank" rel="noopener noreferrer">Meet the contributors</a>
           <a class="button outline" href="https://github.com/Muneer320/klicky/issues/396" target="_blank" rel="noopener noreferrer">Find a task</a>

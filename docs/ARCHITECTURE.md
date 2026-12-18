@@ -7,9 +7,41 @@ Klicky uses one resident process per user session. Linux/macOS retain their Unix
 `src/update/schedule.rs` is a pure, inactive foundation for future automatic
 discovery: a 15-second startup gate, daily success cadence, bounded exponential
 failure retries, server cooldowns and local request coalescing. Its caller supplies
-suspend-inclusive monotonic time. Persistence, cross-process coordination, default
-preferences and native notifications are follow-up work. Nothing currently calls
-the scheduler, so checks still require an explicit action.
+suspend-inclusive monotonic time. `src/update/coordination.rs` adds a worker-only
+cache/exclusion foundation. `src/config.rs` defines and serializes the persistent
+`updates.automatic` preference (default true). No native helper calls coordination automatically yet, so checks still
+require an explicit action. Native notification and shutdown integration follows
+separately and must update the privacy/security statements before enabling requests.
+
+The coordination lease holds OS-backed exclusion across a caller-owned bounded
+check, rechecks the live preference and actual current executable's installation
+route after acquiring ownership, and atomically publishes private, versioned
+metadata separately from playback configuration. Windows denies sharing on the
+persistent lock handle; Unix uses `flock`. Never unlink an owned lock to recover.
+Dropping or crashing releases exclusion; a prepublished retry reservation prevents
+automatic retry storms. A waiting manual caller reuses a completed result. Native
+callers still coalesce their own in-flight work and own the 15-second startup gate,
+network/subprocess deadline, cancellation, priority and confirmed worker shutdown.
+
+UTC deadlines bridge restarts and suspend. Each admission translates validated
+history into the scheduler's relative clock under exclusion. Backward wall-clock
+changes re-anchor automatic eligibility to one hour and preserve the remaining
+server cooldown; forward changes make a due check eligible once. The cache is
+stored at second resolution; absolute deadlines round up so server guidance is
+never shortened by discarding a fractional completion timestamp. The cache is
+bounded to 64 KiB/16 contexts without eviction. Corrupt/unknown metadata recovers
+checks with notifications suppressed rather than losing deduplication silently.
+Windows CLI and desktop executables in one bundle share context. In-place upgrades
+refresh the live installed version/route while retaining cadence and notice history.
+Store package families, validated Scoop app roots and Homebrew Cellar app roots
+stay stable across version directories. Other portable copies remain separate. Cached routes never
+authorize a handoff. Current-executable detection remains the authority.
+
+Newer-version notifications reserve submission before delivery and retain a
+per-context maximum version. A crash can lose a notification. Guarantees depend
+on retained metadata and describe at-most-once submission, never exactly-once
+visible delivery. Cached GitHub release availability does not prove availability
+in the Store or a package manager. This layer neither downloads nor installs.
 
 The optional [Linux tray helper](LINUX_TRAY.md) is a separate Rust crate in `packaging/linux-tray`. It exports StatusNotifierItem/D-BusMenu through `ksni` and invokes the existing CLI asynchronously. It does not own input, audio, engine settings or engine lifetime. The default engine build and dependencies are unchanged.
 
@@ -39,16 +71,35 @@ flowchart LR
 
 ## Module map
 
-The shared `quiet` module is an inactive foundation for independent manual Pause,
-session snooze and microphone quiet reasons. It takes suspend-inclusive monotonic
-time from its caller and performs no I/O. Engine gates, input invalidation, native
-clocks and user controls are follow-up work; current playback behavior is unchanged.
+The shared `quiet` policy arbitrates independent manual Pause, session snooze and
+microphone reasons inside the existing Unix playback owner and Windows coordinator.
+Existing public Pause fields and installer preparation carry manual Pause only.
+Playback additionally requires no quiet reason and the existing lifecycle, session
+and audio gates. Reason changes and expiry clear voices and fence pending input.
+No quiet state is persisted. Microphone detection and user-facing snooze/shortcut
+controls are separate follow-ups; no detector is started here.
+
+`quiet::clock` reads suspend-inclusive boot time: Linux `CLOCK_BOOTTIME`, macOS
+`mach_continuous_time` with the native timebase, and Windows `GetTickCount64`.
+Only the existing engine loop owns expiry. It checks before input dispatch and
+does not query a timer on the normal key path when snooze is inactive. Native
+clock failures stop the Unix engine rather than silently changing timer semantics.
+
+Typed quiet IPC supplies Status, atomic TogglePause, Snooze in integer minutes
+(1 through 1440) and CancelSnooze. Windows protocol v1 retains every old shape;
+only the new command receives the dedicated versioned quiet outcome. Older
+servers reject this command, so future clients must report unsupported behavior
+without emulating toggle through a status/read/write sequence. Old clients keep
+their existing responses. Unix playback status also retains its manual Pause
+field; consumers needing all reasons use the dedicated quiet response.
 
 | Module | Responsibility |
 |---|---|
 | `src/main.rs` | Thin executable entrypoint into the platform-selected library CLI |
 | `src/lib.rs` | Shared types and compile-time platform entrypoints |
-| `src/quiet.rs` | Pure session quiet reasons and bounded snooze deadlines; not yet connected to an engine |
+| `src/quiet.rs` | Pure session quiet reasons and bounded snooze deadlines |
+| `src/quiet/control.rs` | Typed quiet controls and versioned reason status |
+| `src/quiet/clock.rs` | Native suspend-inclusive monotonic clock adapters |
 | `src/cli.rs` | Linux/macOS CLI dispatch |
 | `src/engine.rs` | Linux/macOS daemon lifecycle, bounded IPC/input dispatch and playback activation |
 | `src/engine/settings.rs` | One bounded Unix preparation/persistence and PCM-retention worker, cancellation and commit ownership |
@@ -200,6 +251,19 @@ flowchart LR
 ```
 
 Pack preparation and settings persistence stay outside the coordinator/audio callback. Session gating and generation changes invalidate obsolete input; output supervision handles route/stream recovery. The native frontend, startup worker, input and renderer participate in confirmed shutdown.
+
+### Windows regression checks
+
+Run `cargo test --locked --lib windows::` on Windows. The Windows portable core job runs these tests in the full suite. Check the named tests in the job log because other platforms compile out the Windows modules.
+
+| Test module | Boundary exercised |
+| --- | --- |
+| `runtime::tests` | Reserved Stop with full queues, desktop transitions, event age and epoch, expiry, late completion, activation failure and pending receipts |
+| `transactions::tests` | Candidate decoding before persistence, unreadable configuration and saved settings before activation |
+| `control::tests` and `process` | Private named pipes, frame limits, peer identity, receipt loss, cancellation, lease lifetime and a child process exit |
+| `startup::tests` and `package::identity_tests` | Temporary standalone shortcuts, edited and foreign entries, failed publication cleanup and Store startup policy |
+
+These tests use temporary data, a separate endpoint and synthetic events. Qualify live input, audio, Store registration and actual sign-in separately using the [verification guide](../.agents/skills/verify-klicky/SKILL.md).
 
 ## Runtime files
 

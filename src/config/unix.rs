@@ -94,6 +94,37 @@ fn app_config_dir() -> PathBuf {
         .join("klicky")
 }
 
+pub fn update_directory() -> Result<PathBuf> {
+    prepare_update_directory(app_config_dir())
+}
+
+fn prepare_update_directory(root: PathBuf) -> Result<PathBuf> {
+    use std::os::unix::fs::DirBuilderExt;
+    use std::os::unix::fs::MetadataExt;
+    anyhow::ensure!(
+        root.is_absolute(),
+        "an absolute per-user update data root is unavailable"
+    );
+    match fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&root)
+    {
+        Ok(()) => (),
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => (),
+        Err(error) => return Err(error.into()),
+    }
+    let metadata = fs::symlink_metadata(&root)?;
+    anyhow::ensure!(
+        metadata.is_dir()
+            && !metadata.file_type().is_symlink()
+            && metadata.uid() == unsafe { libc::geteuid() }
+            && metadata.mode() & 0o022 == 0,
+        "invalid update data root"
+    );
+    Ok(root.join("updates"))
+}
+
 pub fn config_path() -> PathBuf {
     app_config_dir().join("config.toml")
 }
@@ -253,6 +284,7 @@ mod tests {
             sound_pack: "cherrymx-blue-abs".to_string(),
             volume: 0.4,
             audio_output: Default::default(),
+            updates: Default::default(),
         };
 
         config.save_to(&path).unwrap();
@@ -390,10 +422,18 @@ mod tests {
                 sound_pack: "eg-oreo".to_string(),
                 volume,
                 audio_output: Default::default(),
+                updates: Default::default(),
             };
             config.save_to(&path).unwrap();
             assert_eq!(Config::load_from(&path).unwrap().volume, volume);
         }
         fs::remove_dir_all(root).unwrap();
     }
+}
+#[test]
+fn update_cache_without_an_absolute_user_root_fails_before_creation() {
+    assert!(prepare_update_directory(PathBuf::from("."))
+        .unwrap_err()
+        .to_string()
+        .contains("absolute per-user"));
 }
