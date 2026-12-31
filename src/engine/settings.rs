@@ -239,9 +239,12 @@ pub(super) fn prepare(
     let mut next = config.clone();
     match change {
         Change::Pack(name) => {
-            let path = config::resolve_sound_pack(&name, roots)
-                .with_context(|| format!("sound pack '{name}' not found"))?;
-            let pack = SoundPack::load_cancellable(&path, &|| deadline.expired())?;
+            let path = config::resolve_sound_pack(&name, roots).with_context(|| {
+                format!(
+                    "Sound pack '{name}' not found. Run 'klicky list' to see available sound packs."
+                )
+            })?;
+            let pack = SoundPack::load_for_playback(&path, &|| deadline.expired())?;
             next.sound_pack = name;
             deadline.commit(|| persist(&next))?;
             Ok(Prepared::Pack(next, Arc::new(pack)))

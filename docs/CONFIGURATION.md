@@ -20,6 +20,32 @@ volume = 0.8
 
 Pause is a session control and is not persisted in configuration. Startup is managed through the operating system's service/desktop controls.
 
+## Automatic-discovery preference (Unreleased)
+
+The coordination foundation reserves a persistent opt-out:
+
+```toml
+[updates]
+automatic = false
+```
+
+Missing `updates` or `automatic` defaults to `true`. Pack, volume and output
+changes preserve this preference. The default table may be omitted when saving.
+Manual checks remain available regardless of this preference. This foundation
+does not start automatic checks or notifications; native helper integration
+follows separately. Automatic installation is never permitted.
+
+Older releases ignore this table and can discard it on their next settings save.
+After a downgrade and upgrade, check the preference again before using a release
+that enables automatic discovery. Quiet deadlines and microphone observations
+are never configuration fields.
+
+Future helpers keep update history in a separate private cache
+(`ROOT/updates/metadata-v1.json`). Do not edit it or remove its lock file;
+deleting the cache loses notification history. See the
+[update architecture](ARCHITECTURE.md#explicit-updates) for internal limits and
+recovery behavior.
+
 ## Audio-output preference
 
 This table is available from v0.8.0; see [which build you have](CLI.md#which-build-do-you-have). Release v0.7.0 ignores an `[audio_output]` table and leaves it out the next time it saves settings.

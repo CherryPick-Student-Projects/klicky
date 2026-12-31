@@ -3,7 +3,9 @@ use std::time::{Duration, Instant};
 
 use ::windows::ApplicationModel::{StartupTask, StartupTaskState};
 use ::windows::Win32::Foundation::{APPMODEL_ERROR_NO_PACKAGE, ERROR_INSUFFICIENT_BUFFER};
-use ::windows::Win32::Storage::Packaging::Appx::GetCurrentPackageFullName;
+use ::windows::Win32::Storage::Packaging::Appx::{
+    GetCurrentPackageFamilyName, GetCurrentPackageFullName,
+};
 use ::windows::Win32::System::WinRT::{RoInitialize, RoUninitialize, RO_INIT_MULTITHREADED};
 use anyhow::{bail, Context, Result};
 use windows_core::{RuntimeType, HSTRING};
@@ -19,6 +21,22 @@ pub(crate) fn current() -> Result<bool> {
         error => Err(std::io::Error::from_raw_os_error(error.0 as i32))
             .context("query Windows package identity"),
     }
+}
+
+/// Stable across Store package versions; queried only after current identity is confirmed.
+pub(crate) fn family_name() -> Result<String> {
+    let mut length = 256;
+    let mut name = [0u16; 256];
+    unsafe {
+        GetCurrentPackageFamilyName(&mut length, Some(windows_core::PWSTR(name.as_mut_ptr())))
+    }
+    .ok()
+    .context("query Windows package family")?;
+    anyhow::ensure!(
+        (2..=256).contains(&length) && name[length as usize - 1] == 0,
+        "invalid Windows package family length"
+    );
+    String::from_utf16(&name[..length as usize - 1]).context("decode Windows package family")
 }
 
 struct Apartment;
@@ -53,23 +71,8 @@ pub(super) fn startup(enabled: Option<bool>) -> Result<Status> {
         deadline,
     )?;
     let state = task.State()?;
-    if state == StartupTaskState::DisabledByUser {
-        if enabled == Some(true) {
-            bail!("Windows disabled Klicky startup. Enable it in Settings > Apps > Startup; Klicky will not override your choice");
-        }
-        return Ok(Status::DisabledByUser);
-    }
-    if state == StartupTaskState::DisabledByPolicy {
-        if enabled == Some(true) {
-            bail!("Klicky startup is disabled by Windows policy");
-        }
-        return Ok(Status::DisabledByPolicy);
-    }
-    if state == StartupTaskState::EnabledByPolicy {
-        if enabled == Some(false) {
-            bail!("Klicky startup is enabled by Windows policy and cannot be disabled here");
-        }
-        return Ok(Status::EnabledByPolicy);
+    if let Some(status) = protected_startup_status(state, enabled)? {
+        return Ok(status);
     }
     match enabled {
         Some(true) if state == StartupTaskState::Disabled => {
@@ -88,5 +91,81 @@ pub(super) fn startup(enabled: Option<bool>) -> Result<Status> {
         StartupTaskState::DisabledByPolicy => Ok(Status::DisabledByPolicy),
         StartupTaskState::EnabledByPolicy => Ok(Status::EnabledByPolicy),
         _ => bail!("Unrecognized Windows startup task state"),
+    }
+}
+
+fn protected_startup_status(
+    state: StartupTaskState,
+    enabled: Option<bool>,
+) -> Result<Option<Status>> {
+    if state == StartupTaskState::DisabledByUser {
+        if enabled == Some(true) {
+            bail!("Windows disabled Klicky startup. Enable it in Settings > Apps > Startup; Klicky will not override your choice");
+        }
+        return Ok(Some(Status::DisabledByUser));
+    }
+    if state == StartupTaskState::DisabledByPolicy {
+        if enabled == Some(true) {
+            bail!("Klicky startup is disabled by Windows policy");
+        }
+        return Ok(Some(Status::DisabledByPolicy));
+    }
+    if state == StartupTaskState::EnabledByPolicy {
+        if enabled == Some(false) {
+            bail!("Klicky startup is enabled by Windows policy and cannot be disabled here");
+        }
+        return Ok(Some(Status::EnabledByPolicy));
+    }
+    Ok(None)
+}
+
+#[cfg(test)]
+mod identity_tests {
+    use super::*;
+
+    #[test]
+    fn store_preserves_user_and_policy_decisions() -> Result<()> {
+        for (state, status, blocked) in [
+            (
+                StartupTaskState::DisabledByUser,
+                Status::DisabledByUser,
+                true,
+            ),
+            (
+                StartupTaskState::DisabledByPolicy,
+                Status::DisabledByPolicy,
+                true,
+            ),
+            (
+                StartupTaskState::EnabledByPolicy,
+                Status::EnabledByPolicy,
+                false,
+            ),
+        ] {
+            assert_eq!(protected_startup_status(state, None)?, Some(status));
+            assert_eq!(
+                protected_startup_status(state, Some(!blocked))?,
+                Some(status)
+            );
+            assert!(protected_startup_status(state, Some(blocked)).is_err());
+        }
+        assert_eq!(
+            protected_startup_status(StartupTaskState::Disabled, Some(true))?,
+            None
+        );
+        assert_eq!(
+            protected_startup_status(StartupTaskState::Enabled, Some(false))?,
+            None
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn native_package_family_agrees_with_current_process_identity() {
+        if super::current().unwrap() {
+            assert!(!super::family_name().unwrap().is_empty());
+        } else {
+            assert!(super::family_name().is_err());
+        }
     }
 }

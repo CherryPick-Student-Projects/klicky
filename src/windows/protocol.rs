@@ -34,6 +34,9 @@ pub enum Command {
     Pause {
         paused: bool,
     },
+    Quiet {
+        command: crate::quiet::control::Command,
+    },
     RetryAudio {},
 }
 
@@ -70,6 +73,9 @@ impl Request {
     pub(super) fn validate(&self) -> Result<(), ProtocolError> {
         validate_header(self.protocol, self.request_id)?;
         match &self.command {
+            Command::Quiet { command } => command
+                .validate()
+                .map_err(|_| ProtocolError::InvalidPayload("invalid quiet request")),
             Command::Audio { command } => command
                 .validate()
                 .map_err(|_| ProtocolError::InvalidPayload("invalid audio request")),
@@ -166,6 +172,9 @@ pub enum ErrorCode {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Outcome {
+    Quiet {
+        quiet: crate::quiet::control::Status,
+    },
     Outputs {
         outputs: crate::audio::OutputList,
     },
@@ -227,6 +236,10 @@ impl Response {
             return Err(ProtocolError::InstanceMismatch);
         }
         match (&request.command, &self.outcome) {
+            (Command::Quiet { .. }, Outcome::Quiet { .. } | Outcome::Failure { .. }) => {}
+            (Command::Quiet { .. }, _) | (_, Outcome::Quiet { .. }) => {
+                return Err(ProtocolError::InvalidPayload("unexpected quiet response"));
+            }
             (
                 Command::PrepareUpdate {},
                 Outcome::UpdatePrepared { .. } | Outcome::Failure { .. },
@@ -272,6 +285,9 @@ impl Response {
         validate_header(self.protocol, self.request_id)?;
         self.instance.validate()?;
         match &self.outcome {
+            Outcome::Quiet { quiet } => quiet
+                .validate()
+                .map_err(|_| ProtocolError::InvalidPayload("invalid quiet state")),
             Outcome::Outputs { outputs } => outputs
                 .validate()
                 .map_err(|_| ProtocolError::InvalidPayload("invalid audio-output list")),
@@ -462,4 +478,115 @@ fn encode(value: &impl Serialize, limit: usize) -> Result<Vec<u8>, ProtocolError
     }
     frame.push(b'\n');
     Ok(frame)
+}
+
+#[cfg(test)]
+mod quiet_tests {
+    use super::*;
+    use crate::quiet::{control, QuietState};
+
+    fn identity() -> InstanceIdentity {
+        InstanceIdentity {
+            pid: 42,
+            creation_time: 1,
+            nonce: [1; 16],
+        }
+    }
+
+    #[test]
+    fn quiet_responses_are_bound_to_new_commands_and_legacy_snapshot_is_unchanged() {
+        let request = Request::new(
+            1,
+            Command::Quiet {
+                command: control::Command::Status {},
+            },
+        );
+        let quiet = QuietState::new(true).status(std::time::Duration::ZERO);
+        let response = Response {
+            protocol: 1,
+            request_id: 1,
+            instance: identity(),
+            outcome: Outcome::Quiet { quiet },
+        };
+        let decoded = Response::decode(&response.encode().unwrap()).unwrap();
+        decoded.validate_for(&request, &identity()).unwrap();
+        let legacy = Request::new(1, Command::Status {});
+        assert!(decoded.validate_for(&legacy, &identity()).is_err());
+        let old = Response {
+            protocol: 1,
+            request_id: 1,
+            instance: identity(),
+            outcome: Outcome::Success {
+                snapshot: Snapshot {
+                    state: EngineState::Paused,
+                    sound_pack: "eg-oreo".into(),
+                    volume: 0.8,
+                },
+            },
+        };
+        old.validate_for(&legacy, &identity()).unwrap();
+        assert!(old.validate_for(&request, &identity()).is_err());
+        let value = serde_json::to_value(&old).unwrap();
+        assert_eq!(value["outcome"]["snapshot"].as_object().unwrap().len(), 3);
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct LegacySnapshot {
+            state: EngineState,
+            sound_pack: String,
+            volume: f32,
+        }
+        let snapshot: LegacySnapshot =
+            serde_json::from_value(value["outcome"]["snapshot"].clone()).unwrap();
+        assert_eq!(snapshot.state, EngineState::Paused);
+        assert_eq!(snapshot.sound_pack, "eg-oreo");
+        assert_eq!(snapshot.volume, 0.8);
+    }
+
+    #[test]
+    fn request_bounds_and_old_decoder_rejection_are_explicit() {
+        for minutes in [0, 1441, u64::MAX] {
+            let request = Request::new(
+                1,
+                Command::Quiet {
+                    command: control::Command::Snooze { minutes },
+                },
+            );
+            assert!(request.encode().is_err());
+            let mut raw = serde_json::to_vec(&request).unwrap();
+            raw.push(b'\n');
+            assert!(Request::decode(&raw).is_err());
+        }
+        #[derive(Deserialize)]
+        #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+        enum LegacyCommand {
+            Status {},
+        }
+        let valid = Request::new(
+            1,
+            Command::Quiet {
+                command: control::Command::Status {},
+            },
+        );
+        let value = serde_json::to_value(&valid).unwrap();
+        assert!(serde_json::from_value::<LegacyCommand>(value["command"].clone()).is_err());
+        // New server still accepts the exact old request shape.
+        assert!(matches!(
+            Request::decode(
+                br#"{"protocol":1,"request_id":1,"command":{"kind":"status"}}
+"#
+            )
+            .unwrap()
+            .command,
+            Command::Status {}
+        ));
+        let mut status = QuietState::default().status(std::time::Duration::ZERO);
+        status.snooze_remaining_ms = Some(1);
+        let invalid = Response {
+            protocol: 1,
+            request_id: 1,
+            instance: identity(),
+            outcome: Outcome::Quiet { quiet: status },
+        };
+        assert!(invalid.encode().is_err());
+    }
 }

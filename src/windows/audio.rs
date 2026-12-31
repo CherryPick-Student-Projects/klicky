@@ -205,6 +205,50 @@ impl Drop for Supervisor {
     }
 }
 
+/// Real voice mixer without an audio owner thread or a device.
+#[cfg(test)]
+pub(super) fn test_mixer() -> (Supervisor, Output, rodio::mixer::MixerSource) {
+    let shared = Arc::new(Shared {
+        active: AtomicBool::new(true),
+        epoch: AtomicU64::new(1),
+        stop: AtomicBool::new(false),
+        retry: AtomicBool::new(false),
+        route_dirty: AtomicBool::new(false),
+        device_id: Mutex::default(),
+        preference: Mutex::default(),
+        changed: bounded(1).0,
+    });
+    let (signal, updates) = bounded(1);
+    let supervisor = Supervisor {
+        shared: shared.clone(),
+        mailbox: Arc::new(Mailbox {
+            latest: Mutex::default(),
+            signal,
+        }),
+        updates,
+        worker: None,
+    };
+    let (mixer, samples) = rodio::mixer::mixer(1.try_into().unwrap(), 44100.try_into().unwrap());
+    let output = Output {
+        description: "test".into(),
+        id: "test".into(),
+        name: None,
+        mixer,
+        render: Arc::new(Render {
+            shared,
+            epoch: 1,
+            valid: AtomicBool::new(true),
+            enabled: AtomicBool::new(false),
+            failed: AtomicBool::new(false),
+            heartbeat: AtomicU64::new(0),
+            generation: AtomicU64::new(1),
+            voices: AtomicUsize::new(0),
+            voice_drops: AtomicU64::new(0),
+        }),
+    };
+    (supervisor, output, samples)
+}
+
 struct Playing {
     sink: Sink,
     render: Arc<Render>,

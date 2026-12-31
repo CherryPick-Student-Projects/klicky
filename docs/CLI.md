@@ -4,6 +4,59 @@
 
 Use `klicky --help` or `klicky help COMMAND` to inspect the build you installed. Pick the command you need; you do not need to run every example.
 
+## Quiet controls
+
+**Unreleased.** With the engine running on Windows, Linux or macOS:
+
+| Command | Effect |
+| --- | --- |
+| `klicky quiet status` | Read the confirmed quiet reasons. |
+| `klicky quiet toggle-pause` | Toggle only manual Pause in one engine operation. |
+| `klicky quiet snooze 15` | Start a 15-minute snooze or replace the previous deadline from now. Accepts 1–1440 whole minutes. |
+| `klicky quiet cancel-snooze` | Clear only Snooze. Also succeeds if none is active. |
+
+Every successful command prints the same JSON shape. For example, immediately after a 15-minute request:
+
+```json
+{"schema_version":1,"reasons":{"manual_paused":false,"snoozed":true,"microphone":false},"snooze_remaining_ms":900000}
+```
+
+Remaining time is `null` without a snooze. Resume clears manual Pause only.
+Playback can stay quiet for another reason. The microphone field does not enable
+a detector. Snooze is session-only and leaves volume and startup settings alone.
+
+These commands never start an engine. A stopped, incompatible or unresponsive
+engine produces a nonzero exit with diagnostics on stderr. If a change times out,
+run `klicky quiet status` before retrying. A second toggle could undo the first.
+
+## Configuration and sound locations
+
+**Unreleased.** Run `klicky paths` to find the settings file and sound folders,
+even with Klicky stopped. It does not load settings, create directories, contact
+the engine or check whether the displayed files exist. Paths can include your
+account name. Redact them before sharing output.
+
+Use `klicky paths --json` for scripts. Schema version 1 contains:
+
+| Field | Meaning |
+| --- | --- |
+| `schema_version` | Integer `1`. |
+| `config_file` | Configuration file used by the platform resolver. |
+| `user_sounds_dir` | First location searched for sound packs. |
+| `bundled_sounds_dirs` | Remaining search directories in order. Can be empty on macOS. Includes the system sounds override when set. |
+| `package_private_root` | Store destination for new data, otherwise `null`. |
+| `legacy_roots` | Shared locations that may retain pre-Store files, otherwise an empty array. |
+
+On Windows, the first two paths are logical paths. For a [Store installation](WINDOWS.md#files-and-custom-sounds),
+look for new `config.toml` and `sounds` entries under the package-private root.
+Older files may still be in the shared folder. The command does not inspect
+individual files to determine which copy Windows will read.
+
+The [platform defaults](CONFIGURATION.md) apply unless overridden.
+`KLICKY_SYSTEM_SOUNDS_DIR` must be absolute on Windows. If resolution fails or
+a path cannot be represented as Unicode in JSON, the command exits nonzero
+without writing partial JSON.
+
 ## Fish shell completions
 
 Linux and macOS users can optionally copy the static completion file from a
@@ -20,12 +73,9 @@ Fish loads the file automatically when you complete `klicky`. For a one-session
 preview without installing it, run `source packaging/completions/klicky.fish`.
 Try `klicky au<Tab>` and `klicky service autostart <Tab>`.
 
-Completions offer the Unix commands, nested commands and their flags. They do not
-run Klicky, discover devices, read your packs, change settings or contact the
-network. Type pack names, volume values and device IDs yourself. Windows uses a
-different CLI and is not covered by this file.
-The file checks the OS once when loaded: backend suggestions are `pulse-audio`
-on Linux (including PipeWire's PulseAudio interface) and `core-audio` on macOS.
+Static completions cover Unix commands and flags without running Klicky or
+accessing the network. Enter pack names, volumes and device IDs yourself.
+Backend suggestions are OS-specific; Windows is not covered.
 
 To remove the installed copy, run
 `rm ~/.config/fish/completions/klicky.fish` (adjust for `XDG_CONFIG_HOME` if set),
@@ -125,9 +175,122 @@ klicky status
 
 A successful live pack/volume command confirms the change was prepared, saved and applied. An error or timeout means the change is not confirmed; inspect status and logs before retrying. Use controls rather than editing configuration while the app runs.
 
-On Linux and macOS, the `volume` confirmation and the text `status` volume field print the chosen 0.0 to 1.0 value. A quiet setting such as `0.04` stays `0.04` instead of rounding to `0.0`, and the endpoints stay `0.0` and `1.0`. `status --json` continues to emit a numeric volume value.
+On Linux and macOS, text output preserves small nonzero volume values; JSON volume remains numeric.
 
 Service commands manage systemd user units on Linux, LaunchAgents on macOS and a per-user desktop app on Windows. Store installations use a Windows startup task; standalone installations use an owned Startup shortcut. They do not install an elevated Windows service. Windows can independently disable or defer login startup.
+
+## macOS Shortcuts for Pause and Resume
+
+Use the built-in macOS Shortcuts app to run the existing Pause and Resume CLI commands without opening a terminal.
+
+### Find the Klicky executable
+
+For a source installation, the executable is `~/.local/bin/klicky`.
+Check that it is available by running the following command in Terminal:
+
+```bash
+"$HOME/.local/bin/klicky" --version
+```
+
+For a Homebrew installation, run `command -v klicky` in Terminal to find the
+installed executable. Use its full path in the scripts below instead of the
+source-install path.
+
+Shortcuts may not inherit your interactive shell's PATH. Use the appropriate
+installed executable path rather than relying on the bare `klicky` command.
+
+### Create the shortcuts
+
+1. Open the Shortcuts app on macOS and create a new shortcut named
+   **Klicky Pause**.
+2. Search for the **Run Shell Script** action and add it to the shortcut.
+3. If scripting actions are disabled, open Shortcuts settings, select
+   **Advanced** and enable **Allow Running Scripts**. Only run scripts you
+   trust.
+4. Set the shell to `zsh` and leave **Run as Administrator** unchecked.
+5. Enter the following script:
+
+   ```bash
+   "$HOME/.local/bin/klicky" pause
+   ```
+
+6. Create a second shortcut named **Klicky Resume** with the same action and
+   shell settings, using this script:
+
+   ```bash
+   "$HOME/.local/bin/klicky" resume
+   ```
+
+Run each shortcut using its Play button. A successful action may not display
+a message in Shortcuts.
+
+### Assign optional keyboard shortcuts
+
+Open each shortcut's Details panel and select **Add Keyboard Shortcut**.
+Choose key combinations that do not conflict with existing macOS or application
+shortcuts. For example:
+
+| Shortcut | Example keyboard combination |
+| --- | --- |
+| Klicky Pause | Control + Option + Shift + P |
+| Klicky Resume | Control + Option + Shift + R |
+
+If the keyboard shortcut is not triggered, open the shortcut's Details panel
+and reassign the keyboard shortcut. Choose a combination that is not reserved
+by macOS or another application, then try it in an application such as TextEdit.
+
+### Verify playback and troubleshoot
+
+With Klicky running, execute the Pause shortcut and check the confirmed
+playback state in Terminal:
+
+```bash
+"$HOME/.local/bin/klicky" status
+```
+
+On v0.9.0 and later, the status should report `playback: paused`. Execute the
+Resume shortcut and check again for `playback: running`. For v0.8.0, use
+`status --json` to inspect the confirmed Pause state.
+
+Check login startup separately with:
+
+```bash
+"$HOME/.local/bin/klicky" service status
+```
+
+Pause and Resume do not change the sound pack, volume or login startup
+settings. Resume clears manual Pause; playback may remain silent if the volume
+is muted, the audio output is unavailable or another quiet reason is active.
+
+The shortcuts do not start a stopped engine. If Klicky is stopped or
+unresponsive, do not interpret a completed shortcut as confirmation of a
+playback change. Inspect the service status and resolve any errors before
+retrying.
+
+If you want to start Klicky for the current session without changing login
+startup, use the installed executable path. For a source installation, run
+the command below. For Homebrew or another managed prefix, replace
+`"$HOME/.local/bin/klicky"` with the quoted full executable path identified
+earlier:
+
+```bash
+"$HOME/.local/bin/klicky" service start
+```
+
+If ordinary keys remain silent despite a running engine, see
+[macOS troubleshooting](TROUBLESHOOTING.md#macos).
+
+Use the actual installation path in the verification commands if Klicky was
+installed through Homebrew or another managed prefix.
+
+### Remove the shortcuts
+
+To remove a keyboard assignment, open the shortcut's Details panel, click
+the **Run with** field and press Delete. To remove the actions entirely,
+delete **Klicky Pause** and **Klicky Resume** from the Shortcuts app.
+
+Removing these shortcuts does not uninstall Klicky, stop its engine or change
+login startup.
 
 ## Audio-output controls
 
@@ -175,11 +338,41 @@ IDs are opaque, backend-scoped and case-sensitive. Never select by enumeration i
 
 These text-status changes are in [#284](https://github.com/Muneer320/klicky/pull/284); the macOS menu update action is in [#280](https://github.com/Muneer320/klicky/pull/280). Both are included in v0.9.0. In v0.8.0, use `status --json` to inspect the confirmed Pause state.
 
-`status --json` emits schema version 1 with `running`, `process_exists`, `paused`, `sound_pack`, `volume`, `packs` and `autostart`. Its initial responsiveness probe waits up to 200 milliseconds. A matching live reply is followed by a playback-state request with a three-second deadline; a failed, invalid or unsupported response to that request is an error rather than saved preferences. If the initial probe receives no matching reply, pack and volume come from saved preferences and `paused` is false. A live process that does not answer is reported as `running: false, process_exists: true`.
+`status --json` emits schema version 1 with `running`, `process_exists`, `paused`, `sound_pack`, `volume`, `packs` and `autostart`. Its initial responsiveness probe waits up to 200 milliseconds. A matching live reply is followed by a playback-state request with a three-second deadline; a failed, invalid or unsupported response to that request is an error rather than saved preferences. If the initial probe receives no matching reply, pack and volume come from saved preferences and `paused` is false. Saved configuration is read only in that case, so a malformed file does not block JSON status while a live daemon answers. A live process that does not answer is reported as `running: false, process_exists: true`.
 
 `service autostart enable` and `service autostart disable` change login startup without starting, stopping or resuming the current daemon. Existing `service enable` and `service disable` keep their start/stop behavior.
 
 Pause is independent of volume and login startup, and resets on a daemon restart. It cancels active and queued sources. Resume discards input captured before the resume transition. Muting with `volume 0` keeps the daemon active.
+
+## Offline pack validation
+
+On Linux and macOS, run `klicky validate-pack DIRECTORY` to check a directory
+with `config.json` and `sound.ogg`. The command prints a plain success line or
+exits nonzero with a path-specific error. It works with Klicky stopped and
+does not start the engine or modify configuration or the pack.
+
+On macOS, validate only a stable local copy in a private directory. Make sure
+nobody can replace the files or any part of their path during validation.
+Under these conditions the check opens no audio or input devices. If a device
+node replaces a regular file between the metadata check and open, its open
+handler can run before the validator detects the change.
+
+By default the check preserves the Unix loader's [format and slice rules](SOUND_PACKS.md#range-validation-and-platform-limits).
+Its offline budget is 1 MiB for JSON, 32 MiB for encoded audio, and 256 MiB each
+for decoded and prepared 16-bit samples. Before decoder initialization, the
+validator limits Vorbis codebooks to a combined 1,048,576 entries and
+8,388,608 expanded lookup values (32 MiB of floats).
+Both input files must be regular files rather than symbolic links. On Linux the
+validator uses `/proc/self/fd` to read the file it checked.
+These limits apply to this command. See [Windows-only controls](#windows-only-controls)
+for the released Windows validator and its stricter format checks.
+
+Use `klicky validate-pack --bounded DIRECTORY` to test the proposed
+[Unix playback policy](SOUND_PACKS.md#experimental-unix-playback-policy-415)
+before enabling it. This flag works in a default Linux or macOS build. It
+reports the key count and the decoded and prepared PCM byte counts. If a
+check fails, the command prints the reason and exits nonzero. Neither form
+changes playback policy or selects the pack.
 
 ## Windows-only controls
 

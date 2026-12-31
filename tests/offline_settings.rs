@@ -71,7 +71,7 @@ impl Drop for Home {
 fn all_offline_writers_respect_the_owner_lock() {
     let home = Home::new();
     let path = home.config().join("config.toml");
-    let original = "sound_pack = 'saved'\nvolume = 0.5\n";
+    let original = "sound_pack = 'saved'\nvolume = 0.5\n[updates]\nautomatic = false\n";
     fs::write(&path, original).unwrap();
     let owner = home.hold_owner();
     for args in [
@@ -90,6 +90,7 @@ fn all_offline_writers_respect_the_owner_lock() {
     let saved: toml::Value = toml::from_str(&fs::read_to_string(path).unwrap()).unwrap();
     assert_eq!(saved["volume"].as_float(), Some(0.2));
     assert_eq!(saved["sound_pack"].as_str(), Some("new-pack"));
+    assert_eq!(saved["updates"]["automatic"].as_bool(), Some(false));
 }
 
 #[test]

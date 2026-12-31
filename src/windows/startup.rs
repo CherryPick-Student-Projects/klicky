@@ -102,6 +102,10 @@ impl Startup {
         if super::package::current()? {
             return super::package::startup(Some(enabled));
         }
+        self.set_standalone(enabled)
+    }
+
+    fn set_standalone(&self, enabled: bool) -> Result<Status> {
         self.paths.ensure_data_dir()?;
         let _writer = files::lock(&self.paths.data_dir().join("startup.lock"), deadline())?;
         match self.inspect(!enabled)? {
@@ -316,4 +320,84 @@ fn shell_path(path: &Path) -> Vec<u16> {
     }
     units.push(0);
     units
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::windows::TestRoot;
+
+    fn fixture(root: &TestRoot) -> Startup {
+        let paths = root.paths();
+        fs::write(paths.bundle_dir().join(bundle::DESKTOP_EXE), b"fixture").unwrap();
+        Startup {
+            paths,
+            folder: root.0.join("shortcuts"),
+        }
+    }
+
+    #[test]
+    fn owned_shortcut_is_idempotent_and_removable() -> Result<()> {
+        let root = TestRoot::new();
+        let startup = fixture(&root);
+        let path = startup.folder.join("Klicky.lnk");
+        assert_eq!(startup.set_standalone(true)?, Status::Registered);
+        let before = fs::read(&path)?;
+        assert!(startup.inspect(false)?.unwrap().1);
+        assert_eq!(startup.set_standalone(true)?, Status::Registered);
+        assert_eq!(fs::read(&path)?, before);
+        assert_eq!(startup.set_standalone(false)?, Status::Absent);
+        assert!(!path.try_exists()?);
+        Ok(())
+    }
+
+    #[test]
+    fn edited_and_foreign_shortcuts_are_preserved() -> Result<()> {
+        let root = TestRoot::new();
+        let startup = fixture(&root);
+        startup.create()?;
+        let path = startup.folder.join("Klicky.lnk");
+        let mut edited = fs::read(&path)?;
+        let marker: Vec<_> = DESCRIPTION
+            .encode_utf16()
+            .flat_map(u16::to_le_bytes)
+            .collect();
+        let index = edited
+            .windows(marker.len())
+            .position(|w| w == marker)
+            .context("missing ownership marker")?;
+        edited[index] = b'X';
+        for bytes in [edited, b"foreign".to_vec()] {
+            fs::write(&path, &bytes)?;
+            for enabled in [true, false] {
+                assert!(startup
+                    .set_standalone(enabled)
+                    .unwrap_err()
+                    .is::<ForeignShortcut>());
+                assert_eq!(fs::read(&path)?, bytes);
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn failed_publish_keeps_competing_link_and_cleans_temporary_file() -> Result<()> {
+        let root = TestRoot::new();
+        let startup = fixture(&root);
+        fs::create_dir(&startup.folder)?;
+        let path = startup.folder.join("Klicky.lnk");
+        fs::write(&path, b"another owner")?;
+        // Simulate a foreign file appearing between inspect and the final move.
+        let error = startup
+            .create()
+            .unwrap_err()
+            .downcast::<::windows::core::Error>()?;
+        assert_eq!(
+            error.code(),
+            ::windows::Win32::Foundation::ERROR_ALREADY_EXISTS.to_hresult()
+        );
+        assert_eq!(fs::read(path)?, b"another owner");
+        assert_eq!(fs::read_dir(&startup.folder)?.count(), 1);
+        Ok(())
+    }
 }

@@ -1,3 +1,10 @@
+[features]
+pack-prototype = []
+
+[[example]]
+name = "pack_budget"
+required-features = ["pack-prototype"]
+
 [package]
 name = "klicky"
 version = "0.9.0"

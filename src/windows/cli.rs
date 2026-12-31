@@ -22,6 +22,17 @@ struct Cli {
 }
 #[derive(Subcommand)]
 enum Commands {
+    /// Query or change live quiet reasons and print confirmed JSON
+    Quiet {
+        #[command(subcommand)]
+        command: crate::quiet::control::Command,
+    },
+    /// Show configuration and sound locations without starting Klicky
+    Paths {
+        /// Print schema-versioned JSON
+        #[arg(long)]
+        json: bool,
+    },
     /// Query or control this app's audio output
     Audio {
         #[command(subcommand)]
@@ -110,6 +121,10 @@ enum ServiceAction {
 
 pub fn run() -> Result<()> {
     match Cli::parse().command {
+        Commands::Quiet { command } => crate::quiet::control::run_cli(command, |command| {
+            quiet_command(&Client::current()?, command)
+        }),
+        Commands::Paths { json } => crate::path_report::run(json),
         Commands::Audio { action } => audio(action),
         Commands::Update { check, yes, json } => {
             if json {
@@ -313,6 +328,21 @@ fn service(action: ServiceAction) -> Result<()> {
     }
     Ok(())
 }
+pub(super) fn quiet_command(
+    client: &Client,
+    command: crate::quiet::control::Command,
+) -> Result<crate::quiet::control::Status> {
+    match client
+        .command(Command::Quiet { command }, deadline())?
+        .response
+        .outcome
+    {
+        Outcome::Quiet { quiet } => Ok(quiet),
+        Outcome::Failure { code, message } => bail!("{code:?}: {message}"),
+        _ => bail!("expected a quiet response"),
+    }
+}
+
 fn deadline() -> Instant {
     Instant::now() + COMMAND_TIMEOUT
 }
@@ -336,9 +366,11 @@ fn change(command: Command) -> Result<()> {
             let store = ConfigStore::new(paths.clone());
             let saved = match command {
                 Command::Switch { pack } => {
-                    paths
-                        .resolve_sound_pack(&pack)?
-                        .context("Sound pack not found")?;
+                    paths.resolve_sound_pack(&pack)?.with_context(|| {
+                        format!(
+                            "Sound pack '{pack}' not found. Run 'klicky list' to see available sound packs."
+                        )
+                    })?;
                     store.update(|config| {
                         config.sound_pack = pack;
                         Ok(())
@@ -378,6 +410,7 @@ fn print_outcome(outcome: Outcome) -> Result<()> {
         Outcome::Failure { code, message } => bail!("{code:?}: {message}"),
         Outcome::UpdatePrepared { .. } => bail!("Unexpected installer preparation response"),
         Outcome::Diagnostics { .. } => bail!("Unexpected diagnostics response"),
+        Outcome::Quiet { .. } => bail!("Unexpected quiet response"),
     }
 }
 fn print_snapshot(snapshot: &Snapshot) {

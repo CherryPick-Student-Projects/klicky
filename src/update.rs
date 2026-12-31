@@ -1,4 +1,5 @@
 //! Explicit update checks and handoff to the installation's existing owner.
+pub mod coordination;
 pub mod schedule;
 
 use std::io::{self, IsTerminal, Write};
@@ -12,7 +13,7 @@ const RELEASE_API: &str = "https://api.github.com/repos/Muneer320/klicky/release
 pub const GUIDE: &str = "https://klicky.muneer320.tech/guide.html#installation";
 const CURRENT: &str = env!("CARGO_PKG_VERSION");
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Route {
     Store,

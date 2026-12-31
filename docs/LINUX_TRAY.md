@@ -51,7 +51,7 @@ For direct runs, a directory-containing relative `--cli` path is anchored to the
 
 Audio-output choices appear only when the running engine advertises support. Default-only Linux engines retain the basic controls without an output picker. An audio status query that fails or times out shows a refreshable error while keeping the confirmed playback controls. Device identity comes from the backend and opaque ID, not the display name. A missing remembered device is retained, and **Retry audio (keep Pause)** does not send Resume. This helper does not implement or qualify PipeWire, PulseAudio, ALSA or macOS audio routing.
 
-CLI work runs outside menu callbacks. Each helper-owned command has a deadline (status/audio queries: 5 seconds; controls: 10 seconds; explicit update check: 25 seconds) and bounded stdout/stderr (64 KiB each). Refresh is every 10 seconds and on opening the menu; unchanged snapshots do not republish menus. An explicit action cancels a pending background query. Quitting cancels helper-owned background work and terminates its CLI process group; the independent terminal update described above is excluded. `--refresh-seconds 2..60` adjusts the interval for diagnosis.
+CLI commands run off menu callbacks with stdout and stderr bounded to 64 KiB each. Timeouts are 5 seconds for status/audio, 10 seconds for controls and 25 seconds for update checks. Status refreshes every 10 seconds and when opened; explicit actions cancel pending background queries. Quitting cancels helper-owned work and terminates its CLI process group, but not an independent terminal update. Use `--refresh-seconds 2..60` for diagnosis.
 
 ## Login startup, upgrade and removal
 
@@ -99,9 +99,14 @@ The shared helper registers a standard StatusNotifierItem and D-BusMenu; it does
 3. If it is missing or disabled, use your distribution's documented package/extension route or the GNOME Extensions website only if you choose to install it. Do not run an installer command copied from another distribution, and do not change GNOME settings or install an extension without your approval.
 4. Sign out and back in, or restart the GNOME Shell session using the method supported by your session. Then open **Klicky controls** and check the menu.
 
-If your distribution already enables a compatible extension, no additional extension installation should be necessary. A listed extension is not proof that it is enabled or compatible: use `gnome-extensions info EXTENSION_UUID` to inspect its state and installed version, then check its release information or `metadata.json` `shell-version` field for compatibility with the running GNOME Shell release. If you choose to enable an already-installed extension, use your distribution's supported settings UI or run `gnome-extensions enable EXTENSION_UUID` after checking the UUID. If the extension is incompatible, update it through the distribution-supported route or use another supported tray host; Klicky does not provide a GNOME-specific extension fallback.
+If a compatible extension is already enabled, skip installation. To enable an
+installed extension, use the distribution's supported settings UI or
+`gnome-extensions enable EXTENSION_UUID` after checking the UUID. If incompatible,
+update it through the distribution-supported route or use another tray host.
 
 #### GNOME validation record
+
+From the source checkout, run `sh scripts/check-gnome-session.sh EXTENSION_UUID` inside the desktop being tested, using the UUID from `gnome-extensions list`. This optional read-only report shows session details, available extension fields and whether the tray watcher has an owner. A successful exit means the report ran. Check the reported state and complete the manual checks below even if the watcher is present.
 
 A real-session qualification must record the distribution and release, GNOME Shell version, Wayland/X11 session type, extension name/version and how it was installed. In that session, verify:
 

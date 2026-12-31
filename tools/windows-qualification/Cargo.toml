@@ -7,6 +7,10 @@ publish = false
 license = "MIT"
 description = "Opt-in Windows keyboard and audio qualification for Klicky"
 
+# The shared soundpack module checks this application-only feature.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("pack-prototype"))'] }
+
 [[bin]]
 name = "klicky-qualify"
 path = "src/main.rs"
@@ -16,12 +20,15 @@ bench = false
 [dependencies]
 anyhow = "=1.0.103"
 clap = { version = "=4.5.60", features = ["derive"] }
-rodio = { version = "=0.22.2", default-features = false, features = ["playback"] }
 serde = { version = "=1.0.228", features = ["derive"] }
 serde_json = "=1.0.157"
 symphonia = { version = "=0.5.5", features = ["ogg", "vorbis"] }
 
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+libc = "0.2"
+
 [target.'cfg(target_os = "windows")'.dependencies]
+rodio = { version = "=0.22.2", default-features = false, features = ["playback"] }
 windows = { version = "=0.62.2", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",

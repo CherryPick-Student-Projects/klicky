@@ -1,6 +1,7 @@
 name: CodeQL advanced
 
 on:
+  workflow_call:
   pull_request:
     paths-ignore: ['**.md']
   push:
@@ -14,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: codeql-advanced-${{ github.event.pull_request.number || github.ref }}
+  group: codeql-advanced-${{ github.workflow == 'Edge' && github.run_id || github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -53,7 +54,7 @@ jobs:
           category: /language:${{ matrix.language }}
           output: ${{ runner.temp }}/codeql-results
           # Disable uploads before restoring default setup during a rollback.
-          upload: ${{ vars.CODEQL_ADVANCED_ENABLED == 'true' && 'always' || 'never' }}
+          upload: ${{ github.workflow != 'Edge' && vars.CODEQL_ADVANCED_ENABLED == 'true' && 'always' || 'never' }}
           upload-database: false
       - name: Verify the Swift helper was extracted
         if: matrix.language == 'swift'

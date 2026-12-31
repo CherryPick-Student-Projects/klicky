@@ -18,6 +18,8 @@ Klicky's product site, field guide and signed APT archive share GitHub Pages at 
 
 There is no frontend framework, remote font service, account, analytics or global keyboard listener. The small script is progressive enhancement: commands remain visible and native audio/disclosures work without JavaScript. Audio never autoplays. The mascot's greeting is finite, with all animation disabled under reduced motion.
 
+Each Share link points to its own preview. A plain click starts native sharing where available and attempts clipboard copying in the same gesture. A checkmark and a live announcement confirm a successful copy. If copying fails, **Copy link** lets you retry. Completing or dismissing the share sheet leaves the address bar unchanged. If native sharing is unavailable or fails and copying also fails, copy the preview URL from the address bar. If the browser prevents the URL update, use the Share link’s context menu instead.
+
 Keep the archive template markers `PUBLIC_URL`, `LATEST_VERSION`, `VERSIONS` and `FINGERPRINT`. The builder escapes dynamic metadata. Preserve relative links to `klicky.sources`, both signing-key formats and `dists/stable/InRelease`; the site must work at `/` and `/klicky/`.
 
 `copy_site_assets` publishes the curated website/branding folders, field guide, privacy policy and four install/remove scripts. The preferred social image is `/assets/social-preview.jpg`; `/assets/social-preview.png` remains compatible with older links. Both are 1280 × 640 and under 1 MB. The builder publishes only the curated asset directories.

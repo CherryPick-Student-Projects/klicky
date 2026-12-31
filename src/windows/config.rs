@@ -176,6 +176,64 @@ mod tests {
     use super::*;
 
     #[test]
+    fn concurrent_playback_patches_preserve_the_update_opt_out() {
+        let root = std::env::temp_dir().join(format!(
+            "klicky-update-settings-{}-{}",
+            std::process::id(),
+            NONCE.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir(&root).unwrap();
+        let store = ConfigStore::new(Paths::isolated(root.clone()));
+        store
+            .update(|config| {
+                config.updates.automatic = false;
+                Ok(())
+            })
+            .unwrap();
+        let pack = store.clone();
+        let volume = store.clone();
+        let output = store.clone();
+        let threads = [
+            thread::spawn(move || {
+                pack.update(|config| {
+                    config.sound_pack = "cherrymx-black-abs".into();
+                    Ok(())
+                })
+            }),
+            thread::spawn(move || {
+                volume.update(|config| {
+                    config.volume = 0.37;
+                    Ok(())
+                })
+            }),
+            thread::spawn(move || {
+                output.update(|config| {
+                    config.audio_output = crate::audio::OutputPreference::Device {
+                        backend: crate::audio::Backend::Wasapi,
+                        id: "fixture-output".into(),
+                    };
+                    Ok(())
+                })
+            }),
+        ];
+        for thread in threads {
+            thread.join().unwrap().unwrap();
+        }
+        let saved = store.load().unwrap();
+        assert!(!saved.updates.automatic);
+        assert_eq!(saved.sound_pack, "cherrymx-black-abs");
+        assert_eq!(saved.volume, 0.37);
+        assert_eq!(
+            saved.audio_output,
+            crate::audio::OutputPreference::Device {
+                backend: crate::audio::Backend::Wasapi,
+                id: "fixture-output".into(),
+            }
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn config_load_errors_include_the_path_and_keep_the_cause() {
         let root = std::env::temp_dir().join(format!(
             "Klicky Café settings {}-{}",

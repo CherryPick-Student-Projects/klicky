@@ -8,7 +8,7 @@ use std::time::Duration;
 
 const STARTUP_DELAY: Duration = Duration::from_secs(15);
 const HOUR: Duration = Duration::from_secs(3600);
-const DAY: Duration = Duration::from_secs(24 * 3600);
+pub(super) const DAY: Duration = Duration::from_secs(24 * 3600);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Trigger {
@@ -43,6 +43,14 @@ pub enum ScheduleError {
     ClockOverflow,
 }
 
+/// Relative projection of validated cache history into one session's clock.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct History {
+    pub automatic_in: Duration,
+    pub rate_limit_in: Duration,
+    pub failures: u8,
+}
+
 impl fmt::Display for ScheduleError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
@@ -67,6 +75,25 @@ pub struct Schedule {
 }
 
 impl Schedule {
+    /// Restores cadence only. The live helper separately owns its startup gate.
+    pub fn from_history(now: Duration, history: History) -> Result<Self, ScheduleError> {
+        Ok(Self {
+            startup_not_before: now,
+            next_automatic: deadline(now, history.automatic_in)?,
+            rate_limit_until: deadline(now, history.rate_limit_in)?,
+            failures: history.failures.min(6),
+            in_flight: false,
+        })
+    }
+
+    pub fn history(&self, now: Duration) -> History {
+        History {
+            automatic_in: self.next_automatic.saturating_sub(now),
+            rate_limit_in: self.rate_limit_until.saturating_sub(now),
+            failures: self.failures,
+        }
+    }
+
     pub fn new(now: Duration) -> Result<Self, ScheduleError> {
         Ok(Self {
             startup_not_before: deadline(now, STARTUP_DELAY)?,
@@ -137,6 +164,41 @@ fn deadline(now: Duration, delay: Duration) -> Result<Duration, ScheduleError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn restored_history_retains_retry_and_server_floor_without_restarting_startup_gate() {
+        let mut schedule = Schedule::from_history(
+            Duration::from_secs(100),
+            History {
+                automatic_in: HOUR,
+                rate_limit_in: HOUR * 2,
+                failures: 6,
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            schedule.request(Duration::from_secs(100), Trigger::Manual, false),
+            Decision::Wait(HOUR * 2)
+        );
+        let now = Duration::from_secs(100) + HOUR * 2;
+        assert_eq!(
+            schedule.request(now, Trigger::Automatic, true),
+            Decision::Start
+        );
+        schedule
+            .complete(now, CheckResult::Failure { retry_after: None })
+            .unwrap();
+        let history = schedule.history(now + HOUR);
+        assert_eq!(history.automatic_in, DAY - HOUR);
+        assert_eq!(history.failures, 6);
+        assert!(Schedule::from_history(Duration::MAX, history).is_err());
+        assert_eq!(
+            Schedule::from_history(Duration::ZERO, History::default())
+                .unwrap()
+                .request(Duration::ZERO, Trigger::Automatic, true),
+            Decision::Start
+        );
+    }
 
     #[derive(Default)]
     struct Clock(Duration);

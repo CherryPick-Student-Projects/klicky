@@ -15,6 +15,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 if (-not $IsWindows) { throw 'The login readiness collector requires Windows.' }
+. (Join-Path $PSScriptRoot 'login-explorer-observation.ps1')
 $session = [Diagnostics.Process]::GetCurrentProcess().SessionId
 if ($session -eq 0) { throw 'Use the current user''s interactive Windows session.' }
 $principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
@@ -81,8 +82,7 @@ $started = [datetimeoffset]::UtcNow
 if ($PSBoundParameters.ContainsKey('SignInTime') -and $SignInTime -gt $started) {
     throw 'The recorded sign-in timestamp cannot be later than the collector start.'
 }
-$explorers = @(Get-SessionProcess 'explorer')
-$explorerTime = if ($explorers.Count -eq 1) { $explorers[0].StartTime.ToUniversalTime() }
+$explorer = @{ status = 'not_observed'; process_id = $null; started_utc = $null }
 $firstDesktop = $null
 $firstReply = $null
 $audioServiceRunning = $null
@@ -93,6 +93,7 @@ $maxConcurrent = 0
 $outcomes = @{}
 $clock = [Diagnostics.Stopwatch]::StartNew()
 while ($clock.Elapsed.TotalSeconds -lt $Seconds) {
+    Update-LoginExplorerObservation $explorer @(Get-SessionProcess 'explorer')
     if (-not $audioServiceRunning) {
         $audioService = Get-Service -Name Audiosrv -ErrorAction SilentlyContinue
         if ($audioService.Status -eq 'Running') { $audioServiceRunning = [datetimeoffset]::UtcNow }
@@ -133,17 +134,22 @@ while ($clock.Elapsed.TotalSeconds -lt $Seconds) {
     if ($remainingMs -gt 0) { Start-Sleep -Milliseconds ([Math]::Min($PollMs, $remainingMs)) }
 }
 
+# Sample the end of the polling window, including after the final sleep.
+Update-LoginExplorerObservation $explorer @(Get-SessionProcess 'explorer')
+$finished = [datetimeoffset]::UtcNow
+
 $trial = [ordered]@{
-    schema_version = 1
+    schema_version = 2
     route = $Route
     condition = $Condition
     windows_version = [Environment]::OSVersion.Version.ToString()
     cli_sha256 = (Get-FileHash -LiteralPath $cli -Algorithm SHA256).Hash
     desktop_sha256 = (Get-FileHash -LiteralPath $desktop -Algorithm SHA256).Hash
     sign_in_utc = if ($PSBoundParameters.ContainsKey('SignInTime')) { $SignInTime.ToUniversalTime() }
-    explorer_started_utc = $explorerTime
+    explorer_status = $explorer.status
+    explorer_started_utc = if ($explorer.status -eq 'single_observed') { $explorer.started_utc }
     collector_started_utc = $started
-    collector_finished_utc = [datetimeoffset]::UtcNow
+    collector_finished_utc = $finished
     first_observed_desktop_started_utc = $firstDesktop
     first_diagnostics_reply_utc = $firstReply
     first_observed_windows_audio_service_running_utc = $audioServiceRunning

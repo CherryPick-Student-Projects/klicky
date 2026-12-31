@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell.Io
-import "Audio.js" as Audio
-import "Update.js" as Update
+import "Audio.mjs" as Audio
+import "Update.mjs" as Update
 
 Item {
   id: root

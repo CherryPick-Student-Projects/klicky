@@ -8,7 +8,13 @@ Use Klicky on a **Windows 11 x64 desktop**. Its tray menu changes sounds and vol
 for installation and Store-managed updates. Open Klicky from Start and use its
 tray menu. Login startup is optional. [Store setup and removal](https://github.com/Muneer320/klicky/blob/master/docs/INSTALLATION.md#microsoft-store).
 
-For the standalone installer, run in PowerShell:
+WinGet is also available:
+
+```powershell
+winget install --id Muneer320.Klicky --exact --source winget
+```
+
+Open Klicky from Start after setup and choose **Resume** from its tray menu. [WinGet updates and removal](https://github.com/Muneer320/klicky/blob/master/docs/INSTALLATION.md#winget). Choose one installation method. For the standalone setup helper, run in PowerShell:
 
 ```powershell
 irm https://klicky.muneer320.tech/install.ps1 | iex
@@ -27,7 +33,20 @@ Extract the complete portable ZIP into a stable folder and open `klicky-desktop.
 
 ## Everyday controls
 
-The tray offers packs, volume in 10% steps, Audio output, Pause/Resume, Retry audio, Refresh sound packs, Check for updates and Quit. Update checks run only when selected and show the installed/latest version; a separate action opens the supported update route. **Start with Windows** manages the Store startup task or the standalone bundle's login shortcut. Windows may independently disable or defer startup; [startup help](https://github.com/Muneer320/klicky/blob/master/docs/TROUBLESHOOTING.md).
+Right-click the Klicky icon in the Windows notification area. If you don't see it, open the hidden icons menu. These Windows 11 screenshots show two ways Klicky v0.9.0 can be silent.
+
+| Manually paused | Muted at 0% |
+| --- | --- |
+| ![Klicky tray showing Paused with Resume available and Pause disabled](https://raw.githubusercontent.com/Muneer320/klicky/master/docs/media/windows-tray-paused.png) | ![Klicky tray showing Ready with 0% checked in the Volume submenu](https://raw.githubusercontent.com/Muneer320/klicky/master/docs/media/windows-tray-muted.png) |
+| Choose **Resume** to clear manual Pause. | Open **Volume** and choose a level above **0%**. |
+
+**Pause** is temporary. The tray offers volume levels in 10% steps and remembers your choice across restarts. If you pause at 0%, choose **Resume** and raise the volume.
+
+On builds with [quiet controls](https://github.com/Muneer320/klicky/blob/master/docs/CLI.md#quiet-controls), **Paused** can also mean Snooze is active. **Resume** only clears manual Pause. Wait for Snooze to expire or cancel it with the quiet controls.
+
+Use **Refresh sound packs** to find newly added packs, then choose **Sound pack** to switch. Under **Audio output**, choose **Follow system default** to use the [Windows playback device](#choose-where-klicky-plays). Choose **Retry audio** to reopen the output or **Quit Klicky** to close the app.
+
+Update checks run only when selected and show the installed/latest version; a separate action opens the supported update route. **Start with Windows** manages the Store startup task or the standalone bundle's login shortcut. Windows may independently disable or defer startup; [startup help](https://github.com/Muneer320/klicky/blob/master/docs/TROUBLESHOOTING.md).
 
 The Store and Scoop expose the `klicky` command. Standalone v0.8.0 installers add `%LOCALAPPDATA%\Programs\Klicky` to your user PATH. Setup skips an existing entry and uninstall removes only the entry Setup added. Machine PATH is unaffected. For the older v0.7.0 installer, use `%LOCALAPPDATA%\Programs\Klicky\klicky.exe` directly.
 
@@ -46,7 +65,7 @@ Run these commands from a portable folder, or use `klicky` when it is on PATH:
 .\klicky.exe stop
 ```
 
-Pack and volume changes apply after loading and saving succeed. If the app is not running, they save for next start. Pause is temporary. Stop waits for confirmed process exit.
+Pack and volume changes apply after loading and saving succeed. If the app is not running, they save for next start. Stop waits for confirmed process exit.
 
 <details>
 <summary><strong>Background launch and startup from the CLI</strong></summary>
@@ -64,7 +83,7 @@ Enable registers the Store startup task or sibling desktop shortcut and starts t
 
 </details>
 
-The installer rechecks the user PATH before writing or deleting it. If the text, registry type, or existence changed while it prepared the update, it leaves PATH alone and reports a warning. Windows does not provide an atomic compare-and-write for this registry value. An edit made between the final check and the write can still be overwritten. The readback only verifies what was stored immediately after the write.
+Avoid editing your user PATH while installing or removing Klicky. If setup detects a concurrent change to the user PATH, it warns and leaves PATH unchanged. Windows does not guarantee an atomic update, so an edit between the final check and write can still be overwritten.
 
 ### Optional Pause and Resume keyboard shortcuts
 

@@ -1,8 +1,10 @@
+mod benchmark;
 mod settings;
 use std::sync::{mpsc, Arc};
 use std::thread;
 
 use anyhow::{bail, Context, Result};
+use benchmark::LatencyStats;
 
 #[cfg(target_os = "linux")]
 use crate::linux_audio as audio_backend;
@@ -74,7 +76,10 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
 
     let pack_path = config::resolve_sound_pack(&cfg.sound_pack, &sound_roots)
         .with_context(|| format!("Sound pack '{}' not found", cfg.sound_pack))?;
-    let pack = Arc::new(soundpack::SoundPack::load(&pack_path)?);
+    let pack = Arc::new(soundpack::SoundPack::load_for_playback(
+        &pack_path,
+        &|| false,
+    )?);
     let mut resources = Resources {
         player: audio_backend::Player::with_config(&cfg)?,
         settings: settings::Worker::spawn(sound_roots, Arc::clone(&pack))?,
@@ -108,7 +113,7 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
         };
     }
 
-    let mut latencies: Vec<f64> = Vec::new();
+    let mut latencies = LatencyStats::default();
 
     println!(
         "klicky started with '{}' (volume: {})",
@@ -119,6 +124,7 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
     let mut audio_pending: Option<(Option<ipc::Request>, audio_backend::PendingReply)> = None;
 
     loop {
+        expire_snooze(&mut resources.player, &mut playback)?;
         resources.settings.poll(
             &mut cfg,
             &mut resources.pack,
@@ -138,11 +144,11 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
                         Ok(audio_backend::Reply::Changed(next)) => {
                             cfg = next;
                             request.map(|mut request| {
-                                request.audio(resources.player.status(playback.paused))
+                                request.audio(resources.player.status(playback.paused()))
                             })
                         }
                         Ok(audio_backend::Reply::Retrying) => request.map(|mut request| {
-                            request.audio(resources.player.status(playback.paused))
+                            request.audio(resources.player.status(playback.paused()))
                         }),
                         Err(error) => request.map(|mut request| request.reject(error)),
                     };
@@ -203,8 +209,8 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
                     }
                     resources.player.stop();
                     let _ = request.acknowledge();
-                    if benchmark && !latencies.is_empty() {
-                        print_latency_summary(&latencies);
+                    if benchmark {
+                        print_latency_summary(&latencies.samples);
                     }
                     return Ok(());
                 }
@@ -216,17 +222,36 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
                     playback.set_paused(matches!(request.command, ipc::Command::Pause));
                     let _ = request.acknowledge();
                 }
+                ipc::Command::Quiet { command } => {
+                    let now = crate::quiet::clock::now()?;
+                    if playback.quiet.expire_snooze(now) {
+                        resources.player.clear();
+                        playback.accept_events_since = std::time::Instant::now();
+                    }
+                    match playback.quiet.apply(&command, now) {
+                        Ok(changed) => {
+                            if changed {
+                                resources.player.clear();
+                                playback.accept_events_since = std::time::Instant::now();
+                            }
+                            let _ = request.quiet(playback.quiet.status(now));
+                        }
+                        Err(error) => {
+                            let _ = request.reject(error.to_string());
+                        }
+                    }
+                }
                 ipc::Command::PlaybackStatus => {
                     let _ = request.playback(ipc::PlaybackState {
                         sound_pack: cfg.sound_pack.clone(),
                         volume: cfg.volume,
-                        paused: playback.paused,
+                        paused: playback.paused(),
                     });
                 }
                 ipc::Command::Audio { command } => {
                     if command == crate::audio::AudioCommand::Status {
                         refresh_audio(&mut resources.player, &mut playback);
-                        let _ = request.audio(resources.player.status(playback.paused));
+                        let _ = request.audio(resources.player.status(playback.paused()));
                     } else {
                         match resources.player.submit(command, &cfg) {
                             Ok(response) => audio_pending = Some((Some(request), response)),
@@ -242,6 +267,7 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
             }
         }
 
+        expire_snooze(&mut resources.player, &mut playback)?;
         for key_event in key_rx.try_iter().take(64) {
             if !playback.accepts(key_event.timestamp) {
                 continue;
@@ -266,15 +292,15 @@ fn run_daemon(mut cfg: config::Config, benchmark: bool) -> Result<()> {
             if benchmark {
                 let latency_us = key_event.timestamp.elapsed().as_micros() as f64;
                 let latency_ms = latency_us / 1000.0;
-                latencies.push(latency_ms);
+                latencies.record(latency_ms);
                 eprintln!(
                     "[{}] {:.2}ms  (avg: {:.2}ms, min: {:.2}ms, max: {:.2}ms, n={})",
                     key_event.key_name,
                     latency_ms,
-                    latencies.iter().sum::<f64>() / latencies.len() as f64,
-                    latencies.iter().cloned().fold(f64::INFINITY, f64::min),
-                    latencies.iter().cloned().fold(f64::NEG_INFINITY, f64::max),
-                    latencies.len(),
+                    latencies.average(),
+                    latencies.min,
+                    latencies.max,
+                    latencies.samples.len(),
                 );
             }
         }
@@ -290,14 +316,14 @@ fn refresh_audio(player: &mut audio_backend::Player, playback: &mut PlaybackCont
 }
 
 struct PlaybackControl {
-    paused: bool,
+    quiet: crate::quiet::QuietState,
     accept_events_since: std::time::Instant,
 }
 
 impl Default for PlaybackControl {
     fn default() -> Self {
         Self {
-            paused: false,
+            quiet: crate::quiet::QuietState::default(),
             accept_events_since: std::time::Instant::now(),
         }
     }
@@ -305,25 +331,50 @@ impl Default for PlaybackControl {
 
 impl PlaybackControl {
     fn set_paused(&mut self, paused: bool) {
-        self.paused = paused;
+        self.quiet.set_manual_paused(paused);
         self.accept_events_since = std::time::Instant::now();
     }
 
     fn accepts(&self, timestamp: std::time::Instant) -> bool {
-        !self.paused && timestamp >= self.accept_events_since
+        !self.quiet.reasons().is_quiet() && timestamp >= self.accept_events_since
+    }
+
+    fn paused(&self) -> bool {
+        self.quiet.reasons().manual_paused
     }
 }
 
-fn print_latency_summary(latencies: &[f64]) {
+fn expire_snooze(player: &mut audio_backend::Player, playback: &mut PlaybackControl) -> Result<()> {
+    // Do not query the native clock when there is no timer to expire.
+    if playback.quiet.reasons().snoozed && playback.quiet.expire_snooze(crate::quiet::clock::now()?)
+    {
+        player.clear();
+        playback.accept_events_since = std::time::Instant::now();
+    }
+    Ok(())
+}
+
+fn latency_percentiles(latencies: &[f64]) -> Option<(f64, f64, f64)> {
     let n = latencies.len();
-    let avg = latencies.iter().sum::<f64>() / n as f64;
-    let min = latencies.iter().cloned().fold(f64::INFINITY, f64::min);
-    let max = latencies.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+    if n == 0 {
+        return None;
+    }
     let mut sorted = latencies.to_vec();
     sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
     let p50 = sorted[n / 2];
     let p95 = sorted[(n as f64 * 0.95) as usize];
     let p99 = sorted[(n as f64 * 0.99) as usize];
+    Some((p50, p95, p99))
+}
+
+fn print_latency_summary(latencies: &[f64]) {
+    let Some((p50, p95, p99)) = latency_percentiles(latencies) else {
+        return;
+    };
+    let n = latencies.len();
+    let avg = latencies.iter().sum::<f64>() / n as f64;
+    let min = latencies.iter().cloned().fold(f64::INFINITY, f64::min);
+    let max = latencies.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
 
     eprintln!("\n=== Latency Summary ({} keypresses) ===", n);
     eprintln!("  avg:  {:.2}ms", avg);
@@ -340,6 +391,21 @@ mod tests {
     use crate::audio_request::RequestDeadline;
     use settings::{Change, Prepared};
     use std::path::PathBuf;
+
+    #[test]
+    fn latency_summary_skips_empty_history() {
+        assert_eq!(latency_percentiles(&[]), None);
+    }
+
+    #[test]
+    fn latency_summary_uses_zero_based_indices_without_interpolation() {
+        let samples = [4.0, 1.0, 4.0, 2.0];
+        assert_eq!(latency_percentiles(&samples), Some((4.0, 4.0, 4.0)));
+
+        let reversed: Vec<f64> = (0..100).rev().map(f64::from).collect();
+        assert_eq!(latency_percentiles(&reversed), Some((50.0, 95.0, 99.0)));
+    }
+
     fn switch_pack(
         config: &mut config::Config,
         pack: &mut Arc<soundpack::SoundPack>,
@@ -393,12 +459,79 @@ mod tests {
     }
 
     #[test]
+    fn temporary_quiet_and_expiry_do_not_override_manual_pause_or_input_fences() {
+        let mut playback = PlaybackControl::default();
+        let before = std::time::Instant::now() - std::time::Duration::from_secs(1);
+        playback
+            .quiet
+            .snooze(
+                std::time::Duration::ZERO,
+                crate::quiet::SnoozeDuration::from_minutes(1).unwrap(),
+            )
+            .unwrap();
+        assert!(!playback.accepts(std::time::Instant::now()));
+        playback.set_paused(true);
+        assert!(playback
+            .quiet
+            .expire_snooze(std::time::Duration::from_secs(60)));
+        assert!(!playback.accepts(std::time::Instant::now()));
+        playback.set_paused(false);
+        assert!(!playback.accepts(before));
+        assert!(playback.accepts(std::time::Instant::now()));
+        playback.quiet.set_microphone_quiet(true);
+        playback.set_paused(false);
+        assert!(!playback.accepts(std::time::Instant::now()));
+    }
+
+    #[test]
     fn function_key_boost_respects_volume_boundaries() {
         assert_eq!(key_playback_volume(0.25, "F1"), 0.45);
         assert_eq!(key_playback_volume(0.8, "F12"), 1.0);
         assert_eq!(key_playback_volume(1.0, "F1"), 1.0);
         assert_eq!(key_playback_volume(0.25, "A"), 0.25);
         assert_eq!(key_playback_volume(0.25, "NEXTSONG"), 0.25);
+    }
+
+    #[cfg(feature = "pack-prototype")]
+    #[test]
+    fn daemon_rejects_empty_pack_before_starting_audio() -> Result<()> {
+        let dir = soundpack::tests::PackFixture::new()?;
+        std::fs::write(dir.0.join("config.json"), br#"{"defines":{}}"#)?;
+        let cfg = config::Config {
+            sound_pack: dir.0.to_str().unwrap().to_owned(),
+            ..Default::default()
+        };
+        let error = run_daemon(cfg, false).unwrap_err();
+        assert!(error.to_string().contains("between 1 and 512"), "{error:#}");
+        Ok(())
+    }
+
+    #[cfg(feature = "pack-prototype")]
+    #[test]
+    fn rejected_pack_never_reaches_persistence_or_replaces_audio() -> Result<()> {
+        let roots = [PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("sounds")];
+        let mut config = config::Config::default();
+        let original = config.sound_pack.clone();
+        let mut pack = Arc::new(soundpack::SoundPack::load_for_playback(
+            &roots[0].join(&original),
+            &|| false,
+        )?);
+        let active = Arc::clone(&pack);
+        let dir = soundpack::tests::PackFixture::new()?;
+        std::fs::write(dir.0.join("config.json"), br#"{"defines":{}}"#)?;
+        let name = dir.0.file_name().unwrap().to_str().unwrap();
+        let error = switch_pack(
+            &mut config,
+            &mut pack,
+            name,
+            &[std::env::temp_dir()],
+            |_| panic!("persisted rejected pack"),
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("between 1 and 512"));
+        assert_eq!(config.sound_pack, original);
+        assert!(Arc::ptr_eq(&active, &pack));
+        Ok(())
     }
 
     #[test]
@@ -409,6 +542,7 @@ mod tests {
             sound_pack: "eg-oreo".to_string(),
             volume: 0.5,
             audio_output: Default::default(),
+            updates: Default::default(),
         };
         let mut pack = Arc::new(soundpack::SoundPack::load(&roots[0].join("eg-oreo"))?);
         let old_channels = pack.channels;
@@ -445,6 +579,7 @@ mod tests {
             sound_pack: "eg-oreo".to_string(),
             volume: 0.5,
             audio_output: Default::default(),
+            updates: Default::default(),
         };
         let mut pack = Arc::new(soundpack::SoundPack::load(&roots[0].join("eg-oreo"))?);
         let mut persisted_name = None;
@@ -471,6 +606,7 @@ mod tests {
             sound_pack: "eg-oreo".to_string(),
             volume: 0.5,
             audio_output: Default::default(),
+            updates: Default::default(),
         };
         let result = set_config_volume(&mut config, 0.8, |_| {
             anyhow::bail!("simulated read-only config")

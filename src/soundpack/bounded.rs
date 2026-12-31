@@ -1,4 +1,4 @@
-//! Bounded, cancellable sound-pack loading for Windows transactions.
+//! Bounded sound-pack loading for Windows, Unix preflight and optional Unix playback.
 use std::io::{Cursor, Read};
 
 use anyhow::bail;
@@ -13,9 +13,10 @@ const MAX_PCM_SAMPLES: usize = 256 * 1024 * 1024 / size_of::<i16>();
 const MAX_DEFINITIONS: usize = 512;
 
 impl SoundPack {
-    /// Blocking and cancellable between file chunks, pages, packets and slices.
-    /// Cancellation cannot forcibly interrupt an OS file read or codec call.
-    pub(crate) fn load_bounded(dir: &Path, cancelled: &impl Fn() -> bool) -> Result<Self> {
+    fn checked_input(
+        dir: &Path,
+        cancelled: &impl Fn() -> bool,
+    ) -> Result<(SoundConfig, DecodedAudio)> {
         let config_path = dir.join("config.json");
         let config_bytes = read_bounded(&config_path, MAX_JSON, cancelled)?;
         let config: SoundConfig = serde_json::from_slice(&config_bytes)
@@ -36,6 +37,14 @@ impl SoundPack {
             .with_context(|| format!("validate {}", ogg_path.display()))?;
         let (pcm, channels, sample_rate) =
             decode(encoded, cancelled).with_context(|| format!("decode {}", ogg_path.display()))?;
+        Ok((config, (pcm, channels, sample_rate)))
+    }
+
+    #[cfg(target_os = "windows")]
+    /// Blocking and cancellable between file chunks, pages, packets and slices.
+    /// Cancellation cannot forcibly interrupt an OS file read or codec call.
+    pub(crate) fn load_bounded(dir: &Path, cancelled: &impl Fn() -> bool) -> Result<Self> {
+        let (config, (pcm, channels, sample_rate)) = Self::checked_input(dir, cancelled)?;
         let mut samples = HashMap::new();
         let mut prepared = 0usize;
         for (name, [start_ms, duration_ms]) in config.defines {
@@ -65,6 +74,146 @@ impl SoundPack {
     }
 }
 
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub(crate) struct PackBudget {
+    pub keys: usize,
+    pub decoded_bytes: usize,
+    pub prepared_bytes: usize,
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos", feature = "pack-prototype"))]
+impl SoundPack {
+    /// Run the playback checks without allocating or normalizing per-key PCM.
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    pub(crate) fn check_budget(dir: &Path) -> Result<PackBudget> {
+        let (config, audio) = Self::checked_input(dir, &|| false)?;
+        let plan = Self::plan_ranges(config.defines, &audio, MAX_PCM_SAMPLES, &|| false)?;
+        Ok(PackBudget {
+            keys: plan.len(),
+            decoded_bytes: audio.0.len() * size_of::<i16>(),
+            prepared_bytes: plan.iter().map(|(_, range)| range.len()).sum::<usize>()
+                * size_of::<i16>(),
+        })
+    }
+
+    fn plan_ranges(
+        definitions: impl IntoIterator<Item = (String, [u64; 2])>,
+        (pcm, channels, sample_rate): &DecodedAudio,
+        mut remaining: usize,
+        cancelled: &impl Fn() -> bool,
+    ) -> Result<Vec<(String, Range<usize>)>> {
+        // Report the same first invalid mapping regardless of HashMap iteration order.
+        let mut definitions: Vec<_> = definitions.into_iter().collect();
+        definitions.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+        // Charge each mapping before copying any samples, including aliases.
+        let mut plan = Vec::with_capacity(definitions.len());
+        for (name, [start, duration]) in definitions {
+            check(cancelled)?;
+            let range = sample_range(start, duration, *sample_rate, *channels, pcm.len());
+            if range.is_empty() {
+                bail!("empty or out-of-range sample for {name:?}")
+            }
+            remaining = remaining
+                .checked_sub(range.len())
+                .context("prepared PCM budget exceeded")?;
+            plan.push((name, range));
+        }
+        Ok(plan)
+    }
+}
+
+#[cfg(feature = "pack-prototype")]
+impl SoundPack {
+    /// Prepare a complete pack before the engine commits the switch.
+    pub fn load_budgeted(dir: &Path, cancelled: &impl Fn() -> bool) -> Result<Self> {
+        check(cancelled)?;
+        let (config, audio) = Self::checked_input(dir, cancelled)?;
+        Self::plan_samples(config, audio, MAX_PCM_SAMPLES, cancelled)
+    }
+
+    fn plan_samples(
+        config: SoundConfig,
+        audio: DecodedAudio,
+        remaining: usize,
+        cancelled: &impl Fn() -> bool,
+    ) -> Result<Self> {
+        let plan = Self::plan_ranges(config.defines, &audio, remaining, cancelled)?;
+        let (pcm, channels, sample_rate) = audio;
+        let mut samples = HashMap::with_capacity(plan.len());
+        let mut cache = HashMap::new();
+        for (name, range) in plan {
+            check(cancelled)?;
+            let entry = match cache.entry(range.clone()) {
+                std::collections::hash_map::Entry::Occupied(e) => e.into_mut(),
+                std::collections::hash_map::Entry::Vacant(e) => {
+                    let mut data = Vec::new();
+                    data.try_reserve_exact(range.len())?;
+                    for chunk in pcm[range].chunks(32768) {
+                        check(cancelled)?;
+                        data.extend_from_slice(chunk);
+                    }
+                    normalize_cancellable(&mut data, cancelled)?;
+                    e.insert(Arc::new(data))
+                }
+            };
+            samples.insert(name, Arc::clone(entry));
+        }
+        check(cancelled)?;
+        Ok(Self {
+            samples,
+            channels,
+            sample_rate,
+        })
+    }
+}
+
+#[cfg(all(test, feature = "pack-prototype"))]
+mod prototype_tests {
+    use super::*;
+    use std::cell::Cell;
+
+    fn aliases() -> SoundConfig {
+        SoundConfig {
+            defines: HashMap::from([("A".into(), [1, 2]), ("B".into(), [1, 99])]),
+        }
+    }
+
+    #[test]
+    fn first_invalid_mapping_is_independent_of_input_order() {
+        let audio = (vec![1, 2], 1, 1000);
+        let definitions = [("Z".into(), [0, 0]), ("A".into(), [2, 1])];
+        let error = SoundPack::plan_ranges(definitions, &audio, 2, &|| false).unwrap_err();
+        assert_eq!(error.to_string(), r#"empty or out-of-range sample for "A""#);
+    }
+
+    #[test]
+    fn charge_clipped_stereo_aliases_before_sharing() {
+        let audio = (vec![1, 2, 3, 4, 5, 6], 2, 1000);
+        let pack = SoundPack::plan_samples(aliases(), audio.clone(), 8, &|| false).unwrap();
+        assert!(Arc::ptr_eq(&pack.samples["A"], &pack.samples["B"]));
+        let mut expected = audio.0[2..].to_vec();
+        normalize_samples(&mut expected);
+        assert_eq!(*pack.samples["A"], expected);
+        let err = SoundPack::plan_samples(aliases(), audio, 7, &|| false)
+            .err()
+            .unwrap();
+        assert!(err.to_string().contains("budget exceeded"));
+    }
+
+    #[test]
+    fn cancellation_during_copy_discards_the_pack() {
+        let calls = Cell::new(0);
+        let config = SoundConfig {
+            defines: HashMap::from([("A".into(), [0, 70000])]),
+        };
+        let result = SoundPack::plan_samples(config, (vec![1; 70000], 1, 1000), 70000, &|| {
+            calls.set(calls.get() + 1);
+            calls.get() == 4
+        });
+        assert!(result.err().unwrap().to_string().contains("cancelled"));
+    }
+}
+
 fn check(cancelled: &impl Fn() -> bool) -> Result<()> {
     if cancelled() {
         bail!("sound-pack preparation cancelled or expired");
@@ -73,6 +222,10 @@ fn check(cancelled: &impl Fn() -> bool) -> Result<()> {
 }
 
 fn read_bounded(path: &Path, limit: usize, cancelled: &impl Fn() -> bool) -> Result<Vec<u8>> {
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    let mut file =
+        open_validation_file(path).with_context(|| format!("open {}", path.display()))?;
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     let mut file = File::open(path).with_context(|| format!("open {}", path.display()))?;
     let mut bytes = Vec::new();
     let mut chunk = [0u8; 16 * 1024];
@@ -140,18 +293,7 @@ fn validate_ogg(bytes: &[u8], cancelled: &impl Fn() -> bool) -> Result<()> {
             .get(offset..end)
             .context("truncated Ogg page payload")?;
         let expected = u32::from_le_bytes(header[22..26].try_into()?);
-        let mut crc = 0u32;
-        for (index, byte) in page.iter().enumerate() {
-            crc ^= u32::from(if (22..26).contains(&index) { 0 } else { *byte }) << 24;
-            for _ in 0..8 {
-                crc = (crc << 1)
-                    ^ if crc & 0x8000_0000 != 0 {
-                        0x04c1_1db7
-                    } else {
-                        0
-                    };
-            }
-        }
+        let crc = page_crc(page);
         if crc != expected {
             bail!("Ogg page checksum mismatch");
         }
@@ -168,6 +310,34 @@ fn validate_ogg(bytes: &[u8], cancelled: &impl Fn() -> bool) -> Result<()> {
         bail!("Ogg stream has no complete end page");
     }
     Ok(())
+}
+
+fn check_decoded_capacity(used: usize, incoming: usize) -> Result<()> {
+    if incoming > MAX_PCM_SAMPLES.saturating_sub(used) {
+        bail!("decoded sound pack exceeds 256 MiB");
+    }
+    Ok(())
+}
+
+#[cfg(all(test, target_os = "windows"))]
+#[test]
+fn bounded_loader_honors_cancellation_on_valid_input() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("sounds/eg-oreo");
+    SoundPack::load_bounded(&dir, &|| false).unwrap();
+    let error = SoundPack::load_bounded(&dir, &|| true).err().unwrap();
+    assert!(
+        format!("{error:#}").contains("preparation cancelled"),
+        "{error:#}"
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn decoded_limit_includes_the_last_packet_capacity() {
+    assert!(check_decoded_capacity(MAX_PCM_SAMPLES, 0).is_ok());
+    assert!(check_decoded_capacity(1, usize::MAX).is_err());
+    assert!(check_decoded_capacity(MAX_PCM_SAMPLES - 1024, 1024).is_ok());
+    assert!(check_decoded_capacity(MAX_PCM_SAMPLES - 1023, 1024).is_err());
 }
 
 fn decode(bytes: Vec<u8>, cancelled: &impl Fn() -> bool) -> Result<(Vec<i16>, u16, u32)> {
@@ -191,7 +361,10 @@ fn decode(bytes: Vec<u8>, cancelled: &impl Fn() -> bool) -> Result<(Vec<i16>, u1
     let id = track.id;
     let params = track.codec_params.clone();
     if params.codec != CODEC_TYPE_VORBIS {
+        #[cfg(target_os = "windows")]
         bail!("Windows sound packs require Ogg Vorbis");
+        #[cfg(not(target_os = "windows"))]
+        bail!("sound packs require Ogg Vorbis");
     }
     let rate = params
         .sample_rate
@@ -203,8 +376,17 @@ fn decode(bytes: Vec<u8>, cancelled: &impl Fn() -> bool) -> Result<(Vec<i16>, u1
     if !(8000..=192000).contains(&rate) || !(1..=2).contains(&channels) {
         bail!("sound pack requires mono/stereo PCM at 8 to 192 kHz");
     }
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    check_vorbis_setup(
+        params
+            .extra_data
+            .as_deref()
+            .context("missing Vorbis headers")?,
+    )?;
     let mut decoder = symphonia::default::get_codecs().make(&params, &DecoderOptions::default())?;
     let mut samples = Vec::new();
+    #[cfg(feature = "pack-prototype")]
+    let mut scratch: Option<SampleBuffer<i16>> = None;
     loop {
         check(cancelled)?;
         let packet = match format.next_packet() {
@@ -225,9 +407,18 @@ fn decode(bytes: Vec<u8>, cancelled: &impl Fn() -> bool) -> Result<(Vec<i16>, u1
             .capacity()
             .checked_mul(usize::from(channels))
             .context("PCM capacity overflow")?;
-        if capacity > MAX_PCM_SAMPLES.saturating_sub(samples.len()) {
-            bail!("decoded sound pack exceeds 256 MiB");
-        }
+        check_decoded_capacity(samples.len(), capacity)?;
+        #[cfg(feature = "pack-prototype")]
+        let buffer = {
+            if scratch.as_ref().is_none_or(|b| b.capacity() < capacity) {
+                scratch = Some(SampleBuffer::new(
+                    decoded.capacity() as u64,
+                    *decoded.spec(),
+                ));
+            }
+            scratch.as_mut().unwrap()
+        };
+        #[cfg(not(feature = "pack-prototype"))]
         let mut buffer = SampleBuffer::<i16>::new(decoded.capacity() as u64, *decoded.spec());
         buffer.copy_interleaved_ref(decoded);
         let required = samples.len() + buffer.samples().len();
@@ -246,4 +437,49 @@ fn decode(bytes: Vec<u8>, cancelled: &impl Fn() -> bool) -> Result<(Vec<i16>, u1
     }
     check(cancelled)?;
     Ok((samples, channels, rate))
+}
+
+#[cfg(any(not(feature = "pack-prototype"), test))]
+fn reference_crc(page: &[u8]) -> u32 {
+    let mut crc = 0u32;
+    for (index, byte) in page.iter().enumerate() {
+        crc ^= u32::from(if (22..26).contains(&index) { 0 } else { *byte }) << 24;
+        for _ in 0..8 {
+            crc = (crc << 1)
+                ^ if crc & 0x8000_0000 != 0 {
+                    0x04c1_1db7
+                } else {
+                    0
+                };
+        }
+    }
+
+    crc
+}
+
+#[cfg(not(feature = "pack-prototype"))]
+use reference_crc as page_crc;
+
+#[cfg(feature = "pack-prototype")]
+fn page_crc(page: &[u8]) -> u32 {
+    use symphonia::core::{checksum::Crc32, io::Monitor};
+    // Ogg computes the checksum with the stored checksum field zeroed.
+    let mut crc = Crc32::new(0);
+    crc.process_buf_bytes(&page[..22]);
+    crc.process_buf_bytes(&[0; 4]);
+    crc.process_buf_bytes(&page[26..]);
+    crc.crc()
+}
+
+#[cfg(all(feature = "pack-prototype", test))]
+#[test]
+fn checksum_parity() {
+    let data = std::fs::read("sounds/cherrymx-black-abs/sound.ogg").unwrap();
+    for n in (27..100).chain([255, 4096, 65307]) {
+        assert_eq!(reference_crc(&data[..n]), page_crc(&data[..n]));
+    }
+    let mut corrupt = data;
+    *corrupt.last_mut().unwrap() ^= 1;
+    let err = validate_ogg(&corrupt, &|| false).unwrap_err();
+    assert!(err.to_string().contains("checksum mismatch"));
 }

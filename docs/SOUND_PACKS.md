@@ -114,7 +114,35 @@ Back up the old custom pack, remove it using the steps above, then copy the new 
 
 Linux distribution packages can install shared packs under `/usr/share/klicky/sounds`. User packs take precedence over system packs with the same directory name. This allows local customization without modifying package-managed files.
 
-On macOS, user packs go in `~/Library/Application Support/klicky/sounds`. Windows standalone/Scoop copies use `%LOCALAPPDATA%\Klicky\sounds`; new Microsoft Store data uses the [package-private sounds folder](WINDOWS.md#files-and-custom-sounds). Back up Store custom packs before Reset or uninstall. Bundled packs stay in `sounds` beside the executable. Windows user packs override bundled names using Windows ordinal comparison. Windows validates pack names, bounds discovery/preparation and rejects malformed or incomplete OGG containers; see the [Windows guide](WINDOWS.md). Use the tray or CLI for live changes instead of editing active configuration.
+Use the platform-specific locations in [Directory layout](#directory-layout). Windows user packs override bundled names using Windows ordinal comparison; see [Windows storage](WINDOWS.md#files-and-custom-sounds) and [Validate a pack](#validate-a-pack). Use the tray or CLI for live changes instead of editing active configuration.
+
+### Generate a pack from a slice table
+
+The optional [authoring tool](../tools/build_sound_pack.py) copies an existing
+Vorbis OGG and converts explicit slice rows into `config.json`. It needs Python
+3, FFmpeg's `ffprobe`, and a Klicky executable that provides `validate-pack`
+(for example, Windows v0.9.0). Write a UTF-8 CSV like this in `slices.csv`:
+
+```csv
+key,start_ms,duration_ms
+KeyA,0,120
+Space,120,160
+Return,280,150
+```
+
+Use [supported key names](#supported-key-names) and whole milliseconds. Each
+key may appear once, and the full range must fit within the recording. From the
+repository root, run:
+
+```text
+python tools/build_sound_pack.py recording.ogg slices.csv my-pack
+```
+
+If the executables are outside PATH, pass `--klicky PATH` and
+`--ffprobe PATH`. The tool leaves the source OGG intact, checks the generated
+pack with Klicky, and refuses an existing destination. Install the resulting
+folder with the steps under [Directory layout](#directory-layout). To remove an
+installed copy, use [Remove a custom pack](#remove-a-custom-pack).
 
 ## Configuration format
 
@@ -158,7 +186,105 @@ Windows also requires mono or stereo audio with a sample rate from 8 to 192 kHz,
 - At most 256 MiB of decoded 16-bit PCM, and a separate 256 MiB limit on the combined prepared key slices. Overlapping ranges count toward the prepared total each time they are copied.
 - One complete Vorbis OGG stream with valid page structure, checksums and an end-of-stream marker; malformed, truncated or chained streams are rejected.
 
-The Linux/macOS loader does not currently enforce these Windows preparation limits or the same container-integrity checks. Keep custom recordings small and verify the pack on each platform you intend to support.
+The default Linux/macOS playback loader does not enforce these Windows preparation limits or the same container-integrity checks. The optional offline [Unix validator](CLI.md#offline-pack-validation) applies its own resource budget. Keep custom recordings small and verify the pack on each platform you intend to support.
+
+#### Experimental Unix playback policy (#415)
+
+With a current repository build on Linux or macOS, check a private local
+copy of your pack. Keep both files and their parent directories unchanged
+during the check.
+
+```bash
+klicky validate-pack --bounded ./my-pack
+```
+
+This works without the Cargo feature. The check decodes the recording and
+plans every mapping without copying samples into per-key buffers. The decoded
+byte count measures the recording. The prepared byte count includes every
+clipped range, even when two keys play the same audio. Both are 16-bit PCM
+counts in bytes. Neither measures peak memory. A successful check does not
+test the audio device or select the pack.
+
+Build with `cargo build --locked --release --features pack-prototype` to try the
+Windows pack limits above at Linux and macOS startup and during live switches.
+Building leaves the installed service running its original binary. If the
+managed service is running, stop it with `klicky service stop` first. From
+the repository root, start the prototype in the foreground:
+
+```bash
+KLICKY_SYSTEM_SOUNDS_DIR="$PWD/sounds" ./target/release/klicky start
+```
+
+In a second terminal at the repository root, run `./target/release/klicky status`
+and confirm playback is running before testing a live switch:
+
+```bash
+KLICKY_SYSTEM_SOUNDS_DIR="$PWD/sounds" ./target/release/klicky switch eg-oreo
+```
+
+Switch back to your original pack after testing. Stop the foreground engine
+with `./target/release/klicky stop`, then run `klicky service start` if you
+stopped the managed service.
+
+This build requires regular files for both inputs. Use a private, stable local
+directory and replace symlinks with copies. On Linux, the check uses `/proc/self/fd`.
+Plain [offline validation](CLI.md#offline-pack-validation) keeps its own rules.
+The `--bounded` flag checks the experimental playback column below.
+
+| Input | Default Unix playback | Plain Unix offline check | Experimental playback and Windows validator |
+| --- | --- | --- | --- |
+| Complete bundled Vorbis pack | Accept | Accept | Accept |
+| Missing or partial final page in the test recording | Accept | Accept | Reject |
+| WAV fixture named `sound.ogg` | Accept | Accept | Reject |
+| Valid JSON padded to 1 MiB plus one byte | Accept | Reject | Reject |
+| Empty map, empty slice, 513 keys, empty or 65-byte key | Accept | Accept | Reject |
+| Slice starts past the recording | Skip | Skip | Reject |
+| Nonempty slice extends beyond the recording | Clip | Clip | Clip |
+
+These results describe the tested fixtures. For example, the prototype
+rejects a second complete Ogg stream after the first end marker, even when
+both streams load independently. Use a single Vorbis export.
+
+**How the proposed Unix limits work**
+
+- File limits include the last byte. A read that exceeds the remaining
+  allowance fails before the chunk is appended. Count key names in UTF-8
+  bytes, so 32 copies of `é` fit the 64-byte limit and one more byte fails.
+- Vorbis setup allows up to 1,048,576 codebook entries and 8,388,608 expanded
+  lookup values in total. The loader checks multiplication and subtracts
+  each codebook's cost from the remaining allowance before decoder setup.
+- Decoded and prepared audio each have a separate allowance of 134,217,728
+  interleaved 16-bit samples (256 MiB). These limits do not cap total process
+  memory. The decoder checks packet frame capacity times channel count
+  against the remaining space, even if the packet produces fewer samples.
+- Start and duration round down separately to whole frames. A start at or
+  beyond the final frame boundary fails. The end clips to the recording.
+  Before copying any slices, the loader subtracts every nonempty range from
+  the prepared allowance with checked subtraction. Two keys sharing a
+  1,000-frame stereo clip cost 4,000 samples even if stored once.
+
+**Diagnosing a rejection**
+
+`decoded sound pack exceeds 256 MiB` means the next packet’s full capacity
+exceeds the remaining decoded sample budget. This can happen even if the
+actual samples would fit. Shorten the recording or reduce the sample rate. For `prepared PCM budget exceeded`,
+shorten mapped ranges or remove redundant mappings. A checksum failure or a
+missing end page calls for a fresh export from the intact source. The tests
+check the failure reason for each fixture. The bounded Unix check and the
+prototype check key ranges in ascending UTF-8 byte order, so a pack with
+several invalid ranges reports the same first key. Paths depend on the input
+directory.
+
+If validation rejects a live switch during preparation, the
+active pack and saved settings stay unchanged. A timeout during saving leaves
+the outcome unknown. The save can still finish and activate the new pack.
+Check `./target/release/klicky status` before retrying.
+
+Startup has no previous pack to retain. If the saved pack fails, select a known
+good pack such as `klicky switch eg-oreo` while stopped, then restart.
+Switching while stopped saves a name without checking its audio.
+
+For a pack that works across platforms, start with a copy and keep the original recording. If a WAV was renamed to `sound.ogg`, [convert it to Vorbis](#make-a-pack-from-your-own-recording). For a truncated stream, export again from the complete recording. Check that `defines` contains at least one key, remove silent or out-of-range slices, and split large maps into separate packs within the limits above. Recheck the timings after conversion.
 
 Selecting a pack while the engine is stopped can save the folder choice without loading its audio. A successful offline `klicky switch` is therefore not a validation result; use the [foreground validation steps](#validate-a-pack) below.
 
@@ -210,9 +336,71 @@ This example turns one short click in a recording you made into a working pack t
 
    Names must match the [supported key names](#supported-key-names) exactly. Add more keys the same way, using a separate recorded sound for each one you want to differ. Check the [range rules and platform limits](#range-validation-and-platform-limits) before using start times near the end of a recording.
 
-5. **Install and check it.** Follow the install steps for your platform under [Directory layout](#directory-layout), then use [Validate a pack](#validate-a-pack). A successful offline `klicky switch` only saves the folder name; it is not a check that the audio loads.
+5. **Install and check it.** Follow the install steps for your platform under [Directory layout](#directory-layout), then use [Validate a pack](#validate-a-pack).
 
 Listening is a separate step from validation. A pack that loads can still sound clipped or too quiet, so type with it and adjust the start and duration in `config.json`. Editing the file in your working folder does not change the installed copy: after an adjustment, follow [Update a custom pack](#update-a-custom-pack) and switch to the pack again.
+
+### Trim silence and stray clicks
+
+Trim a working copy when a recording includes a false start, a long tail or a
+second click after the sound you want. Try it with this
+[original example WAV](media/trim-click-example.wav), available under the
+[repository license](../LICENSE).
+
+![Before trimming, a 550 ms waveform has stray clicks outside a shaded 115–245 ms selection. After trimming, the retained waveform spans 0–130 ms.](media/trim-click-waveforms.png)
+
+Run the commands below from the repository root.
+
+1. **Find the attack and tail.** Play the source, then use the quiet stretches
+   as a starting point for choosing the bounds:
+
+   ```bash
+   ffmpeg -hide_banner -i docs/media/trim-click-example.wav -af "silencedetect=noise=-40dB:d=0.02" -f null -
+   ```
+
+   FFmpeg reports seconds. In the example, the attack begins near **120 ms**.
+   Start the selection at **115 ms** to leave a little room before it. Listen
+   past the main transient for the decay and end the selection at **245 ms**,
+   before the next stray click. For a noisier recording, adjust the threshold
+   and listen to the result. If a stray click overlaps the sound, choose another
+   take.
+
+2. **Export and listen.** Use those start and end timestamps in seconds. The
+   command creates a separate WAV and refuses to overwrite an existing output.
+
+   ```bash
+   ffmpeg -n -i docs/media/trim-click-example.wav -af "atrim=start=0.115:end=0.245,asetpts=PTS-STARTPTS" click-trimmed.wav
+   ffprobe -v error -show_entries format=duration -of csv=p=0 click-trimmed.wav
+   ```
+
+   The duration is `0.130000` seconds. Listen for the full attack and decay. If
+   you hear a cut at either edge, move that boundary into the nearby quiet
+   stretch and export again to a new file.
+
+Use the trimmed file as the input to the [Vorbis conversion above](#make-a-pack-from-your-own-recording).
+If this is the only sound in the resulting OGG, use `[0, 130]` for the example
+slice. [Loudness normalization](#loudness-normalization) adjusts the gain of a
+slice when the pack loads. Trimming chooses which samples go into that slice.
+
+## Per-key resolution contract
+
+The [internal resolver](https://github.com/Muneer320/klicky/issues/508) operates on a prepared pack.
+It has no settings or playback integration. Each target below may appear once.
+A target can be silent, keep its original clip, or share another clip from the
+original pack. Silencing Space and assigning its clip to Return still lets
+Return use the original Space buffer.
+
+Only supported physical keys can be targets. A source can name any nonempty
+clip in the same prepared pack, using its exact spelling. For example, Space
+can use a clip named `soft-tap`, but `soft-tap` cannot be a target.
+The resolver reports a missing clip separately from a clip with no samples.
+
+Selected mode silences omitted keys and requires at least one entry, which
+may itself be silent. Fallback leaves omitted keys unchanged and accepts an
+empty list. Clear takes no list and restores the base mapping. The result
+distinguishes explicit silence from an absent key and retains the original
+request. Resolve that request against a replacement pack before switching.
+If resolution fails, keep the previous pack, request and buffers together.
 
 ## Supported key names
 

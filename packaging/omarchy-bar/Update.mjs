@@ -1,6 +1,4 @@
-.pragma library
-
-function version(value) {
+export function version(value) {
   if (typeof value !== "string" || !/^[0-9]{1,20}(\.[0-9]{1,20}){2}$/.test(value)) throw Error("version")
   const parts = value.split(".").map(part => part.replace(/^0+(?=\d)/, ""))
   for (const part of parts) {
@@ -9,7 +7,7 @@ function version(value) {
   return parts
 }
 
-function newer(latest, installed) {
+export function newer(latest, installed) {
   for (let i = 0; i < 3; ++i) {
     if (latest[i].length !== installed[i].length) return latest[i].length > installed[i].length
     if (latest[i] !== installed[i]) return latest[i] > installed[i]
@@ -17,7 +15,7 @@ function newer(latest, installed) {
   return false
 }
 
-function summary(text, legacy) {
+export function summary(text, legacy) {
   if (legacy) {
     const lines = text.trim().split("\n")
     if (lines.length < 4 || !lines[0].startsWith("Installed: ") || !lines[1].startsWith("Latest stable: ")
@@ -38,6 +36,6 @@ function summary(text, legacy) {
   return result.summary
 }
 
-function unsupportedJson(diagnostic, code) {
+export function unsupportedJson(diagnostic, code) {
   return code === 2 && /^error: (unexpected|unrecognized) (argument|option) ['"]--json['"]/m.test(diagnostic)
 }

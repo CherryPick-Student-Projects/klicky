@@ -21,6 +21,8 @@ mod macos_audio;
 mod media_keys;
 #[cfg(any(target_os = "windows", target_os = "macos"))]
 mod native_sink;
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+mod path_report;
 mod playback;
 mod player;
 pub mod quiet;
@@ -38,7 +40,7 @@ pub mod windows;
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 pub use cli::run as run_cli;
-pub use config::Config;
+pub use config::{Config, UpdatePreferences};
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 pub use engine::run as run_engine;
 pub use listener::{KeyEvent, KeySender};

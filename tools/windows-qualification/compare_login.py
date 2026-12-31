@@ -8,7 +8,7 @@ from statistics import median
 
 ROUTES = ("shortcut", "logon-task")
 CONDITIONS = ("idle", "loaded")
-MATCH = ("windows_version", "cli_sha256", "desktop_sha256", "poll_wait_ms", "observation_seconds")
+MATCH = ("schema_version", "windows_version", "cli_sha256", "desktop_sha256", "poll_wait_ms", "observation_seconds")
 
 
 def timestamp(value):
@@ -21,6 +21,17 @@ def timestamp(value):
 
 
 def measure(trial, baseline):
+    explorer_status = "legacy"
+    if trial["schema_version"] == 2:
+        explorer_status = trial["explorer_status"]
+    if trial["schema_version"] == 2 and explorer_status not in ("single_observed", "not_observed", "unstable"):
+        raise ValueError("invalid Explorer observation status")
+    if explorer_status == "single_observed":
+        timestamp(trial["explorer_started_utc"])
+    elif explorer_status != "legacy" and trial["explorer_started_utc"] is not None:
+        raise ValueError("inconsistent Explorer baseline")
+    if baseline == "explorer_started_utc" and explorer_status in ("not_observed", "unstable"):
+        raise ValueError("Explorer baseline unavailable; inspect trial and use independent sign-in time if recorded")
     origin = timestamp(trial[baseline])
     start = timestamp(trial["collector_started_utc"])
     end = timestamp(trial["collector_finished_utc"])
@@ -38,7 +49,12 @@ def measure(trial, baseline):
             raise ValueError(f"out of range: {key}")
         return seconds(moment)
 
+    if explorer_status == "single_observed":
+        explorer = timestamp(trial["explorer_started_utc"])
+        if explorer > end or (baseline == "sign_in_utc" and explorer < origin):
+            raise ValueError("Explorer start outside trial session")
     row = {
+        "explorer_status": explorer_status,
         "collector": seconds(start),
         "desktop": event("first_observed_desktop_started_utc", origin),
         "reply": event("first_diagnostics_reply_utc"),
@@ -80,6 +96,8 @@ def summarize(rows):
         "upper_only": sum(r["ready"] is not None and r["bound_width"] is None for r in rows),
         "overlap": sum(r["overlap"] for r in rows),
         "multiple_instances": sum(r["multiple_instances"] for r in rows),
+        "explorer_not_observed": sum(r["explorer_status"] == "not_observed" for r in rows),
+        "explorer_unstable": sum(r["explorer_status"] == "unstable" for r in rows),
         "seconds": {k: stats(k) for k in ("collector", "desktop", "reply", "audio_service", "ready", "bound_width")},
     }
 
@@ -91,23 +109,24 @@ def compare(paths, baseline):
     for path in paths:
         try:
             trial = json.loads(path.read_text(encoding="utf-8-sig"))
-            if trial["schema_version"] != 1:
+            if type(trial["schema_version"]) is not int or trial["schema_version"] not in (1, 2):
                 raise ValueError("unsupported schema")
             current = tuple(trial[k] for k in MATCH)
             if not all(current) or (identity is not None and current != identity):
-                raise ValueError("missing or mismatched Windows version, binaries or polling settings")
+                raise ValueError("missing or mismatched collector schema, Windows version, binaries or polling settings")
             identity = current
+            row = measure(trial, baseline)
             session = timestamp(trial[baseline])
             if session in sessions:
                 raise ValueError("repeated session baseline")
             sessions.add(session)
             key = (trial["condition"].lower(), trial["route"].lower())
-            groups[key].append(measure(trial, baseline))
+            groups[key].append(row)
         except (KeyError, ValueError, TypeError, AttributeError) as error:
             raise ValueError(f"{path.name}: invalid trial ({error})") from error
     if not sessions:
         raise ValueError("no JSON trials found")
-    report = {"baseline": baseline}
+    report = {"baseline": baseline, "collector_schema_version": identity[0]}
     for condition in CONDITIONS:
         shortcut, task = (groups[condition, route] for route in ROUTES)
         report[condition] = {
@@ -123,6 +142,7 @@ def difference(shortcut, task):
     if len(shortcut) != len(task) or len(task) < 5:
         return None
     if any(r["ready"] is None or r["overlap"] or r["multiple_instances"]
+           or r["explorer_status"] != "single_observed"
            for r in shortcut + task):
         return None
 

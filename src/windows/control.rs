@@ -542,3 +542,6 @@ fn check_remote(response: &Response) -> Result<()> {
 fn peer_closed(error: &ControlError) -> bool {
     matches!(error, ControlError::Native(error) if [ERROR_BROKEN_PIPE,ERROR_NO_DATA,ERROR_PIPE_NOT_CONNECTED].iter().any(|code|error.code()==code.to_hresult()))
 }
+
+#[cfg(test)]
+mod tests;

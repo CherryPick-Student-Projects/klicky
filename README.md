@@ -29,6 +29,7 @@ The app runs quietly in the background. Pick a pack, set the volume and carry on
 | Ubuntu / compatible Debian | **APT** | [Add Klicky's signed repository](docs/APT_REPOSITORY.md) |
 | Windows 11 · x64 | **Microsoft Store** | [Get Klicky](https://apps.microsoft.com/detail/9NLVFX7T2X6Q) |
 | macOS · Apple Silicon | **Homebrew** | [Install from Klicky's tap](docs/INSTALLATION.md#homebrew) |
+| Windows 11 · x64 | **WinGet** | `winget install --id Muneer320.Klicky --exact --source winget` |
 | Windows 11 · x64 | **Scoop** | [Install from Klicky's bucket](docs/INSTALLATION.md#scoop) |
 | Arch / Omarchy · x86_64 | **pacman** | [Download and install the release package](docs/INSTALLATION.md#linux) |
 
@@ -90,9 +91,15 @@ This also builds from source. Use Input Monitoring for the executable shown by `
 Install Klicky from the Store for automatic updates. Open it from Start, then use its tray menu for sounds and optional login startup. All ten packs are included.
 
 <details>
-<summary>Other methods: PowerShell installer, portable ZIP or Scoop</summary>
+<summary>Other methods: WinGet, PowerShell installer, portable ZIP or Scoop</summary>
 
-For the standalone installer, run in PowerShell:
+With WinGet, run in PowerShell, then open Klicky from Start and choose **Resume** from its tray menu:
+
+```powershell
+winget install --id Muneer320.Klicky --exact --source winget
+```
+
+[WinGet updates and removal](docs/INSTALLATION.md#winget). Use one installation method. For the standalone setup helper, run:
 
 ```powershell
 irm https://klicky.muneer320.tech/install.ps1 | iex
@@ -253,13 +260,24 @@ Klicky keeps growing thanks to the people sharing code, documentation, fixes and
 <a href="https://github.com/iyazici00"><img src="https://github.com/iyazici00.png?size=96" width="48" height="48" alt="iyazici00" title="iyazici00"></a>
 <a href="https://github.com/Nandaninaulaa"><img src="https://github.com/Nandaninaulaa.png?size=96" width="48" height="48" alt="Nandaninaulaa" title="Nandaninaulaa"></a>
 <a href="https://github.com/Yurii201811"><img src="https://github.com/Yurii201811.png?size=96" width="48" height="48" alt="Yurii201811" title="Yurii201811"></a>
-<a href="https://github.com/zgy"><img src="https://github.com/zgy.png?size=96" width="48" height="48" alt="zgy" title="zgy"></a><br>
+<a href="https://github.com/20vaidehiv-lgtm"><img src="https://github.com/20vaidehiv-lgtm.png?size=96" width="48" height="48" alt="20vaidehiv-lgtm" title="20vaidehiv-lgtm"></a><br>
+<a href="https://github.com/zgy"><img src="https://github.com/zgy.png?size=96" width="48" height="48" alt="zgy" title="zgy"></a>
 <a href="https://github.com/ethereal19"><img src="https://github.com/ethereal19.png?size=96" width="48" height="48" alt="ethereal19" title="ethereal19"></a>
 <a href="https://github.com/polu1907"><img src="https://github.com/polu1907.png?size=96" width="48" height="48" alt="polu1907" title="polu1907"></a>
 <a href="https://github.com/flaviomartil"><img src="https://github.com/flaviomartil.png?size=96" width="48" height="48" alt="flaviomartil" title="flaviomartil"></a>
+<a href="https://github.com/jay23606"><img src="https://github.com/jay23606.png?size=96" width="48" height="48" alt="jay23606" title="jay23606"></a><br>
+<a href="https://github.com/Sanjai-Gopal"><img src="https://github.com/Sanjai-Gopal.png?size=96" width="48" height="48" alt="Sanjai-Gopal" title="Sanjai-Gopal"></a>
+<a href="https://github.com/suirindo"><img src="https://github.com/suirindo.png?size=96" width="48" height="48" alt="suirindo" title="suirindo"></a>
+<a href="https://github.com/Bedang-das"><img src="https://github.com/Bedang-das.png?size=96" width="48" height="48" alt="Bedang-das" title="Bedang-das"></a>
+<a href="https://github.com/chandanganta"><img src="https://github.com/chandanganta.png?size=96" width="48" height="48" alt="chandanganta" title="chandanganta"></a>
+<a href="https://github.com/mourya-2007"><img src="https://github.com/mourya-2007.png?size=96" width="48" height="48" alt="mourya-2007" title="mourya-2007"></a><br>
+<a href="https://github.com/dmoulishaa-27"><img src="https://github.com/dmoulishaa-27.png?size=96" width="48" height="48" alt="dmoulishaa-27" title="dmoulishaa-27"></a>
+<a href="https://github.com/Meenu55"><img src="https://github.com/Meenu55.png?size=96" width="48" height="48" alt="Meenu55" title="Meenu55"></a>
 <!-- /contributor-avatars -->
 </p>
 
 [Meet the contributors and their work](CONTRIBUTORS.md) · [Find a task](https://github.com/Muneer320/klicky/issues/396) · [Make your first contribution](CONTRIBUTING.md)
+
+New here? Start with the [community welcome](https://github.com/Muneer320/klicky/discussions/166), then read about [winter programs](https://github.com/Muneer320/klicky/discussions/456), [using the tracker and board](https://github.com/Muneer320/klicky/discussions/457), or [preparing your first PR](https://github.com/Muneer320/klicky/discussions/458).
 
 [MIT license](LICENSE) · [Acknowledgements and third-party credits](ACKNOWLEDGEMENTS.md). Third-party notices are included with packaged downloads.

@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parent.parent
 BEGIN = "# BEGIN GENERATED BAR CLIENT"
 END = "# END GENERATED BAR CLIENT"
 CORE = {
-    "Unavailable", "Busy", "CommandFailure", "Status", "_read_output", "run", "_reject_constant",
+    "Unavailable", "Busy", "CommandFailure", "Status", "_read_output", "_stop_command", "run", "_reject_constant",
     "read_status", "_open_control_lock", "_locked", "_update_result", "_legacy_update_result",
 }
 CONTROLS = {"_act", "_act_locked", "toggle", "change_volume"}
