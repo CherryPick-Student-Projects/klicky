@@ -40,7 +40,7 @@ Never commit private keys, passphrases, or revocation certificates.
 
 ## Publication
 
-[The APT workflow](../.github/workflows/apt-repository.yml) publishes through the existing GitHub Pages artifact and deploy job. It runs on manual dispatch or a push to the workflow's listed `master` paths (including the website, public media and install/uninstall scripts). It requires a published stable release and checks draft/prerelease flags as well as the numeric tag and assets. Pull requests do not receive signing secrets or deploy.
+[The APT workflow](../.github/workflows/apt-repository.yml) publishes through the existing GitHub Pages artifact and deploy job. It runs on manual dispatch or a push to the workflow's listed `master` paths (including the website, public media and install/uninstall scripts). It requires a published stable release and checks draft/prerelease flags as well as the numeric tag and assets. Pull requests never receive signing secrets and cannot publish the repository.
 
 **Build, release publication and APT promotion are separate steps.** [The release workflow](../.github/workflows/release.yml) produces an Actions candidate artifact; it does not publish a GitHub release. After the [release checklist](PACKAGING.md#release-checklist), publish the stable release with its verified assets, then dispatch APT on `master`. Release events no longer build a second, non-deployable Pages artifact.
 
@@ -55,7 +55,7 @@ gh workflow run apt-repository.yml --repo Muneer320/klicky \
   --ref master -f tag=v0.9.0
 ```
 
-Replace the tag with the intended published release and select a source ref with that version. The workflow accepts `vMAJOR.MINOR.PATCH`, requires exactly one matching amd64 `.deb`, verifies its checksum, and requires its Debian version to be `MAJOR.MINOR.PATCH-1`.
+Replace the tag with the intended published `vMAJOR.MINOR.PATCH` release. The matching Debian package must have version `MAJOR.MINOR.PATCH-1`.
 
 Publication prerequisites:
 
@@ -68,18 +68,11 @@ Before building, the workflow exports only the public key for the pinned signing
 
 The builder recursively imports `.deb` files from `--existing-root` and the selected release package. A same-named incoming package replaces that file; differently versioned packages are retained. `reprepro` builds the package pool while keeping superseded files; `dpkg-scanpackages --multiversion` then generates the final index containing every package version. `apt-ftparchive` regenerates Release checksums from those final indexes, and GnuPG signs `Release` and `InRelease` with the same pinned key. The metadata and signature bytes are regenerated, not copied byte-for-byte.
 
-The workflow:
-
-1. Downloads and verifies the selected release's amd64 `.deb` and checksums.
-2. Imports the encrypted signing subkey into an ephemeral GnuPG home.
-3. Verifies the key and passphrase with a signing probe.
-4. Rebuilds the Pages artifact from the complete set of retained packages plus the selected release package.
-5. Generates and verifies `InRelease`, `Release`, `Release.gpg`, and package indexes.
-6. Renders the redesigned homepage and includes its install instructions, the public key files, repository metadata, every indexed package, and the configured `CNAME`.
-7. Validates that exact artifact with the local APT integration test before upload.
-8. Uploads only public repository files as a Pages artifact and deploys through GitHub's OIDC-backed Pages environment.
-
-Pull requests never receive signing secrets and cannot publish the repository.
+The workflow imports the signing subkey into an ephemeral GnuPG home, verifies
+it with a signing probe, rebuilds the archive and homepage (including the
+public keys and `CNAME`), and validates the exact Pages artifact before
+deploying through GitHub's OIDC-backed Pages environment. Only public
+repository files are uploaded.
 
 The integration validator checks for the redesigned homepage and install instructions, public key files, all required APT metadata, every package file and its indexed size and SHA-256, and equality between the input package versions and the generated index. It then runs `apt-get update` against the built artifact using its exported keyring, checks that APT discovers every version, and confirms the correct Debian candidate. Historical packages remain in the index; promotion of a new release does not remove them.
 

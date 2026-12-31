@@ -13,6 +13,37 @@ Please follow our [Code of Conduct](CODE_OF_CONDUCT.md) in issues, pull requests
 
 ## Before starting
 
+### Assignment and implementation ownership
+
+Check existing issues, claims, assignments and pull requests before
+starting work. Express implementation interest on the relevant issue
+and wait for confirmed assignment.
+
+Each issue has one implementation owner unless a maintainer explicitly
+approves coordinated work. Do not open a competing implementation PR;
+ask the maintainer for a separate task or coordinated scope. Prefer separate
+child issues when work can be implemented independently.
+
+A non-owner issue creator who expresses implementation interest has
+first right to assignment. Contact that contributor before proposing
+reassignment and agree on any handoff with the maintainer.
+
+### Choosing an issue form
+
+Use the appropriate form when opening an issue:
+
+- Bug report: unexpected behavior or regressions.
+- Feature request: user problems and proposed improvements.
+- Engineering task: scoped implementation, testing or maintenance.
+- Documentation improvement: missing, outdated or incorrect guidance.
+
+Use Discussions for setup questions and early ideas. Report security
+vulnerabilities privately through Security advisories.
+
+Follow the canonical templates even when submitting through a CLI or
+API. Provide verified information and mark unknown or inapplicable
+details explicitly.
+
 Before implementing any change, including a small fix, documentation update or
 test, find the issue that covers it. Reuse the existing issue when the scope
 matches. If none does, open a focused issue first. Follow the issue's claim and
@@ -37,8 +68,8 @@ Please keep credits factual and limited to the work being contributed. You can r
 
 The pinned [contributor tracker](https://github.com/Muneer320/klicky/issues/396)
 lists open tasks, descriptions, labels, assignments and pull requests. Its generated
-section refreshes when issue or PR metadata changes; discussion and claims stay
-on the individual issues.
+section refreshes on issue and PR changes and roughly twice daily. Discussion
+and claims stay on each issue.
 
 Use the [contribution board](https://github.com/users/Muneer320/projects/1) to
 find available work and check its current status. Keep discussion on the original
@@ -160,27 +191,16 @@ python3 -B -m unittest scripts/test_check_docs.py
 PYTHONUTF8=1 python3 -B scripts/check-docs.py
 ```
 
-PR validation runs once per commit, with superseded runs cancelled. Documentation,
-standalone bar adapters, optional helpers and Windows-only paths select their
-relevant checks on PRs and `master` pushes. Website changes retain package/APT
-validation. Shared engine/build inputs and unknown paths retain full platform
-coverage. Weekly/manual CI and Packages runs and release candidates always run
-the full native/package suite, including Intel and Apple Silicon installation
-checks. Required check names remain available even when their expensive work is
-unnecessary; the macOS gate reports from Linux for changes outside the core build.
-A failed scope check fails required gates rather than silently accepting a change.
+[CI](.github/workflows/ci.yml) and [package validation](.github/workflows/packages.yml)
+select checks by changed paths; shared build inputs, unknown paths, scheduled
+and manual runs retain full coverage. Required gates fail if scope detection
+fails. When native checks are not selected, the macOS-named gate runs on Linux
+and does not establish native macOS coverage. Release candidates retain exact-source native package checks (including
+Intel and Apple Silicon) and Defender scanning. PRs restore caches only;
+trusted master pushes populate them.
 
-CodeQL selects languages for affected inputs; scheduled/manual scans still cover
-all five languages, and Swift scans must compile and verify extraction of the
-actual helper. The Windows qualification tool keeps Windows and Linux compilation,
-without a redundant macOS build of its Windows-disabled capture path.
-
-CI caches are separated by OS, architecture, compiler, workspace lockfile and
-build profile. PRs only restore caches; trusted `master` pushes populate them.
-Release candidates disable application build-output caches and retain exact-source
-package checks and Defender scanning. Pinned cargo-audit/cargo-deb tools are cached
-separately; RustSec still reads current advisories. Replaceable PR artifacts last
-three days; ordinary master/candidate package retention remains fourteen days.
+[CodeQL](.github/workflows/codeql.yml) scans affected languages on PRs and all
+five on scheduled/manual runs, including verified Swift extraction.
 
 For APT changes, run `python3 -B -m unittest scripts/test_apt_repository.py` and, on Linux with GnuPG and reprepro, `python3 -B scripts/test_apt_repository_integration.py PACKAGE.deb`. See [APT validation coverage](docs/MAINTAINING_APT.md#validation-coverage) for what these checks establish. For website changes, follow the [website checks](docs/WEBSITE.md#preview-and-validate). In PowerShell, set `$env:PYTHONUTF8 = '1'` before running these Python commands.
 
@@ -235,6 +255,23 @@ CodeQL uses the advanced workflow. `CODEQL_ADVANCED_ENABLED` controls SARIF uplo
 
 ## Pull requests
 
+### Documentation and verification responsibilities
+
+Review the documentation-impact checklist in the
+[PR template](.github/PULL_REQUEST_TEMPLATE.md).
+
+Update affected documentation alongside behavior changes where
+practical. Verify examples against the tested revision and distinguish
+stable releases from unreleased, source-only or proposed behavior.
+
+An internal refactor without public behavior changes may mark
+documentation impact N/A with a reason. Documentation-only changes
+require relevant documentation checks, not unrelated Cargo builds.
+
+Contributors must personally understand and review their changes,
+write their initial PR descriptions and disclose AI assistance under
+the existing [AI contribution policy](https://github.com/Muneer320/klicky/discussions/359).
+
 A good pull request includes:
 
 - The problem and why it matters
@@ -259,4 +296,4 @@ Only submit recordings you created or have permission to redistribute. Include t
 
 ## Style
 
-Public documentation uses direct technical language, minimal emoji, and no em dashes. Prefer short paragraphs and concrete claims backed by code or measurements.
+Public documentation uses direct technical language, minimal emoji, and no em dashes. Prefer short paragraphs and concrete claims backed by code or measurements. Include details the intended reader needs; link to the canonical guide rather than repeating it or explaining unrelated implementation internals.

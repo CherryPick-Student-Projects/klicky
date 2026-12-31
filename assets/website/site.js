@@ -131,6 +131,10 @@ for (const button of document.querySelectorAll("[data-copy]")) {
   button.hidden = false;
   let labelTimer;
   const command = button.getAttribute("aria-label")?.replace(/^Copy\s+/i, "") || "Command";
+  const setLabel = (label) => {
+    button.textContent = label;
+    button.setAttribute("aria-label", label + " " + command);
+  };
   const copyCommand = async (request) => {
     const code = document.getElementById(button.dataset.copy);
     if (!code) {
@@ -141,7 +145,7 @@ for (const button of document.querySelectorAll("[data-copy]")) {
       if (request !== latestCopy) {
         return;
       }
-      button.textContent = "Copied";
+      setLabel("Copied");
       announceCopy(`${command} copied.`, request);
     } catch {
       if (request !== latestCopy) {
@@ -152,12 +156,12 @@ for (const button of document.querySelectorAll("[data-copy]")) {
       range.selectNodeContents(code);
       selection.removeAllRanges();
       selection.addRange(range);
-      button.textContent = "Select & copy";
+      setLabel("Select & copy");
       announceCopy(`${command} selected. Use your browser's Copy command.`, request);
     }
     window.clearTimeout(labelTimer);
     labelTimer = window.setTimeout(() => {
-      button.textContent = "Copy";
+      setLabel("Copy");
     }, 2200);
   };
   button.addEventListener("click", () => {
@@ -194,6 +198,7 @@ const copyPreview = async (url) => {
 for (const link of document.querySelectorAll(".preview-link")) {
   const variant = link.closest(".listen").querySelector(".variant").textContent.trim();
   let feedbackTimer;
+  let hideRetryOnBlur = false;
   const retry = document.createElement("button");
   retry.type = "button";
   retry.className = "copy preview-copy";
@@ -209,7 +214,8 @@ for (const link of document.querySelectorAll(".preview-link")) {
     window.clearTimeout(feedbackTimer);
     link.classList.toggle("copied", copied);
     if (copied) {
-      retry.hidden = document.activeElement !== retry;
+      hideRetryOnBlur = document.activeElement === retry;
+      retry.hidden = !hideRetryOnBlur;
       feedbackTimer = window.setTimeout(() => link.classList.remove("copied"), 2200);
       announceCopy("Preview link copied.", request);
       return;
@@ -230,11 +236,12 @@ for (const link of document.querySelectorAll(".preview-link")) {
   };
 
   retry.addEventListener("blur", () => {
-    if (link.classList.contains("copied")) {
+    if (hideRetryOnBlur) {
       retry.hidden = true;
     }
   });
   const start = (nativeShare) => {
+    hideRetryOnBlur = false;
     const request = ++latestCopy;
     const url = link.href;
     Promise.all([

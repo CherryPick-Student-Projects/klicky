@@ -1,6 +1,10 @@
 name: Release candidate
 
 on:
+  workflow_call:
+    outputs:
+      manifest:
+        value: ${{ jobs.assemble.outputs.manifest }}
   push:
     tags: ["v*"]
   workflow_dispatch:
@@ -10,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ github.workflow == 'Edge' && github.run_id || github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -27,10 +31,16 @@ jobs:
         id: identity
         env:
           EVENT_NAME: ${{ github.event_name }}
+          EDGE_BUILD: ${{ github.workflow == 'Edge' }}
         run: |
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          if [[ "$EVENT_NAME" == push ]]; then test "v$version" = "$GITHUB_REF_NAME"; fi
+          if [[ "$EDGE_BUILD" == true ]]; then
+            test "$EVENT_NAME" = push
+            test "$GITHUB_REF" = refs/heads/master
+          elif [[ "$EVENT_NAME" == push ]]; then
+            test "v$version" = "$GITHUB_REF_NAME"
+          fi
           revision=$(git rev-parse HEAD)
           tree=$(git rev-parse 'HEAD^{tree}')
           printf 'version=%s\nrevision=%s\ntree=%s\n' "$version" "$revision" "$tree" >> "$GITHUB_OUTPUT"
@@ -144,6 +154,8 @@ jobs:
           if-no-files-found: error
 
   assemble:
+    outputs:
+      manifest: ${{ steps.verify.outputs.manifest }}
     needs: [source, unix-checks, windows-checks, linux-packages, windows-packages, windows-security]
     runs-on: ubuntu-latest
     steps:
@@ -165,11 +177,14 @@ jobs:
           name: klicky-windows-x64-unsigned
           path: dist
       - name: Verify assets and write release manifest
+        id: verify
         env:
           VERSION: ${{ needs.source.outputs.version }}
           REVISION: ${{ needs.source.outputs.revision }}
           TREE: ${{ needs.source.outputs.tree }}
-        run: python3 scripts/assemble-release.py dist --version "$VERSION" --revision "$REVISION" --tree "$TREE"
+        run: |
+          python3 scripts/assemble-release.py dist --version "$VERSION" --revision "$REVISION" --tree "$TREE"
+          echo "manifest=$(sha256sum dist/RELEASE-MANIFEST.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
         with:
           name: klicky-${{ needs.source.outputs.version }}-release-candidate

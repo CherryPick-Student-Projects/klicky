@@ -46,6 +46,13 @@ complete -c klicky -n 'not contains -- -- (commandline -opc); and not __fish_kli
 complete -c klicky -n __fish_klicky_at -s V -l version -d 'Show version'
 
 set -l root '__fish_klicky_at; or __fish_klicky_at help'
+complete -c klicky -n $root -a quiet -d 'Show or change live quiet reasons'
+set -l quiet '__fish_klicky_at quiet; or __fish_klicky_at help quiet; or __fish_klicky_at quiet help'
+complete -c klicky -n $quiet -a status -d 'Show confirmed quiet status'
+complete -c klicky -n $quiet -a toggle-pause -d 'Toggle manual Pause'
+complete -c klicky -n $quiet -a snooze -d 'Snooze for 1 to 1440 whole minutes'
+complete -c klicky -n $quiet -a cancel-snooze -d 'Clear only Snooze'
+complete -c klicky -n $quiet -a help -d 'Show quiet command help'
 complete -c klicky -n $root -a audio -d 'Query or control audio output'
 complete -c klicky -n $root -a update -d 'Check for a release or open the update route'
 complete -c klicky -n $root -a start -d 'Start the daemon'
@@ -58,6 +65,9 @@ complete -c klicky -n '__fish_klicky_using paths' -l json -d 'Print structured p
 complete -c klicky -n $root -a status -d 'Show playback and service state'
 complete -c klicky -n $root -a pause -d 'Silence playback'
 complete -c klicky -n $root -a resume -d 'Resume playback'
+complete -c klicky -n $root -a validate-pack -d 'Check a sound-pack directory offline'
+complete -c klicky -n '__fish_klicky_using validate-pack; and not contains -- --bounded (commandline -opc); and not contains -- -- (commandline -opc)' -l bounded -d 'Check proposed playback limits and report PCM usage'
+complete -c klicky -n '__fish_klicky_at validate-pack; or __fish_klicky_at validate-pack --bounded; or __fish_klicky_at validate-pack --; or __fish_klicky_at validate-pack --bounded --' -a '(__fish_complete_directories (commandline -ct))'
 complete -c klicky -n $root -a service -d 'Manage startup and the background service'
 complete -c klicky -n $root -a help -d 'Show command help'
 

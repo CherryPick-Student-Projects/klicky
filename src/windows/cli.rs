@@ -22,6 +22,11 @@ struct Cli {
 }
 #[derive(Subcommand)]
 enum Commands {
+    /// Query or change live quiet reasons and print confirmed JSON
+    Quiet {
+        #[command(subcommand)]
+        command: crate::quiet::control::Command,
+    },
     /// Show configuration and sound locations without starting Klicky
     Paths {
         /// Print schema-versioned JSON
@@ -116,6 +121,9 @@ enum ServiceAction {
 
 pub fn run() -> Result<()> {
     match Cli::parse().command {
+        Commands::Quiet { command } => crate::quiet::control::run_cli(command, |command| {
+            quiet_command(&Client::current()?, command)
+        }),
         Commands::Paths { json } => crate::path_report::run(json),
         Commands::Audio { action } => audio(action),
         Commands::Update { check, yes, json } => {
@@ -320,6 +328,21 @@ fn service(action: ServiceAction) -> Result<()> {
     }
     Ok(())
 }
+pub(super) fn quiet_command(
+    client: &Client,
+    command: crate::quiet::control::Command,
+) -> Result<crate::quiet::control::Status> {
+    match client
+        .command(Command::Quiet { command }, deadline())?
+        .response
+        .outcome
+    {
+        Outcome::Quiet { quiet } => Ok(quiet),
+        Outcome::Failure { code, message } => bail!("{code:?}: {message}"),
+        _ => bail!("expected a quiet response"),
+    }
+}
+
 fn deadline() -> Instant {
     Instant::now() + COMMAND_TIMEOUT
 }

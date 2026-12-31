@@ -1,0 +1,94 @@
+name: Engineering task
+description: Propose scoped implementation, maintenance, testing or infrastructure work
+title: "task: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Keep engineering tasks focused and independently verifiable.
+        Follow the assignment and implementation ownership policy:
+        https://github.com/Muneer320/klicky/blob/master/CONTRIBUTING.md#assignment-and-implementation-ownership
+
+  - type: textarea
+    id: objective
+    attributes:
+      label: Objective
+      description: What should this task accomplish?
+    validations:
+      required: true
+
+  - type: textarea
+    id: background
+    attributes:
+      label: Background
+      description: Explain the current behavior, limitation or maintenance need.
+
+  - type: input
+    id: related_issues
+    attributes:
+      label: Related issues and pull requests
+      description: Link dependencies, existing proposals and related work.
+
+  - type: dropdown
+    id: components
+    attributes:
+      label: Owning components
+      multiple: true
+      options:
+        - Core engine
+        - Platform input
+        - Audio and sound packs
+        - CLI and IPC
+        - Desktop helpers
+        - Configuration and lifecycle
+        - Packaging and distribution
+        - Website
+        - Tests and verification
+        - CI and infrastructure
+        - Contributor tooling
+        - Documentation
+        - Other or unsure
+    validations:
+      required: true
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope and non-goals
+      description: Define what is included and what should remain unchanged.
+    validations:
+      required: true
+
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies and constraints
+      description: Identify prerequisite work, compatibility needs or blocked tasks.
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: List observable conditions for completing this task.
+    validations:
+      required: true
+
+  - type: textarea
+    id: verification
+    attributes:
+      label: Verification plan
+      description: Identify relevant tests, commands, platforms and manual checks.
+
+  - type: textarea
+    id: coordination
+    attributes:
+      label: Claim and coordination
+      description: State implementation interest, existing claims or agreed handoffs.
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I checked existing issues and pull requests for overlapping work.
+          required: true

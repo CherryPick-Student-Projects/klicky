@@ -3,6 +3,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 
 MODULE_PATH = Path(__file__).with_name("check-docs.py")
@@ -35,6 +36,16 @@ class MarkdownLinkTests(unittest.TestCase):
         check_docs.check_markdown_links(errors)
         return errors
 
+    def test_local_query_with_and_without_fragment(self):
+        self.write("guide.md")
+        for suffix in ("?plain=1", "?plain=1#usage"):
+            with self.subTest(suffix=suffix):
+                self.assertEqual(self.errors_for(f"[Guide](guide.md{suffix})"), [])
+                self.assertEqual(
+                    self.errors_for(f"[Gone](missing.md{suffix})"),
+                    ["broken link: README.md -> missing.md"],
+                )
+
     def test_percent_encoded_space_resolves(self):
         self.write("guide with spaces.md")
         errors = self.errors_for("[Guide](guide%20with%20spaces.md#usage)")
@@ -60,6 +71,21 @@ class MarkdownLinkTests(unittest.TestCase):
         errors = self.errors_for(
             "[Section](#usage)\n[Site](https://example.com/missing.md)")
         self.assertEqual(errors, [])
+
+    def test_protocol_relative_url_never_reaches_the_filesystem(self):
+        # On Windows, resolving //host/path can access a network share.
+        with patch.object(Path, "resolve") as resolve:
+            self.assertEqual(self.errors_for("[Image](//example.org/image.png)"), [])
+            resolve.assert_not_called()
+
+    def test_external_urls_are_skipped_without_changing_local_paths(self):
+        self.write("Guide.md")
+        errors = self.errors_for(
+            "[Site](HTTPS://example.org) [Page](Http://example.org/page)\n"
+            "[Email](MailTo:user@example.org)\n"
+            "[Guide](Guide.md) [Missing](Missing.md)"
+        )
+        self.assertEqual(errors, ["broken link: README.md -> Missing.md"])
 
     def test_angle_enclosed_path_with_spaces_resolves(self):
         self.write("guide with spaces.md")

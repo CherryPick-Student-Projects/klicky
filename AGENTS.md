@@ -7,6 +7,27 @@ all project documentation for every task.
 
 ## Make progress without unnecessary ceremony
 
+### Issue ownership and submission
+
+Before creating an issue or PR, read the applicable canonical template
+in `.github/ISSUE_TEMPLATE/` or `.github/PULL_REQUEST_TEMPLATE.md`,
+including when submitting through an API or CLI.
+
+Complete relevant fields with verified information. Mark unknown,
+untested or not applicable information explicitly. Check duplicates,
+related work and existing labels. Do not invent programme, difficulty
+or platform labels.
+
+Follow the [assignment and implementation ownership policy](CONTRIBUTING.md#assignment-and-implementation-ownership).
+
+Respect contributor authorization, privacy and authorship requirements.
+Follow the existing AI disclosure policy:
+https://github.com/Muneer320/klicky/discussions/359
+
+Human contributors must personally review changes and write their
+initial PR descriptions.
+
+
 - Check Git status/base once, preserve unrelated work, and use a focused `fix/`,
   `feat/`, `docs/` or `chore/` branch. Do not rename someone else's PR branch.
   Recheck when switching worktrees or preparing the diff.
@@ -97,6 +118,26 @@ In PowerShell set `$env:PYTHONUTF8 = '1'` for Python. A root `.venv/` is support
   need the maintainer's agreed scope; a planning issue alone does not authorize them.
 
 ## Leave a useful handoff
+
+### Documentation impact
+
+Before preparing a PR, review the documentation-impact checklist in
+`.github/PULL_REQUEST_TEMPLATE.md`.
+
+Identify the linked issue, affected paths and relevant public behavior.
+Update affected documentation in the same behavior-changing PR where
+practical. Verify commands, examples and links against the tested revision.
+
+Distinguish stable, merged-but-unreleased, source-only, proposed and
+unqualified behavior. Do not invent release or distribution availability.
+
+Disclose untested platforms and remaining limitations. Review evidence
+for private paths, device identifiers, credentials and typed text.
+
+For internal-only changes, explain why documentation is unaffected.
+For prose-only changes, run documentation checks rather than unrelated
+Cargo builds.
+
 
 Follow [Contributor credit](CONTRIBUTING.md#contributor-credit) when preparing a
 first-time human contributor's PR, or updating an existing contributor's summary

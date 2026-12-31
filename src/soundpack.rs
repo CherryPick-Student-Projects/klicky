@@ -13,9 +13,19 @@ use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::MetadataOptions;
 use symphonia::core::probe::Hint;
 
-#[cfg(target_os = "windows")]
+#[cfg(any(
+    target_os = "windows",
+    target_os = "linux",
+    target_os = "macos",
+    feature = "pack-prototype"
+))]
 #[path = "soundpack/bounded.rs"]
 mod bounded;
+
+// Internal contract only until playback integration is agreed in #395.
+#[cfg_attr(not(test), allow(dead_code))]
+#[path = "soundpack/overrides.rs"]
+pub(crate) mod overrides;
 
 const TARGET_PEAK: f32 = i16::MAX as f32 * 0.85;
 const MAX_NORMALIZATION_GAIN: f32 = 6.0;
@@ -96,6 +106,14 @@ impl SoundPack {
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 impl SoundPack {
+    /// Keep the offline validator and the reference loader independent of playback policy.
+    pub(crate) fn load_for_playback(dir: &Path, cancelled: &impl Fn() -> bool) -> Result<Self> {
+        #[cfg(feature = "pack-prototype")]
+        return Self::load_budgeted(dir, cancelled);
+        #[cfg(not(feature = "pack-prototype"))]
+        Self::load_cancellable(dir, cancelled)
+    }
+
     /// Uses the regular Unix format and slice rules within offline resource limits.
     pub(crate) fn load_for_validation(dir: &Path) -> Result<Self> {
         use std::io::Cursor;
@@ -398,7 +416,7 @@ fn decode(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -443,10 +461,10 @@ mod tests {
         Ok(())
     }
 
-    struct PackFixture(PathBuf);
+    pub(crate) struct PackFixture(pub(crate) PathBuf);
 
     impl PackFixture {
-        fn new() -> io::Result<Self> {
+        pub(crate) fn new() -> io::Result<Self> {
             static NEXT: AtomicUsize = AtomicUsize::new(0);
             let root = std::env::temp_dir();
             loop {
@@ -569,6 +587,11 @@ mod tests {
             assert!(
                 SoundPack::load(&dir)?.samples["test"].as_slice() == expected,
                 "regular loader did not preserve the interleaved frames"
+            );
+            #[cfg(feature = "pack-prototype")]
+            assert_eq!(
+                SoundPack::load_budgeted(&dir, &|| false)?.samples["test"].as_slice(),
+                expected
             );
             #[cfg(target_os = "windows")]
             assert!(

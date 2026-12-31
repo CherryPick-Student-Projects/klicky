@@ -46,6 +46,11 @@ jobs:
           BEFORE_SHA: ${{ github.event.before }}
           REF: ${{ github.ref }}
         run: |
+          # Edge must qualify every payload, even for a single-platform change.
+          if [[ "${{ github.workflow == 'Edge' }}" == true ]]; then
+            python3 scripts/ci-scope.py --full >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           base=''
           if [[ "$EVENT_NAME" == pull_request ]]; then
             base=$BASE_SHA

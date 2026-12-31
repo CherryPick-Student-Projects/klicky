@@ -159,6 +159,10 @@ impl Player {
         rate: u32,
         volume: f32,
     ) {
+        // Amplifying by zero still queues and mixes the entire sample.
+        if volume <= 0.0 || !volume.is_finite() {
+            return;
+        }
         let Some(mixer) = &self.state.mixer else {
             return;
         };
@@ -280,5 +284,59 @@ impl Source for Heartbeat {
     }
     fn total_duration(&self) -> Option<Duration> {
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn muted_bursts_do_not_queue_pcm_or_interrupt_the_route() {
+        let (mixer, mut output) =
+            rodio::mixer::mixer(1.try_into().unwrap(), 44100.try_into().unwrap());
+        let state = State {
+            epoch: 0,
+            preference: Default::default(),
+            active: None,
+            availability: Availability::Available,
+            mixer: Some(mixer),
+            selectable: true,
+        };
+        let (finished, done) = mpsc::sync_channel(1);
+        finished.send(()).unwrap();
+        let mut player = Player {
+            shared: Arc::new(Shared {
+                stop: AtomicBool::new(false),
+                changed: AtomicBool::new(false),
+                route_epoch: Arc::new(AtomicU64::new(0)),
+                state: Mutex::new(state.clone()),
+            }),
+            voices: Arc::new(AtomicU64::new(0)),
+            jobs: mpsc::sync_channel(1).0,
+            done,
+            worker: None,
+            state,
+            volume: 0.0,
+        };
+        let samples = Arc::new(vec![8192; 44100]);
+        for _ in 0..128 {
+            player.play(&samples, 1, 44100);
+            player.play_with_volume(
+                &samples,
+                1,
+                44100,
+                crate::playback::key_playback_volume(0.0, "F1"),
+            );
+        }
+        assert_eq!(Arc::strong_count(&samples), 1);
+        assert_eq!(output.next(), None);
+
+        player.set_volume(0.5);
+        player.play(&samples, 1, 44100);
+        assert!(output.next().unwrap() > 0.0);
+        player.clear();
+        assert_eq!(output.next(), None);
+        assert_eq!(Arc::strong_count(&samples), 1);
     }
 }

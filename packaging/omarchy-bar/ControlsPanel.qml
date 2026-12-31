@@ -4,7 +4,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import qs.Ui as Ui
 import qs.Commons as Commons
-import "Audio.js" as Audio
+import "Audio.mjs" as Audio
 
 Ui.Panel {
   id: root

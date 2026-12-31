@@ -1,25 +1,93 @@
 name: Bug report
-description: Report reproducible input, audio, CLI, or packaging behavior
+description: Report a problem with Klicky or its website
 title: "bug: "
 labels:
   - bug
 body:
-  - type: input
-    id: related_issue
-    attributes:
-      label: Related issue
-      description: "Optional: link existing issues and pull requests in this repository to avoid duplicate work."
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting a problem. Remove passwords, key sequences, device serials, and other sensitive data from logs.
-  - type: textarea
-    id: summary
+        Thanks for reporting a problem. Search existing issues before submitting.
+        Review all logs and screenshots for credentials, typed text, key sequences,
+        private paths, device identifiers and other sensitive information.
+        Report security vulnerabilities privately through the Security tab.
+
+  - type: input
+    id: related_issue
     attributes:
-      label: Summary
-      description: What happened, and what did you expect instead?
+      label: Related issues or pull requests
+      description: Link related work, if known.
+
+  - type: textarea
+    id: actual_behavior
+    attributes:
+      label: Actual behavior
+      description: What happened?
     validations:
       required: true
+
+  - type: textarea
+    id: expected_behavior
+    attributes:
+      label: Expected behavior
+      description: What should have happened instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Reproduction steps
+      description: Describe how the problem occurs. If unsure, describe what you were doing.
+      placeholder: |
+        1. Open or start...
+        2. Perform...
+        3. Observe...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: Frequency
+      options:
+        - Every time
+        - Frequently
+        - Occasionally
+        - Happened once
+        - Unknown
+
+  - type: input
+    id: regression
+    attributes:
+      label: Regression or last working version
+      description: Did this work before? Include the last working version if known.
+
+  - type: textarea
+    id: trigger_workaround
+    attributes:
+      label: Trigger and workaround
+      description: Describe any trigger or temporary workaround you discovered.
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected components
+      multiple: true
+      options:
+        - Keyboard input
+        - Audio and playback
+        - Sound packs
+        - CLI and IPC
+        - Desktop controls
+        - Pause, mute and quiet controls
+        - Installation and removal
+        - Updates
+        - Website
+        - Accessibility
+        - Documentation
+        - Other or unsure
+
   - type: dropdown
     id: platform
     attributes:
@@ -30,65 +98,104 @@ body:
         - macOS
         - Windows 11 x64
         - Other
+        - Unknown or unsure
+        - Not applicable
     validations:
       required: true
+
   - type: input
     id: environment
     attributes:
       label: Environment
-      description: OS version, Klicky version (or commit), and desktop/compositor if relevant
-      placeholder: Windows 11, Klicky 0.6.1; or Arch Linux, Hyprland, PipeWire
+      description: Enter any known OS, architecture or desktop details. Unknown or N/A is acceptable; no terminal commands are required.
+      placeholder: macOS, Apple Silicon; or Arch Linux, x86_64, Hyprland
     validations:
       required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Installed Klicky version
+      description: Use klicky --version if available. Unknown or N/A is acceptable.
+
   - type: dropdown
     id: installation
     attributes:
-      label: Installation method
+      label: Installation method or owner
       options:
         - Microsoft Store
-        - Windows installer or portable ZIP
+        - Windows standalone installer
+        - Windows portable ZIP
         - Scoop
         - Homebrew
-        - APT
-        - Arch release package
-        - Source or one-line source installer
+        - APT repository
+        - Downloaded Debian package
+        - Published Arch package
+        - Source installer
+        - Manual source build
         - Other or unsure
-  - type: input
-    id: audio_output
-    attributes:
-      label: Audio output (for sound issues)
-      description: Laptop speakers, wired headphones, Bluetooth or USB audio; no serial numbers needed.
+        - Not applicable
+
   - type: dropdown
-    id: controls
+    id: build_track
     attributes:
-      label: Controls involved (if relevant)
+      label: Release or build identity
+      description: This is separate from the installation method.
       options:
-        - Windows tray
-        - macOS menu bar
-        - Klicky Bar on Omarchy
-        - Older Omarchy toggle
-        - Terminal commands
-        - None or unsure
+        - Stable release
+        - Source checkout
+        - Preview or test artifact
+        - Edge (only if explicitly supplied for testing)
+        - Other or unsure
+        - Not applicable
+
   - type: textarea
-    id: reproduce
+    id: source_revision
     attributes:
-      label: Reproduction steps
-      placeholder: |
-        1. Start Klicky with...
-        2. Press...
-        3. Observe...
-    validations:
-      required: true
+      label: Source or preview build details
+      description: |
+        For a source checkout, provide the tested commit from git rev-parse HEAD
+        and whether git status --short reports local changes.
+        For a preview artifact, identify its source revision or build reference.
+        A version alone may not identify an unreleased binary.
+        Redact private paths. Leave blank if not applicable.
+
+  - type: textarea
+    id: component_context
+    attributes:
+      label: Component-specific context
+      description: |
+        Include only details relevant to your problem.
+        Audio: output type, backend, pack and volume.
+        Input: keyboard type and affected key categories, not typed text.
+        Desktop: helper, desktop environment and compositor.
+        Installation or updates: affected step and error.
+        Sound packs: validation error and pack format.
+        Website: browser, viewport and affected page.
+        Performance: measurement method and observed results.
+        Quiet controls: Pause, mute, Snooze or other supported quiet reasons.
+
   - type: textarea
     id: logs
     attributes:
-      label: Relevant logs
+      label: Optional diagnostic output
       description: |
-        Optional: include an error message or relevant diagnostic output, after reviewing it for private data.
-        On Linux, `journalctl --user -u klicky.service` may help. For Windows/macOS, use the platform steps in
-        https://github.com/Muneer320/klicky/blob/master/docs/TROUBLESHOOTING.md.
-        Do not record typing, attach full private logs, or run benchmarks during sensitive work.
+        Use only commands supported by your installed version and platform.
+        Check klicky help COMMAND or the CLI and troubleshooting guides first.
+        Examples include:
+        - klicky status
+        - klicky status --json
+        - klicky audio status
+        - klicky diagnostics (Windows only)
+        - journalctl --user -u klicky.service -n 50 --no-pager (Linux systemd user service)
+        Do not install software, elevate permissions, change settings or run
+        sensitive benchmarks just to report a bug.
+        Review and redact all output before sharing.
+        Guides:
+        https://github.com/Muneer320/klicky/blob/master/docs/CLI.md
+        https://github.com/Muneer320/klicky/blob/master/docs/TROUBLESHOOTING.md
       render: text
+
   - type: checkboxes
     id: checks
     attributes:
@@ -96,6 +203,6 @@ body:
       options:
         - label: I searched existing issues.
           required: true
-        - label: I removed sensitive key data and credentials.
+        - label: I reviewed my submission for sensitive information.
           required: true
-        - label: I checked whether the problem still occurs on the latest release (if practical).
+        - label: I checked the latest release, if practical.

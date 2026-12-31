@@ -108,6 +108,62 @@ fn pending_volume(state: &mut State, deadline: Instant) -> Receiver<Outcome> {
     reply
 }
 
+#[test]
+fn mute_invalidates_active_and_queued_voices_before_unmute() {
+    let mut state = state();
+    let (audio, output, mut mixer) = audio::test_mixer();
+    state.audio = Some(audio);
+    state.output = Some(output);
+    let samples = Arc::new(vec![8192; 4096]);
+    let play = |state: &State| {
+        state
+            .output
+            .as_ref()
+            .unwrap()
+            .play(&samples, 1, 44100, state.config.volume)
+    };
+    let volume = |state: &mut State, level| {
+        let (pending, reply) =
+            PendingCommand::local(Command::Volume { level }, deadline()).unwrap();
+        state.active = Some(Active {
+            ticket: Ticket::new(),
+            deadline: pending.deadline,
+            pending: Some(pending),
+        });
+        state.complete(Completion::Ready(Prepared::Playback(
+            PlaybackChange::Volume(Config {
+                volume: level,
+                ..Config::default()
+            }),
+        )));
+        assert!(matches!(reply.try_recv(), Ok(Outcome::Success { .. })));
+    };
+
+    state.config.volume = 0.5;
+    state.sync_capture();
+    assert!(play(&state));
+    let first = mixer.next().unwrap();
+    assert!(first > 0.0);
+    assert!(play(&state));
+    volume(&mut state, 0.0);
+    assert_eq!(state.engine_state(), EngineState::Ready);
+    assert!(!play(&state));
+    volume(&mut state, 0.5);
+    // No mixer tick between mute and unmute. The queued voice must never
+    // start and the active one must stop at its next generation check.
+    assert!(mixer.by_ref().take(128).all(|sample| sample <= first));
+    assert_eq!(mixer.next(), None);
+    assert!(play(&state));
+    assert_eq!(mixer.next(), Some(first));
+
+    state.quiet.set_manual_paused(true);
+    state.sync_capture();
+    volume(&mut state, 0.0);
+    volume(&mut state, 0.5);
+    assert_eq!(state.engine_state(), EngineState::Paused);
+    assert!(!play(&state));
+}
+
 fn saved_volume() -> Completion {
     Completion::Ready(Prepared::Playback(PlaybackChange::Volume(Config {
         volume: 0.25,

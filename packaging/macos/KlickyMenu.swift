@@ -248,7 +248,9 @@ final class KlickyMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var busy = false
     private var actionInFlight = false
     private var pendingAction: [String]?
-    private var lastError: String?
+    private var lastActionError: String?
+    private var statusError: String?
+    private var visibleError: String? { lastActionError ?? statusError }
     private var updateCheckInFlight = false
     private var updateResult: String?
     private var updateError: String?
@@ -309,7 +311,7 @@ final class KlickyMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
             ($0.process_exists ? "Klicky is Unresponsive" : "Klicky is Stopped") } ?? "Klicky is Unavailable"
         add(actionInFlight || pendingAction != nil ? "Updating Klicky…" : status, enabled: false)
         item.button?.toolTip = status
-        if let error = lastError {
+        if let error = visibleError {
             add("Error: " + String(error.prefix(140)), enabled: false)
             menu.items.last?.toolTip = error
         }
@@ -444,7 +446,7 @@ final class KlickyMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
             DispatchQueue.main.async { [weak self, nextState, nextAudio, nextOutputs, nextAudioError, actionError, refreshError] in
                 guard let self = self else { return }
                 let oldState = self.state
-                let oldError = self.lastError
+                let oldError = self.visibleError
                 let audioChanged = self.audio != nextAudio || self.outputs != nextOutputs || self.audioError != nextAudioError
                 self.busy = false
                 self.actionInFlight = false
@@ -452,10 +454,10 @@ final class KlickyMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 self.audio = nextAudio
                 self.outputs = nextOutputs
                 self.audioError = nextAudioError
-                // Keep an action failure visible across polling until the next
-                // explicit action or refresh, rather than hiding it two seconds later.
-                if arguments != nil || actionError != nil || refreshError != nil {
-                    self.lastError = actionError ?? refreshError
+                self.statusError = refreshError
+                // Keep an action failure visible until the next explicit action or refresh.
+                if arguments != nil {
+                    self.lastActionError = actionError
                 }
                 if let pending = self.pendingAction {
                     self.pendingAction = nil
@@ -465,7 +467,7 @@ final class KlickyMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     self.pendingOutputsRefresh = false
                     self.render()
                     self.request(nil, refreshOutputs: true)
-                } else if oldState != nextState || oldError != self.lastError || audioChanged || arguments != nil {
+                } else if oldState != nextState || oldError != self.visibleError || audioChanged || arguments != nil {
                     self.render()
                 }
             }
@@ -507,7 +509,12 @@ final class KlickyMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
     }
-    @objc private func refreshAction() { lastError = nil; render(); request(nil, refreshOutputs: true) }
+    @objc private func refreshAction() {
+        lastActionError = nil
+        statusError = nil
+        render()
+        request(nil, refreshOutputs: true)
+    }
     @objc private func performAction(_ sender: NSMenuItem) {
         guard let arguments = sender.representedObject as? [String] else { return }
         request(arguments)

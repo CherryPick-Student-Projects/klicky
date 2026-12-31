@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.workflow == 'Edge' && github.run_id || github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -194,6 +194,9 @@ jobs:
         if: needs.scope.outputs.native == 'true' && inputs.release != true
         with:
           bucket: native-checks
+      - name: Test dependency inventory parsing
+        if: matrix.os == 'ubuntu-latest'
+        run: python3 -B -m unittest scripts/test_dependency_inventory.py
       - name: Check formatting
         if: matrix.os == 'ubuntu-latest'
         run: cargo fmt --check
@@ -202,7 +205,7 @@ jobs:
         run: |
           python3 scripts/check-docs.py
           python3 -B scripts/sync-bar-clients.py --check
-          python3 -B -m unittest scripts/test_bar_client.py scripts/test_check_docs.py scripts/test_ci_scope.py scripts/test_helper_icons.py scripts/test_omarchy_controller.py scripts/test_website_assets.py
+          python3 -B -m unittest scripts/test_bar_client.py scripts/test_check_docs.py scripts/test_gnome_session.py scripts/test_ci_scope.py scripts/test_contributor_tracker.py scripts/test_helper_icons.py scripts/test_omarchy_controller.py scripts/test_website_assets.py scripts/test_linux_idle.py
       - uses: actions/setup-node@v6
         if: matrix.os == 'ubuntu-latest' && contains(needs.scope.outputs.codeql, 'javascript-typescript')
         with:
@@ -238,6 +241,23 @@ jobs:
           for script in scripts/*.sh packaging/omarchy-bar/*.sh src/update/*.sh; do bash -n "$script"; done
           shellcheck scripts/*.sh packaging/omarchy-bar/*.sh src/update/*.sh
           fish -n packaging/completions/klicky.fish
+          fish --no-config <<'FISH'
+          source packaging/completions/klicky.fish
+          complete -C 'klicky val' | string match -q 'validate-pack*'; or exit 1
+          complete -C 'klicky help val' | string match -q 'validate-pack*'; or exit 1
+          cd (mktemp -d); or exit 1
+          mkdir 'pack one'; and touch pack-file; or exit 1
+          set matches (complete -C 'klicky validate-pack pa')
+          test (count $matches) -eq 1; and string match -q 'pack*one*' -- $matches; or exit 1
+          test -z "$(complete -C 'klicky validate-pack ./other pa')"; or exit 1
+          complete -C 'klicky validate-pack --bou' | string match -q -- '--bounded*'; or exit 1
+          complete -C 'klicky validate-pack ./other --bou' | string match -q -- '--bounded*'; or exit 1
+          test -z "$(complete -C 'klicky validate-pack --bounded --bou')"; or exit 1
+          test -z "$(complete -C 'klicky validate-pack -- --bou')"; or exit 1
+          set matches (complete -C 'klicky validate-pack --bounded pa')
+          test (count $matches) -eq 1; and string match -q 'pack*one*' -- $matches; or exit 1
+          test -z "$(complete -C 'klicky validate-pack --bounded ./other pa')"; or exit 1
+          FISH
       - name: Check macOS menu bar helper
         if: matrix.os == 'macos-latest' && needs.scope.outputs.native == 'true'
         run: |
@@ -256,6 +276,9 @@ jobs:
       - name: Test
         if: needs.scope.outputs.native == 'true'
         run: cargo test --locked
+      - name: Test with all features
+        if: needs.scope.outputs.native == 'true'
+        run: cargo test --locked --all-features
       - name: Lint
         if: needs.scope.outputs.native == 'true'
         run: cargo clippy --locked --all-targets --all-features -- -D warnings

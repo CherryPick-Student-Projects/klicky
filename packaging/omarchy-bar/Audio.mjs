@@ -1,26 +1,24 @@
-.pragma library
-
-function bytes(text) {
+export function bytes(text) {
   return encodeURIComponent(text).replace(/%[0-9a-f]{2}|./gi, "x").length
 }
 
-function validId(id) {
+export function validId(id) {
   return typeof id === "string" && id.length > 0 && bytes(id) <= 1024
       && !/[\u0000-\u001f\u007f-\u009f]/.test(id)
 }
 
-function validDevice(device) {
+export function validDevice(device) {
   return device && device.backend === "pulse_audio" && validId(device.id)
       && (device.name === null || typeof device.name === "string" && device.name.length > 0 && bytes(device.name) <= 2048)
 }
 
-function validPreference(preference) {
+export function validPreference(preference) {
   if (!preference) return false
   if (preference.mode === "system_default") return preference.backend === undefined && preference.id === undefined
   return preference.mode === "device" && preference.backend === "pulse_audio" && validId(preference.id)
 }
 
-function status(text) {
+export function status(text) {
   if (bytes(text) > 32768) throw new Error("Audio status is too large")
   const value = JSON.parse(text)
   if (value.schema_version !== 1 || ["initializing", "available", "unavailable", "recovering", "inactive"].indexOf(value.availability) < 0
@@ -33,7 +31,7 @@ function status(text) {
   return value
 }
 
-function outputs(text) {
+export function outputs(text) {
   if (bytes(text) > 32768) throw new Error("Audio list is too large")
   const value = JSON.parse(text)
   if (value.schema_version !== 1 || !Array.isArray(value.devices) || value.devices.length > 64
@@ -44,12 +42,12 @@ function outputs(text) {
   return value
 }
 
-function selection(state) {
+export function selection(state) {
   if (!state || !state.requested) return ""
   return state.requested.mode === "system_default" ? "system_default" : "device:" + state.requested.id
 }
 
-function options(state, list, defaultLabel) {
+export function options(state, list, defaultLabel) {
   if (!state || !state.requested) return []
   const choices = [{value: "system_default", label: defaultLabel}]
   const devices = list ? list.devices : []
@@ -61,7 +59,7 @@ function options(state, list, defaultLabel) {
   return choices
 }
 
-function command(value, state, list) {
+export function command(value, state, list) {
   if (!state || !state.requested || !state.can_select) return null
   if (value === "system_default") return ["audio", "follow-default"]
   if (typeof value !== "string" || value.indexOf("device:") !== 0 || !list) return null

@@ -2,6 +2,38 @@
 
 Klicky uses one resident process per user session. Linux/macOS retain their Unix daemon and service lifecycle; Windows has a native tray coordinator with separate input, audio and control adapters. Sound-pack preparation and mixer-facing types are shared. The library entrypoint selects the platform at compile time.
 
+## Dependency inventory
+
+Run `python3 -B scripts/dependency_inventory.py` from the repository root
+with Python 3.9+ and the same Rust toolchain and host for both revisions.
+Add `--json` for a diffable list of package versions and enabled features.
+Cargo may need to download locked crates for the other targets.
+
+The [inventory](../scripts/dependency_inventory.py) runs `cargo tree --locked`
+with normal and build edges. Each row excludes its root and counts distinct
+name/version pairs. A direct dependency reached through another path still
+counts once as direct. Features are the union across occurrences, including
+host build units. Different sources with the same name and version would
+collapse into one entry. Keep the three manifests separate.
+
+Snapshot at `cd58d3f` with Cargo 1.87 on a Windows x64 host
+
+| Manifest | Target | Direct | Transitive only | Total |
+| --- | --- | ---: | ---: | ---: |
+| Application | Linux x64 GNU | 12 | 78 | 90 |
+| Application | Windows x64 MSVC | 13 | 74 | 87 |
+| Application | macOS x64 and arm64, each | 13 | 87 | 100 |
+| Linux tray | Linux x64 GNU | 7 | 64 | 71 |
+| Qualification tool | Linux x64 GNU | 6 | 39 | 45 |
+| Qualification tool | Windows x64 MSVC | 7 | 62 | 69 |
+
+Trace duplicate versions before proposing a removal. For example, run
+`cargo tree --locked --target aarch64-apple-darwin -e normal,build -i core-graphics@0.19.2`
+and repeat with `0.21.0`. The first comes directly from `rdev`, the second
+through its `cocoa` dependency. Removing a root import cannot consolidate them.
+These counts exclude system libraries and non-Cargo tools. Measure installed
+size and compilation time separately.
+
 ## Explicit updates
 
 `src/update/schedule.rs` is a pure, inactive foundation for future automatic
@@ -16,7 +48,9 @@ separately and must update the privacy/security statements before enabling reque
 The coordination lease holds OS-backed exclusion across a caller-owned bounded
 check, rechecks the live preference and actual current executable's installation
 route after acquiring ownership, and atomically publishes private, versioned
-metadata separately from playback configuration. Windows denies sharing on the
+metadata separately from playback configuration. Coordination fails before
+creating files without an absolute per-user data root; it never falls back to
+the working directory. Windows denies sharing on the
 persistent lock handle; Unix uses `flock`. Never unlink an owned lock to recover.
 Dropping or crashing releases exclusion; a prepublished retry reservation prevents
 automatic retry storms. A waiting manual caller reuses a completed result. Native
@@ -76,8 +110,8 @@ microphone reasons inside the existing Unix playback owner and Windows coordinat
 Existing public Pause fields and installer preparation carry manual Pause only.
 Playback additionally requires no quiet reason and the existing lifecycle, session
 and audio gates. Reason changes and expiry clear voices and fence pending input.
-No quiet state is persisted. Microphone detection and user-facing snooze/shortcut
-controls are separate follow-ups; no detector is started here.
+No quiet state is persisted. The CLI exposes the live reasons and Snooze.
+Microphone detection and desktop shortcut controls remain separate follow-ups.
 
 `quiet::clock` reads suspend-inclusive boot time: Linux `CLOCK_BOOTTIME`, macOS
 `mach_continuous_time` with the native timebase, and Windows `GetTickCount64`.

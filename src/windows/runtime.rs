@@ -870,7 +870,9 @@ impl State {
     }
 
     fn sync_capture(&mut self) {
-        let enabled = self.engine_state() == EngineState::Ready;
+        // Mute keeps the engine ready, but fences voices and queued presses
+        // through the same generation and input epoch as Pause.
+        let enabled = self.engine_state() == EngineState::Ready && self.config.volume > 0.0;
         if let Some(input) = &self.input {
             if let Err(error) = input.set_enabled(enabled) {
                 self.fault = Some(format!("{error:#}"));

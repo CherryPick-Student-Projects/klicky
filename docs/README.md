@@ -38,6 +38,7 @@ Start with the [project overview](../README.md) or the [visual field guide](http
 These guides are for contributors working on distribution and release tooling.
 
 - [Packaging and release checklist](PACKAGING.md)
+- [Edge operator guide](EDGE.md)
 - [AUR submission and maintenance](AUR_SUBMISSION.md)
 - [Signed APT repository maintenance](MAINTAINING_APT.md)
 - [Microsoft Store packaging](WINDOWS_STORE.md)

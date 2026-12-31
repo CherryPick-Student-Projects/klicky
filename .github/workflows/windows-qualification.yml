@@ -63,6 +63,11 @@ jobs:
           ./target/windows-qualification/release/klicky-qualify reference --pack sounds/eg-oreo --output target/reference.wav
       - name: Check analysis CLI
         run: python tools/windows-qualification/analyze.py --help
+      - name: Test login comparison fixtures
+        run: python -B -m unittest discover -s tools/windows-qualification -p test_compare_login.py
+      - name: Test Explorer observation fixtures
+        shell: pwsh
+        run: ./tools/windows-qualification/test-login-explorer-observation.ps1
       - uses: actions/upload-artifact@v7
         if: runner.os == 'Windows'
         with:

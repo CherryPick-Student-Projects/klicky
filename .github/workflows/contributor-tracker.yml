@@ -12,6 +12,8 @@ on:
     paths:
       - .github/workflows/contributor-tracker.yml
       - scripts/update-contributor-tracker.py
+  schedule:
+    - cron: "17 0,12 * * *"
   workflow_dispatch:
 
 permissions:

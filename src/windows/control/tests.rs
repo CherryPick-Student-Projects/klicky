@@ -142,3 +142,84 @@ fn malformed_frames_never_reach_the_coordinator() {
     }
     server.shutdown(deadline()).unwrap();
 }
+
+#[test]
+fn quiet_cli_uses_verified_pipe_and_returns_only_confirmed_state() {
+    use crate::quiet::{control::Command as Action, QuietState};
+    let root = TestRoot::new();
+    let (client, mut server, commands) = server(&root);
+    let mut state = QuietState::default();
+    for action in [
+        Action::Status {},
+        Action::Snooze { minutes: 1440 },
+        Action::TogglePause {},
+        Action::CancelSnooze {},
+    ] {
+        let expected = action.clone();
+        let reply = std::thread::scope(|scope| {
+            let worker = scope.spawn(|| crate::windows::cli::quiet_command(&client, action));
+            let hello = commands.recv_deadline(deadline()).unwrap();
+            assert!(matches!(hello.request.command, Command::Status {}));
+            hello
+                .respond(success())
+                .unwrap()
+                .recv_deadline(deadline())
+                .unwrap();
+            let pending = commands.recv_deadline(deadline()).unwrap();
+            assert!(
+                matches!(&pending.request.command, Command::Quiet { command } if command == &expected)
+            );
+            state.apply(&expected, Duration::ZERO).unwrap();
+            pending
+                .respond(Outcome::Quiet {
+                    quiet: state.status(Duration::ZERO),
+                })
+                .unwrap()
+                .recv_deadline(deadline())
+                .unwrap();
+            worker.join().unwrap().unwrap()
+        });
+        assert_eq!(reply, state.status(Duration::ZERO));
+    }
+    assert!(commands.is_empty());
+    server.shutdown(deadline()).unwrap();
+}
+
+#[test]
+fn quiet_toggle_is_not_replayed_after_an_unconfirmed_reply() {
+    use crate::quiet::control::{run_cli, Command as Action};
+    let root = TestRoot::new();
+    let (client, mut server, commands) = server(&root);
+    for old_reply in [true, false] {
+        std::thread::scope(|scope| {
+            let worker = scope.spawn(|| {
+                run_cli(Action::TogglePause {}, |command| {
+                    crate::windows::cli::quiet_command(&client, command)
+                })
+            });
+            let hello = commands.recv_deadline(deadline()).unwrap();
+            assert!(matches!(hello.request.command, Command::Status {}));
+            hello
+                .respond(success())
+                .unwrap()
+                .recv_deadline(deadline())
+                .unwrap();
+            let pending = commands.recv_deadline(deadline()).unwrap();
+            assert!(matches!(
+                pending.request.command,
+                Command::Quiet {
+                    command: Action::TogglePause {}
+                }
+            ));
+            if old_reply {
+                // A legacy playback acknowledgment cannot confirm quiet state.
+                let _ = pending.respond(success());
+            }
+            // Otherwise keep the pending request alive until the client deadline.
+            let error = worker.join().unwrap().unwrap_err();
+            assert!(error.to_string().contains("quiet status"));
+            assert!(commands.is_empty());
+        });
+    }
+    server.shutdown(deadline()).unwrap();
+}

@@ -1,0 +1,61 @@
+name: Documentation improvement
+description: Report missing, incorrect or outdated documentation
+title: "docs: "
+labels:
+  - documentation
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Keep documentation corrections focused on specific pages or topics.
+        Check existing issues and related work before submitting.
+        Before implementing, follow the assignment policy:
+        https://github.com/Muneer320/klicky/blob/master/CONTRIBUTING.md#assignment-and-implementation-ownership
+
+  - type: input
+    id: affected_page
+    attributes:
+      label: Affected page or file
+      description: Provide a documentation URL, file path or section name.
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Missing or incorrect information
+      description: Explain what is outdated, unclear, missing or incorrect.
+    validations:
+      required: true
+
+  - type: textarea
+    id: correction
+    attributes:
+      label: Proposed correction
+      description: Describe the improvement or provide suggested wording.
+
+  - type: input
+    id: platform_version
+    attributes:
+      label: Applicable platform and version
+      description: Identify the relevant release, source revision or platform, if known.
+
+  - type: textarea
+    id: references
+    attributes:
+      label: References and supporting evidence
+      description: Link related issues, source code, release notes or verified examples.
+
+  - type: input
+    id: coordination
+    attributes:
+      label: Related work or implementation interest
+      description: Mention existing claims, related pull requests or interest in implementing the correction.
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched for existing documentation issues.
+          required: true

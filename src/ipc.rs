@@ -413,6 +413,27 @@ pub fn audio_command(command: crate::audio::AudioCommand) -> Result<AudioReply> 
     Ok(AudioReply::Status(state))
 }
 
+pub fn quiet_command(
+    command: crate::quiet::control::Command,
+) -> Result<crate::quiet::control::Status> {
+    let response = request_response(
+        &config::socket_path(),
+        &Command::Quiet { command },
+        Instant::now() + COMMAND_TIMEOUT,
+    )?;
+    if crate::lifecycle::read_pid(&config::runtime_dir())? != Some(response.pid)
+        || !crate::lifecycle::process_exists(response.pid)
+    {
+        bail!("quiet response does not match the live daemon");
+    }
+    if response.playback.is_some() || response.audio.is_some() || response.outputs.is_some() {
+        bail!("unexpected payload for quiet request");
+    }
+    response
+        .quiet
+        .context("missing quiet response; check the engine version")
+}
+
 fn request_response(path: &Path, command: &Command, deadline: Instant) -> Result<Response> {
     let mut stream = connect(path, deadline)?;
     let message = format!("{}\n", serde_json::to_string(command)?);

@@ -1,6 +1,7 @@
 name: Dependency audit
 
 on:
+  workflow_call:
   pull_request:
     paths: [Cargo.toml, Cargo.lock, packaging/linux-tray/Cargo.toml, packaging/linux-tray/Cargo.lock, tools/windows-qualification/Cargo.toml, tools/windows-qualification/Cargo.lock, .cargo/audit.toml, .github/workflows/audit.yml, .github/actions/**]
   push:
@@ -14,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: audit-${{ github.event.pull_request.number || github.ref }}
+  group: audit-${{ github.workflow == 'Edge' && github.run_id || github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

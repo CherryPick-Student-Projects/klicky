@@ -244,7 +244,7 @@ pub(super) fn prepare(
                     "Sound pack '{name}' not found. Run 'klicky list' to see available sound packs."
                 )
             })?;
-            let pack = SoundPack::load_cancellable(&path, &|| deadline.expired())?;
+            let pack = SoundPack::load_for_playback(&path, &|| deadline.expired())?;
             next.sound_pack = name;
             deadline.commit(|| persist(&next))?;
             Ok(Prepared::Pack(next, Arc::new(pack)))

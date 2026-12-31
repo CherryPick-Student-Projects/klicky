@@ -40,17 +40,11 @@ After a downgrade and upgrade, check the preference again before using a release
 that enables automatic discovery. Quiet deadlines and microphone observations
 are never configuration fields.
 
-Future helper workers use a separate private `ROOT/updates/metadata-v1.json`,
-bounded to 64 KiB and 16 installation contexts. It contains update cadence,
-release results and notification reservations, not playback settings. Do not edit
-the cache or remove its persistent lock file while a helper owns it. Missing or
-corrupt metadata recovers checks; corruption conservatively suppresses automatic
-notifications for that cache to avoid repeated interruptions. Deleting metadata
-also deletes its deduplication history. No exactly-once visible delivery is promised.
-In-place upgrades retain this history; version and route are refreshed from the
-current executable. Coordination fails before creating files if no absolute
-per-user data root is available; automatic metadata never falls back to the
-working directory.
+Future helpers keep update history in a separate private cache
+(`ROOT/updates/metadata-v1.json`). Do not edit it or remove its lock file;
+deleting the cache loses notification history. See the
+[update architecture](ARCHITECTURE.md#explicit-updates) for internal limits and
+recovery behavior.
 
 ## Audio-output preference
 

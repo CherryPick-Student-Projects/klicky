@@ -3,9 +3,15 @@ contact_links:
   - name: Questions and setup help
     url: https://github.com/Muneer320/klicky/discussions/categories/q-a
     about: Ask how to install, configure or use Klicky
+
   - name: Ideas and suggestions
     url: https://github.com/Muneer320/klicky/discussions/categories/ideas
     about: Discuss an improvement before planning an implementation
+
+  - name: Existing tasks and contributor coordination
+    url: https://github.com/Muneer320/klicky/issues/396
+    about: Find existing tasks and assignments before proposing or claiming work
+
   - name: Security report
     url: https://github.com/Muneer320/klicky/security/advisories/new
     about: Report keystroke exposure, permission, path, or command-execution vulnerabilities privately

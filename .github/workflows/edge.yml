@@ -1,0 +1,175 @@
+name: Edge
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    paths:
+      - .github/workflows/edge.yml
+      - .github/workflows/release.yml
+      - scripts/edge.py
+      - scripts/test_edge.py
+      - scripts/assemble-release.py
+
+permissions:
+  contents: read
+
+jobs:
+  policy:
+    permissions:
+      contents: read
+      pull-requests: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      eligible: ${{ steps.plan.outputs.eligible }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: python3 -B -m unittest scripts.test_edge
+      - id: plan
+        if: >-
+          github.event_name == 'push' && github.repository == 'Muneer320/klicky' &&
+          github.ref == 'refs/heads/master' && github.ref_protected &&
+          !github.event.forced && vars.EDGE_BUILDS == 'enabled'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: python3 scripts/edge.py plan >> "$GITHUB_OUTPUT"
+
+  # PR smoke test only. Nothing from this job can be promoted.
+  source-test:
+    if: github.event_name == 'pull_request'
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Test the archived source outside the checkout
+        run: |
+          mkdir "$RUNNER_TEMP/source"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/source"
+          cd "$RUNNER_TEMP/source"
+          cargo build --locked --release --bin klicky
+          target/release/klicky validate-pack sounds/eg-oreo
+
+  candidate:
+    needs: policy
+    if: needs.policy.outputs.eligible == 'true'
+    uses: ./.github/workflows/release.yml
+
+  audit:
+    needs: policy
+    if: needs.policy.outputs.eligible == 'true'
+    uses: ./.github/workflows/audit.yml
+
+  analysis:
+    needs: policy
+    if: needs.policy.outputs.eligible == 'true'
+    permissions:
+      contents: read
+      security-events: write
+    uses: ./.github/workflows/codeql.yml
+
+  stage:
+    needs: [candidate, audit, analysis]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      digest: ${{ steps.stage.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: klicky-*-release-candidate
+          merge-multiple: true
+          path: candidate
+      - id: stage
+        env:
+          VERIFIED_MANIFEST: ${{ needs.candidate.outputs.manifest }}
+        run: python3 scripts/edge.py stage >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: edge-${{ github.sha }}-${{ github.run_attempt }}
+          path: edge-dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  handoff:
+    needs: stage
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: edge-${{ github.sha }}-${{ github.run_attempt }}
+          path: edge-dist
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Verify qualified bytes before use
+        env:
+          VERIFIED_EDGE: ${{ needs.stage.outputs.digest }}
+        run: python scripts/edge.py verify
+      - name: Check extracted Windows portable payload
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Expand-Archive -Path edge-dist/*.zip -DestinationPath preview
+          $cli = Get-ChildItem preview -Recurse -Filter klicky.exe
+          $pack = Join-Path $cli.DirectoryName 'sounds/eg-oreo'
+          & $cli.FullName validate-pack $pack
+      - name: Check private Debian extraction
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2t64 libpulse0
+          dpkg-deb -x edge-dist/*.deb preview
+          preview/usr/bin/klicky validate-pack preview/usr/share/klicky/sounds/eg-oreo
+      - name: Build and check the pinned macOS source
+        if: runner.os == 'macOS'
+        run: |
+          mkdir preview
+          tar -xzf edge-dist/*-source.tar.gz -C preview --strip-components=1
+          cd preview
+          cargo build --locked --release --bin klicky
+          target/release/klicky validate-pack sounds/eg-oreo
+
+  publish:
+    needs: [stage, handoff]
+    if: >-
+      github.event_name == 'push' && github.repository == 'Muneer320/klicky' &&
+      github.ref == 'refs/heads/master' && github.ref_protected &&
+      vars.EDGE_PUBLISH == 'enabled' && needs.stage.outputs.digest != ''
+    environment: edge-publication
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          name: edge-${{ github.sha }}-${{ github.run_attempt }}
+          path: edge-dist
+      - name: Publish verified prerelease and advance the index
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERIFIED_EDGE: ${{ needs.stage.outputs.digest }}
+          APPROVED: ${{ secrets.EDGE_PUBLICATION_APPROVED }}
+        run: python3 scripts/edge.py publish

@@ -4,53 +4,124 @@ title: "feat: "
 labels:
   - enhancement
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe the user problem before proposing an implementation.
+        Search existing issues and Discussions to avoid duplicate proposals.
+        Before implementing, follow the assignment policy:
+        https://github.com/Muneer320/klicky/blob/master/CONTRIBUTING.md#assignment-and-implementation-ownership
+
   - type: input
     id: related_issue
     attributes:
-      label: Related issue
-      description: "Optional: link existing issues and pull requests in this repository to avoid duplicate work."
+      label: Related issues or discussions
+      description: Link existing proposals or related pull requests, if known.
+
   - type: textarea
     id: problem
     attributes:
-      label: Problem
-      description: What concrete limitation or workflow problem are you trying to solve?
+      label: User problem
+      description: What limitation or workflow problem are you experiencing?
     validations:
       required: true
+
+  - type: textarea
+    id: use_case
+    attributes:
+      label: Use case
+      description: Who would benefit, and in what situation?
+    validations:
+      required: true
+
   - type: textarea
     id: proposal
     attributes:
-      label: Proposed behavior
-      description: Describe the smallest useful solution.
+      label: Desired behavior
+      description: Describe the smallest useful improvement.
     validations:
       required: true
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Affected platforms
+      multiple: true
+      options:
+        - Linux Wayland
+        - Linux X11
+        - macOS
+        - Windows
+        - Website
+        - Cross-platform
+        - Not applicable
+        - Other or unsure
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected components
+      multiple: true
+      options:
+        - Keyboard input
+        - Audio and latency
+        - Sound packs
+        - Desktop controls
+        - Pause, mute and quiet controls
+        - CLI and IPC
+        - Configuration
+        - Updates
+        - Packaging and distribution
+        - Website
+        - Accessibility
+        - Documentation
+        - Contributor tooling
+        - Other or unsure
+    validations:
+      required: true
+
+  - type: textarea
+    id: workaround
+    attributes:
+      label: Existing workarounds
+      description: How do you handle this problem today?
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: What observable results would demonstrate that the feature works?
+
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Compatibility considerations
+      description: Consider existing settings, platforms, installations and workflows.
+
+  - type: textarea
+    id: implementation
+    attributes:
+      label: Implementation suggestions
+      description: Optional technical ideas. Implementation knowledge is not required.
+
   - type: textarea
     id: alternatives
     attributes:
       label: Alternatives considered
-      description: "Optional: what simpler approaches or existing tools did you consider?"
-  - type: dropdown
-    id: area
+      description: Describe simpler approaches or existing tools, if any.
+
+  - type: textarea
+    id: references
     attributes:
-      label: Area
-      options:
-        - Linux input
-        - macOS input
-        - Windows input
-        - Desktop controls (Windows tray, macOS menu bar, Omarchy bar)
-        - Audio and latency
-        - Sound packs
-        - CLI and IPC
-        - Packaging and installation
-        - Documentation
-        - Other
-    validations:
-      required: true
+      label: Mockups and references
+      description: Share relevant examples or mockups. Remove private information.
+
   - type: checkboxes
     id: scope
     attributes:
       label: Scope check
       options:
-        - label: This fits Klicky's keyboard-sound purpose, including its existing desktop helpers, without adding keyboard remapping, macros or collection of typed text.
+        - label: This fits Klicky's keyboard-sound purpose without adding keyboard remapping, macros or collection of typed text.
           required: true
         - label: I searched existing issues and documentation.
           required: true

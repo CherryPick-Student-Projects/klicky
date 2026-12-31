@@ -17,6 +17,11 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
+    /// Query or change live quiet reasons and print confirmed JSON
+    Quiet {
+        #[command(subcommand)]
+        command: crate::quiet::control::Command,
+    },
     /// Show configuration and sound locations without starting Klicky
     Paths {
         /// Print schema-versioned JSON
@@ -51,7 +56,12 @@ enum Commands {
     /// List available sound packs
     List,
     /// Validate a sound-pack directory without starting Klicky
-    ValidatePack { directory: PathBuf },
+    ValidatePack {
+        /// Check the proposed Unix playback limits and report PCM usage
+        #[arg(long)]
+        bounded: bool,
+        directory: PathBuf,
+    },
     /// Switch to a different sound pack
     Switch { name: String },
     /// Set volume (0.0 - 1.0)
@@ -102,6 +112,7 @@ pub fn run() -> Result<()> {
     let cli = Cli::parse();
 
     match cli.command {
+        Commands::Quiet { command } => crate::quiet::control::run_cli(command, ipc::quiet_command)?,
         Commands::Paths { json } => crate::path_report::run(json)?,
         Commands::Audio { action } => cmd_audio(action)?,
         Commands::Update { check, yes, json } => {
@@ -114,13 +125,25 @@ pub fn run() -> Result<()> {
         Commands::Start { benchmark } => engine::run(benchmark)?,
         Commands::Stop => service::stop()?,
         Commands::List => cmd_list()?,
-        Commands::ValidatePack { directory } => {
+        Commands::ValidatePack { directory, bounded } => {
             if !directory.is_dir() {
                 bail!("{} is not a directory", directory.display());
             }
-            crate::soundpack::SoundPack::load_for_validation(&directory)
-                .with_context(|| format!("sound pack {} is not valid", directory.display()))?;
-            println!("Sound pack is valid: {}", directory.display());
+            if bounded {
+                let budget = crate::soundpack::SoundPack::check_budget(&directory)
+                    .with_context(|| format!("bounded check failed for {}", directory.display()))?;
+                println!(
+                    "Bounded check passed: {} {}, {} decoded PCM bytes, {} prepared PCM bytes",
+                    budget.keys,
+                    if budget.keys == 1 { "key" } else { "keys" },
+                    budget.decoded_bytes,
+                    budget.prepared_bytes
+                );
+            } else {
+                crate::soundpack::SoundPack::load_for_validation(&directory)
+                    .with_context(|| format!("sound pack {} is not valid", directory.display()))?;
+                println!("Sound pack is valid: {}", directory.display());
+            }
         }
         Commands::Switch { name } => cmd_switch(name)?,
         Commands::Volume { level } => cmd_volume(level)?,

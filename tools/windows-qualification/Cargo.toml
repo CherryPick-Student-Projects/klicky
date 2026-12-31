@@ -7,6 +7,10 @@ publish = false
 license = "MIT"
 description = "Opt-in Windows keyboard and audio qualification for Klicky"
 
+# The shared soundpack module checks this application-only feature.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("pack-prototype"))'] }
+
 [[bin]]
 name = "klicky-qualify"
 path = "src/main.rs"

@@ -108,6 +108,7 @@
         <strong>In this guide</strong><a href="#overview">Meet the app</a
         ><a href="#installation">Installation</a><a href="#linux">Linux</a
         ><a href="#omarchy">Omarchy</a><a href="#macos">macOS</a><a href="#windows">Windows</a
+        ><a href="#winget">WinGet</a
         ><a href="#verify">First steps</a><a href="#cli">CLI reference</a
         ><a href="#configuration">Configuration</a
         ><a href="#sound-packs">Custom sounds</a
@@ -165,7 +166,7 @@
                 </tr>
                 <tr role="row">
                   <td role="cell" data-label="System">Windows 11 x64</td>
-                  <td role="cell" data-label="Current distribution">Microsoft Store, Scoop, standalone installer/ZIP</td>
+                  <td role="cell" data-label="Current distribution">Microsoft Store, WinGet, Scoop, standalone installer/ZIP</td>
                   <td role="cell" data-label="Controls">Native tray and CLI</td>
                 </tr>
               </tbody>
@@ -383,7 +384,19 @@ omarchy plugin remove io.github.muneer320.klicky-bar</code></pre>
             <p>Run the full removal line before uninstalling; plain <code>brew uninstall</code> cannot clean the independently managed daemon registration. Settings/custom packs stay in <code>~/Library/Application Support/klicky</code>. Delete that folder afterward only if you want to erase them too. <a href="https://github.com/Muneer320/homebrew-tap" target="_blank" rel="noopener noreferrer">Tap documentation</a>.</p>
           </details>
         </section>
-        <section id="scoop">
+        <section id="winget">
+            <h2>WinGet on Windows.</h2>
+            <p>Run in PowerShell with Windows App Installer installed:</p>
+            <pre><code>winget install --id Muneer320.Klicky --exact --source winget</code></pre>
+            <p>Complete setup, then open Klicky from Start and choose <strong>Resume</strong> from its tray menu. This installs the unsigned standalone edition with all ten packs; choose optional login startup in setup or the tray. Windows may show an unknown-publisher warning. Use one installation method.</p>
+            <details><summary>Update or remove WinGet Klicky</summary>
+              <p>Run the command you need:</p>
+              <pre><code>winget upgrade --id Muneer320.Klicky --exact --source winget
+winget uninstall --id Muneer320.Klicky --exact --source winget</code></pre>
+              <p>Normal removal keeps settings and custom sounds. See <a href="#remove">removal guidance</a> to erase saved data too. The tray updater continues to use the standalone setup helper.</p>
+            </details>
+          </section>
+          <section id="scoop">
           <h2>Scoop on Windows.</h2>
           <p>With Scoop installed, run in normal PowerShell:</p>
           <pre><code>scoop bucket add klicky https://github.com/Muneer320/scoop-bucket
@@ -712,6 +725,15 @@ volume = 0.8</code></pre>
   },
   "name": "My Pack"
 }</code></pre>
+          <p>
+            Before copying the pack, run <code>klicky validate-pack ./my-pack</code>
+            from its parent directory. Windows supports this command starting
+            with v0.9.0. On Linux and macOS, build Klicky from a current repository
+            checkout. The v0.9.0 archive used by the <code>--source</code> installer
+            lacks this command. On macOS, use a private local copy and keep the
+            files and their parent directories unchanged during
+            the <a href="https://github.com/Muneer320/klicky/blob/master/docs/CLI.md#offline-pack-validation" target="_blank" rel="noopener noreferrer">offline check</a>.
+          </p>
           <p>
             Use your own keyboard recordings or something else entirely, such
             as a cat meow. For a new Linux pack, copy it without overwriting an

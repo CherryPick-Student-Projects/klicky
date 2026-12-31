@@ -18,7 +18,7 @@ class ControllerTests(unittest.TestCase):
             root = Path(directory)
             controller = root / "controller"
             controller.mkdir()
-            for name in ("Controller.qml", "Audio.js", "Update.js"):
+            for name in ("Controller.qml", "Audio.mjs", "Update.mjs"):
                 shutil.copy2(ROOT / "packaging/omarchy-bar" / name, controller / name)
             shutil.copy2(ROOT / "scripts/fixtures/omarchy-update.qml", root / "shell.qml")
             cli = root / "fixture-cli"
@@ -54,10 +54,10 @@ class ControllerTests(unittest.TestCase):
         update = source.split("  function updateAudioOptions() {", 1)[1].split("\n  }", 1)[0]
         with tempfile.TemporaryDirectory(prefix="klicky-qml-output-") as directory:
             root = Path(directory)
-            shutil.copy2(ROOT / "packaging/omarchy-bar/Audio.js", root / "Audio.js")
+            shutil.copy2(ROOT / "packaging/omarchy-bar/Audio.mjs", root / "Audio.mjs")
             fixture = r'''import QtQuick
 import Quickshell
-import "Audio.js" as Audio
+import "Audio.mjs" as Audio
 Item {
   property var audioOptions: []
   property string defaultAudioLabel: "Follow default"
@@ -105,7 +105,7 @@ Item {
         with tempfile.TemporaryDirectory(prefix="klicky-qml-") as directory:
             root = Path(directory)
             (root / "controller").mkdir()
-            for name in ("Controller.qml", "Audio.js", "Update.js", "VolumeDraft.qml"):
+            for name in ("Controller.qml", "Audio.mjs", "Update.mjs", "VolumeDraft.qml"):
                 shutil.copy2(ROOT / "packaging/omarchy-bar" / name, root / "controller" / name)
             shutil.copy2(ROOT / "scripts/fixtures/omarchy-controller.qml", root / "shell.qml")
             cli = root / "fixture-cli"

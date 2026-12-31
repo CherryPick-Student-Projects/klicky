@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: packages-${{ github.event.pull_request.number || github.ref }}
+  group: packages-${{ github.workflow == 'Edge' && github.run_id || github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -150,6 +150,12 @@ jobs:
           namcap PKGBUILD
           namcap "$package"
           pacman -U --noconfirm "$package"
+          # Record the direct ELF dependencies and verify the split GCC runtime.
+          needed=$(readelf -d /usr/bin/klicky)
+          printf '%s\n' "$needed" | grep '(NEEDED)'
+          printf '%s\n' "$needed" | grep '(NEEDED)' | grep -F '[libgcc_s.so.1]'
+          pacman -Qo /usr/lib/libgcc_s.so.1
+          test "$(pacman -Qoq /usr/lib/libgcc_s.so.1)" = libgcc
           version=$(python -c 'import tomllib; print(tomllib.load(open("../../Cargo.toml", "rb"))["package"]["version"])')
           test "$(klicky --version)" = "klicky $version"
           test "$(find /usr/share/klicky/sounds -name sound.ogg | wc -l)" -eq 10
